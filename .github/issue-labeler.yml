@@ -1,0 +1,90 @@
+# Configuration for automated issue type labeling from title prefixes and keywords.
+# Used by scripts/classify_issue_labels.py and .github/workflows/labeler.yml.
+
+bug:
+  prefixes:
+    - "[bug]"
+    - "[nsoc26][bug]"
+    - "bug:"
+    - "fix:"
+    - "fix("
+  keywords:
+    - "traceback"
+    - "crash"
+    - "regression"
+    - "broken"
+
+enhancement:
+  prefixes:
+    - "[feature]"
+    - "[nsoc26][feature]"
+    - "feat:"
+    - "feat("
+    - "feature:"
+    - "enhancement:"
+  keywords:
+    - "feature request"
+
+documentation:
+  prefixes:
+    - "[docs]"
+    - "docs:"
+    - "docs("
+    - "doc:"
+    - "documentation:"
+  keywords:
+    - "readme"
+    - "contributing"
+
+security:
+  prefixes:
+    - "[security]"
+    - "security:"
+    - "sec:"
+  keywords:
+    - "vulnerability"
+    - "xss"
+    - "csrf"
+    - "sql injection"
+    - "secret scanning"
+
+testing:
+  prefixes:
+    - "[test]"
+    - "[tests]"
+    - "test:"
+    - "tests:"
+  keywords:
+    - "playwright"
+    - "e2e"
+    - "unit test"
+
+ci/cd:
+  prefixes:
+    - "[ci]"
+    - "ci:"
+    - "ci("
+    - "build:"
+    - "chore(ci):"
+  keywords:
+    - "github actions"
+    - "workflow"
+
+accessibility:
+  prefixes:
+    - "[a11y]"
+    - "a11y:"
+    - "accessibility:"
+  keywords:
+    - "screen reader"
+    - "wcag"
+    - "aria"
+
+chore:
+  prefixes:
+    - "[chore]"
+    - "chore:"
+    - "refactor:"
+    - "refactor("
+    - "perf:"
+  keywords: []

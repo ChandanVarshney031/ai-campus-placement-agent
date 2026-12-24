@@ -16,6 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
+- [Automated PR & Issue Labeling (#2726)](#automated-pr--issue-labeling-2726)
 - [Release Process & Semantic Versioning](#release-process--semantic-versioning)
 - [Reporting Issues](#reporting-issues)
 
@@ -866,6 +867,45 @@ Before submitting your PR, ensure:
 - [ ] No merge conflicts with the main branch
 - [ ] PR description explains the "why" and "what" of changes
 - [ ] PR is linked to a relevant issue or explains why no issue was needed
+
+## Automated PR & Issue Labeling (#2726)
+
+[`.github/workflows/labeler.yml`](.github/workflows/labeler.yml) automatically labels Pull Requests by changed file paths and Issues by title prefixes or keywords using SHA-pinned actions and minimal permissions (`contents: read` at workflow level, `pull-requests: write` / `issues: write` per job).
+
+### Pull Request Label Mapping (`.github/labeler.yml`)
+
+Configured for `actions/labeler` (`v7+`) on `pull_request_target`:
+
+| Label | Matched Paths (`any-glob-to-any-file`) |
+| --- | --- |
+| `area: backend` | `app.py`, `config.py`, `agents/**`, `blueprints/**`, `db/**`, `prompts/**`, `routes/**`, `utils/**` |
+| `area: frontend` | `templates/**`, `static/**` |
+| `area: data` | `data/**` |
+| `area: tests` | `tests/**` |
+| `area: ci-cd` | `.github/**`, `scripts/**`, `Dockerfile`, `docker-compose.yml`, `Makefile` |
+| `documentation` | `*.md`, `docs/**` |
+| `dependencies` | `requirements.txt`, `requirements-lock.txt`, `pyproject.toml`, `package.json`, `package-lock.json` |
+
+### Issue Label Mapping (`.github/issue-labeler.yml`)
+
+Evaluated by [`scripts/classify_issue_labels.py`](scripts/classify_issue_labels.py) on `issues` (`opened`, `edited`), supporting both issue template prefixes (e.g. `[NSoC26][BUG]`, `[NSoC26][FEATURE]`) and conventional title prefixes/keywords:
+
+| Label | Title Prefixes (case-insensitive) | Keywords |
+| --- | --- | --- |
+| `bug` | `[bug]`, `[nsoc26][bug]`, `bug:`, `fix:`, `fix(` | `traceback`, `crash`, `regression`, `broken` |
+| `enhancement` | `[feature]`, `[nsoc26][feature]`, `feat:`, `feat(`, `feature:`, `enhancement:` | `feature request` |
+| `documentation` | `[docs]`, `docs:`, `docs(`, `doc:`, `documentation:` | `readme`, `contributing` |
+| `security` | `[security]`, `security:`, `sec:` | `vulnerability`, `xss`, `csrf`, `sql injection`, `secret scanning` |
+| `testing` | `[test]`, `[tests]`, `test:`, `tests:` | `playwright`, `e2e`, `unit test` |
+| `ci/cd` | `[ci]`, `ci:`, `ci(`, `build:`, `chore(ci):` | `github actions`, `workflow` |
+| `accessibility` | `[a11y]`, `a11y:`, `accessibility:` | `screen reader`, `wcag`, `aria` |
+| `chore` | `[chore]`, `chore:`, `refactor:`, `refactor(`, `perf:` | — |
+
+Test issue title classification locally:
+
+```bash
+python3 scripts/classify_issue_labels.py --title "[NSoC26][BUG] Fix resume upload crash" --json
+```
 
 ## Release Process & Semantic Versioning
 
