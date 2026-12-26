@@ -299,9 +299,13 @@ def _rewrite_qmarks_and_percents(sql: str, escape_percent: bool = True) -> str:
     """
     out: List[str] = []
     for is_code, text in _iter_sql_tokens(sql):
-        segment = text.replace("%", "%%") if escape_percent else text
         if is_code:
+            # PostgreSQL placeholder markers already in SQL (for example
+            # `... WHERE table_schema = %s`) must remain unchanged.
+            segment = re.sub(r"%(?!s\b)", "%%", text) if escape_percent else text
             segment = segment.replace("?", "%s")
+        else:
+            segment = text.replace("%", "%%") if escape_percent else text
         out.append(segment)
     return "".join(out)
 

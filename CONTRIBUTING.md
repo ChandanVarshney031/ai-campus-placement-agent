@@ -8,6 +8,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 
 - [Code of Conduct](#code-of-conduct)
 - [System Architecture](#system-architecture)
+- [Architecture Decision Records (ADRs)](#architecture-decision-records-adrs)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
@@ -16,6 +17,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
+- [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
 - [Release Process & Semantic Versioning](#release-process--semantic-versioning)
 - [Reporting Issues](#reporting-issues)
 
@@ -30,6 +32,26 @@ Before submitting code changes or exploring new features, contributors are stron
 - **Agent Pipeline**: Specialization of `CoordinatorAgent`, `ResumeAgent`, `RolePrepAgent`, `RoadmapAgent`, and `InterviewAgent`.
 - **Interview Lifecycle**: State machine diagram covering session checkpoints, STAR grading, pausing, and transcripts.
 - **Relational Schema**: Entity-Relationship (ER) diagram of core database tables (`users`, `analyses`, `interviews`, `job_applications`, `student_profiles`, etc.).
+
+## Architecture Decision Records (ADRs)
+
+Key long-lived architectural choices across storage, AI providers, deterministic evaluation, security, and Flask module boundaries live in the [`docs/adr/`](docs/adr/README.md) directory (indexed in [`docs/adr/README.md`](docs/adr/README.md)).
+
+### When to Add a New ADR
+
+Create a new ADR before or alongside your Pull Request whenever a change alters project-wide structure or cross-cutting guarantees:
+- **Storage & Migrations**: Introducing a new database engine, changing session/backup strategies, or modifying tenant-isolation conventions.
+- **AI Providers & Orchestration**: Adding new model providers, changing `CoordinatorAgent` / `utils/llm/` contracts, or modifying fallback/determinism policies.
+- **Security & Privacy Boundaries**: Changing authentication, CSRF/session cookie rules, PII redaction, encryption, URL validation, or sandbox constraints.
+- **Cross-Cutting Application Patterns**: Splitting major subsystems, changing API versioning policies, or adopting new build/runtime dependencies.
+
+*You do **not** need an ADR* for routine bug fixes, single-page UI improvements, unit test additions, documentation typos, or new JSON entries in `data/`.
+
+### How to Write an ADR
+
+1. Copy [`docs/adr/template.md`](docs/adr/template.md) to `docs/adr/NNNN-short-kebab-title.md` using the next sequential number (`0006`, `0007`, etc.).
+2. Record the **Context**, **Decision**, **Alternatives Considered**, and **Consequences** (both positive trade-offs and operational caveats).
+3. Add a row to the index table in [`docs/adr/README.md`](docs/adr/README.md); if replacing an earlier decision, mark the older ADR `Superseded by [ADR-NNNN](...)`.
 
 ## Prompt Engineering & Versioning
 
@@ -101,12 +123,12 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    ```
    CI will fail automatically if any requirement in `requirements.txt` is missing from `requirements-lock.txt`, unpinned, or missing `--hash=sha256:...` digests.
 
-2. Set up pre-commit hooks:
+3. Set up pre-commit hooks:
    ```bash
    pre-commit install
    ```
 
-3. Set up environment variables:
+4. Set up environment variables:
    - Copy `.env.example` to `.env`:
      ```bash
      cp .env.example .env
@@ -117,7 +139,7 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
      GEMINI_API_KEY=your_gemini_api_key_here
      ```
 
-3. Populate Synthetic Local Development Data (Optional but Recommended):
+5. Populate Synthetic Local Development Data (Optional but Recommended):
    Contributors can populate safe synthetic data to test dashboards, job applications, mock interviews, and reports without creating data manually or needing API keys:
    ```bash
    # Seed an isolated local development database
@@ -130,7 +152,7 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    # Admin:   admin.demo@seed.local / AdminPassword123!
    ```
 
-4. Run the application:
+6. Run the application:
    ```bash
    # Standard development startup (safe default, debug mode disabled):
    python app.py
@@ -151,9 +173,9 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    ```
    *Note: In development, activating debug mode automatically restricts server host binding to `127.0.0.1` to prevent network exposure. In production environments (`APP_ENV=production`), debug mode is strictly fail-closed (`DEBUG=False`).*
 
-5. Visit `http://127.0.0.1:5000/` in your browser
+7. Visit `http://127.0.0.1:5000/` in your browser
 
-6. Verify local tests, security scans, and lint checks (matching CI workflow):
+8. Verify local tests, security scans, and lint checks (matching CI workflow):
    ```bash
    # Run flake8 critical syntax and undefined name checks
    flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
@@ -504,6 +526,22 @@ def test_prop_sanitize_filename_invariants(raw_name: str | None, max_length: int
     # Idempotent
     assert sanitize_filename(clean, max_length=max_length) == clean
 ```
+
+### Mutation Testing for Scoring & Parsing (#2440)
+
+Line coverage shows executed lines, not whether assertions actually catch bugs in scoring and parsing logic. To run our bounded AST mutation suite locally (uses only Python stdlib, matching the informational `mutation-testing` CI job):
+
+```bash
+python scripts/run_mutation_testing.py
+# Or write JSON and Markdown reports listing surviving mutants by file and line:
+python scripts/run_mutation_testing.py --report mutation-report.json --markdown mutation-report.md
+```
+
+- **Targets & CI Budget**: Configured in `[tool.mutation]` inside `pyproject.toml` (`max_total_seconds = 120.0`, CI `timeout-minutes: 5`, recorded baseline `31.9%`).
+- **How to Treat Surviving Mutants**:
+  - **Missing assertion / boundary gap**: Write a targeted unit test checking the exact boundary or return value so future regressions fail.
+  - **Equivalent mutant** (same observable behavior across all valid inputs): Leave production code clean rather than adding contorted workarounds.
+  - See [docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) for operator details and baseline updates.
 
 ### Reusable Test Data Factories
 
@@ -866,6 +904,15 @@ Before submitting your PR, ensure:
 - [ ] No merge conflicts with the main branch
 - [ ] PR description explains the "why" and "what" of changes
 - [ ] PR is linked to a relevant issue or explains why no issue was needed
+
+## Stale Issue & Pull Request Policy
+
+To keep open tasks easy for new contributors to discover, [`.github/workflows/stale.yml`](.github/workflows/stale.yml) runs on a daily schedule (`cron: "15 3 * * *"`):
+
+- **30 days of inactivity**: Issues and pull requests without updates for **30 days** receive the `stale` label and a friendly reminder comment.
+- **Automatic reactivation**: Any new comment, commit, or update automatically removes the `stale` label and resets the timer.
+- **Close after 14 additional days**: Items that remain inactive for **14 more days** after receiving the `stale` label are closed automatically. You can always reopen them when ready to continue.
+- **Exempt labels**: Items carrying `pinned`, `security`, or `good first issue` (issues) and `pinned` or `security` (pull requests) are never marked stale or auto-closed.
 
 ## Release Process & Semantic Versioning
 

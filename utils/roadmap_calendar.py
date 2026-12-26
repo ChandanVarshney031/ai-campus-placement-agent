@@ -187,8 +187,32 @@ def generate_stable_task_uid(
     return f"roadmap-{clean_id}-w{week_number}-{task_code}{task_index}-{uid_digest}@{domain}"
 
 
-def parse_start_date(start_date: Optional[Union[str, dt.date]]) -> dt.date:
-    """Parses or defaults start date. Defaults to tomorrow."""
+def get_roadmap_timezone(timezone_name: Optional[str] = None) -> Tuple[Any, str]:
+    """
+    Documented Timezone Policy for Roadmap Dates:
+    - All roadmap date calculations default to `config.DISPLAY_TIMEZONE` (e.g. 'Asia/Kolkata'),
+      falling back to 'UTC' if an invalid timezone name is configured.
+    - Calendar day arithmetic uses `datetime.date` + `datetime.timedelta(days=...)` so
+      dates progress continuously across month and year boundaries.
+    """
+    import config
+    from zoneinfo import ZoneInfo
+
+    tz_name = (timezone_name or getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC").strip()
+    try:
+        return ZoneInfo(tz_name), tz_name
+    except Exception:
+        return dt.timezone.utc, "UTC"
+
+
+def get_roadmap_today(timezone_name: Optional[str] = None) -> dt.date:
+    """Returns today's calendar date in the configured roadmap timezone."""
+    tz, _ = get_roadmap_timezone(timezone_name)
+    return dt.datetime.now(dt.timezone.utc).astimezone(tz).date()
+
+
+def parse_start_date(start_date: Optional[Union[str, dt.date]], timezone_name: Optional[str] = None) -> dt.date:
+    """Parses or defaults start date. Defaults to tomorrow in the configured timezone."""
     if isinstance(start_date, dt.date):
         return start_date
     if isinstance(start_date, str) and start_date.strip():
@@ -196,7 +220,7 @@ def parse_start_date(start_date: Optional[Union[str, dt.date]]) -> dt.date:
             return dt.datetime.strptime(start_date.strip(), "%Y-%m-%d").date()
         except ValueError:
             pass
-    return dt.date.today() + dt.timedelta(days=1)
+    return get_roadmap_today(timezone_name) + dt.timedelta(days=1)
 
 
 def parse_study_time(study_time: Optional[Union[str, dt.time]]) -> dt.time:
@@ -316,7 +340,7 @@ def generate_roadmap_ics(
                 day_offset = task_idx % 7
                 # Shift time by duration if multiple tasks fall on the same day
                 sub_offset = (task_idx // 7) * duration_int
-                base_dt = dt.datetime.combine(dt.date.today(), resolved_study_time) + dt.timedelta(minutes=sub_offset)
+                base_dt = dt.datetime.combine(get_roadmap_today(), resolved_study_time) + dt.timedelta(minutes=sub_offset)
                 session_time = base_dt.time()
 
             task_date = week_base_date + dt.timedelta(days=day_offset)

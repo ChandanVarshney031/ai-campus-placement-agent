@@ -22,7 +22,7 @@ import socket
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -354,7 +354,8 @@ def check_url_reachability(
 def analyze_resume_links(
     resume_text: str,
     check_reachability: bool = True,
-    user_id: Optional[str] = None
+    user_id: Optional[str] = None,
+    extra_annotations: Optional[Iterable[Any]] = None,
 ) -> Dict[str, Any]:
     """
     Main entrypoint: extracts links from resume, validates syntax, checks reachability
@@ -367,6 +368,27 @@ def analyze_resume_links(
     - Rate limited per user.
     """
     raw_urls = extract_links_from_text(resume_text)
+    annot_display_map: Dict[str, str] = {}
+    if extra_annotations:
+        existing_lower = {u.lower() for u in raw_urls}
+        for entry in extra_annotations:
+            if isinstance(entry, dict):
+                uri = str(entry.get("uri") or entry.get("url") or "").strip()
+                disp = str(entry.get("display_text") or "").strip()
+            elif isinstance(entry, str):
+                uri = entry.strip()
+                disp = ""
+            else:
+                continue
+            if not uri or uri.lower().startswith(("mailto:", "tel:", "javascript:", "data:", "#")):
+                continue
+            norm = uri if re.match(r"^https?://", uri, re.IGNORECASE) else f"https://{uri}"
+            if disp:
+                annot_display_map[norm.lower()] = disp
+            if norm.lower() not in existing_lower:
+                existing_lower.add(norm.lower())
+                raw_urls.append(norm)
+
     if not raw_urls:
         return {
             "total_links": 0,
@@ -397,6 +419,7 @@ def analyze_resume_links(
             "link_type": link_type or "portfolio",
             "is_valid_format": is_valid,
             "status": "malformed" if not is_valid else "valid_format",
+            "display_text": annot_display_map.get(url.lower(), ""),
             "status_label": "Malformed Link" if not is_valid else "Valid Format",
             "status_code": None,
             "detail": error_reason if not is_valid else "Valid URL format.",

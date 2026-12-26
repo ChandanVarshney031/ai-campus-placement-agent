@@ -288,7 +288,7 @@ class TestNotificationCategoriesAndQuietHours2947(unittest.TestCase):
         self.assertEqual(len(sent_messages), 1)
 
     def test_ui_and_route_wiring_present(self):
-        tpl = (PROJECT_ROOT / "templates" / "notification_preferences.html").read_text(encoding="utf-8")
+        tpl = (PROJECT_ROOT / "templates" / "notification_settings.html").read_text(encoding="utf-8")
         self.assertIn('id="quietTimezoneSelect"', tpl)
         self.assertIn('id="deadlinesQuietAction"', tpl)
         self.assertIn('id="streakQuietAction"', tpl)

@@ -191,7 +191,56 @@
         </section>
       </div>
     </div>
-  </main>
+    <section class="container my-4" aria-labelledby="offerDiffHeading">
+    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+      <div class="card-body p-4">
+        <h2 id="offerDiffHeading" class="h5 fw-bold mb-3">
+          <i class="fa-solid fa-scale-balanced text-primary me-2" aria-hidden="true"></i>Multi-Offer Take-Home Difference Breakdown
+        </h2>
+        <div class="row g-2 align-items-end small">
+          <div class="col-sm-4">
+            <label for="offerAMonthly" class="form-label mb-1">Offer A Monthly In-Hand (₹)</label>
+            <input type="number" id="offerAMonthly" class="form-control form-control-sm" min="0" placeholder="75000">
+          </div>
+          <div class="col-sm-4">
+            <label for="offerBMonthly" class="form-label mb-1">Offer B Monthly In-Hand (₹)</label>
+            <input type="number" id="offerBMonthly" class="form-control form-control-sm" min="0" placeholder="88000">
+          </div>
+          <div class="col-sm-4">
+            <button type="button" id="btnCalcOfferDiff" class="btn btn-sm btn-outline-primary w-100">Compare Offers</button>
+          </div>
+        </div>
+        <p id="offerDiffSummary" class="small mb-0 mt-3 text-body-secondary" aria-live="polite">Enter two monthly take-home figures to see the exact difference.</p>
+      </div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnCalcOfferDiff");
+      var out = document.getElementById("offerDiffSummary");
+      if (!btn || !out) return;
+      btn.addEventListener("click", function () {
+        var a = Number(document.getElementById("offerAMonthly").value || 0);
+        var b = Number(document.getElementById("offerBMonthly").value || 0);
+        var diff = Math.abs(b - a);
+        var annual = diff * 12;
+        if (diff === 0) {
+          out.textContent = "Both offers provide the same estimated monthly take-home pay.";
+        } else {
+          var higher = b > a ? "Offer B" : "Offer A";
+          out.textContent = higher + " pays ₹" + diff.toLocaleString("en-IN") + " more per month (₹" + annual.toLocaleString("en-IN") + " more per year).";
+        }
+      });
+    })();
+  </script>
+    <nav class="container my-3 d-print-none" aria-label="Offer evaluation tools">
+    <ul class="nav nav-pills nav-fill gap-2 small">
+      <li class="nav-item"><a class="nav-link border" href="/ctc-calculator">CTC Calculator</a></li>
+      <li class="nav-item"><a class="nav-link border" href="/offer-comparison">Offer Comparison</a></li>
+      <li class="nav-item"><a class="nav-link border" href="/offer-matrix">Offer Matrix</a></li>
+    </ul>
+  </nav>
+</main>
 
   <script>
     document.addEventListener("DOMContentLoaded", () => {

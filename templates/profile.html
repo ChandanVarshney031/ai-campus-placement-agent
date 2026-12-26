@@ -731,6 +731,50 @@
           </div>
         </div>
 
+        <!-- Anonymized Score Benchmark Opt-Out Card (#2719) -->
+        <div class="card border-0 shadow-sm mb-4" id="profileBenchmarkPrivacyCard">
+          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <h5 class="card-title fw-bold mb-0">
+              <i class="fa-solid fa-chart-area text-primary me-2"></i>Role Score Benchmarks
+            </h5>
+            <span class="badge bg-info-subtle text-info border border-info-subtle small">Anonymized</span>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary small mb-3">
+              Contribute only your anonymized numeric score, target role, and graduation year (zero resume text or identifiers) so classmates see role percentiles once 20+ scores exist.
+            </p>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="toggleProfileBenchmarkOptIn" {% if benchmark_opted_in is not defined or benchmark_opted_in %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="toggleProfileBenchmarkOptIn">
+                Contribute anonymized scores to role &amp; year benchmarks
+              </label>
+            </div>
+            <small class="text-muted d-block" id="profileBenchmarkStatusText">
+              Opting out removes your prior score contributions immediately. <a href="/privacy#role-score-benchmark" class="text-decoration-underline">Privacy Notice</a>
+            </small>
+          </div>
+        </div>
+        <script>
+          (function () {
+            const toggle = document.getElementById("toggleProfileBenchmarkOptIn");
+            const statusText = document.getElementById("profileBenchmarkStatusText");
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+            if (!toggle) return;
+            toggle.addEventListener("change", async () => {
+              const res = await fetch("/api/settings/benchmark-opt-in", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ opted_in: toggle.checked }),
+              });
+              if (res.ok && statusText) {
+                statusText.textContent = toggle.checked
+                  ? "Enabled: only aggregate scores (zero resume text) are contributed."
+                  : "Opted out: your previous benchmark score contributions have been removed.";
+              }
+            });
+          })();
+        </script>
+
         <!-- Personal Classmate Invite Link Card (#2223) -->
         <div class="card border-0 shadow-sm mb-4" id="studentInviteCard">
           <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
@@ -1232,5 +1276,56 @@
   <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
   <script src="{{ url_for('static', filename='js/skill_endorsements.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
+  <section class="container my-4" aria-labelledby="cgpaTargetHeading">
+    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+      <div class="card-body p-4">
+        <h2 id="cgpaTargetHeading" class="h5 fw-bold mb-3">
+          <i class="fa-solid fa-calculator text-primary me-2" aria-hidden="true"></i>CGPA Target Calculator
+        </h2>
+        <div class="row g-2 align-items-end small">
+          <div class="col-sm-3">
+            <label for="cgpaCurrent" class="form-label mb-1">Current CGPA</label>
+            <input type="number" step="0.01" min="0" max="10" id="cgpaCurrent" class="form-control form-control-sm" placeholder="7.6">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaDone" class="form-label mb-1">Completed Semesters</label>
+            <input type="number" min="1" max="12" id="cgpaDone" class="form-control form-control-sm" placeholder="4">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaLeft" class="form-label mb-1">Remaining Semesters</label>
+            <input type="number" min="1" max="12" id="cgpaLeft" class="form-control form-control-sm" placeholder="4">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaTarget" class="form-label mb-1">Target CGPA</label>
+            <input type="number" step="0.01" min="0" max="10" id="cgpaTarget" class="form-control form-control-sm" placeholder="8.2">
+          </div>
+        </div>
+        <button type="button" id="btnCalcCgpaTarget" class="btn btn-sm btn-outline-primary mt-3">Calculate Needed SGPA</button>
+        <p id="cgpaTargetResult" class="small mb-0 mt-2 text-body-secondary" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnCalcCgpaTarget");
+      var out = document.getElementById("cgpaTargetResult");
+      if (!btn || !out) return;
+      btn.addEventListener("click", function () {
+        var cur = Number(document.getElementById("cgpaCurrent").value || 0);
+        var done = Number(document.getElementById("cgpaDone").value || 0);
+        var left = Number(document.getElementById("cgpaLeft").value || 0);
+        var tgt = Number(document.getElementById("cgpaTarget").value || 0);
+        if (done <= 0 || left <= 0 || tgt <= 0) { out.textContent = "Enter valid semester counts and target CGPA."; return; }
+        var needed = (tgt * (done + left) - cur * done) / left;
+        if (needed > 10) {
+          out.textContent = "Needed average SGPA: " + needed.toFixed(2) + " (above 10.0 — try a lower target or more semesters).";
+        } else if (needed <= 0) {
+          out.textContent = "You have already achieved your target CGPA.";
+        } else {
+          out.textContent = "You need an average SGPA of " + needed.toFixed(2) + " across your next " + left + " semester(s).";
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

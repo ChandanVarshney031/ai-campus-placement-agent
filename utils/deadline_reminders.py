@@ -31,6 +31,7 @@ from utils.database import (
     get_user_by_id
 )
 from utils.email_service import EmailNotificationService
+from utils.user_timezone_service import get_user_reference_date, get_user_timezone
 from utils.utc_datetime import (
     parse_utc_timestamp,
     reference_date_for_timezone,
@@ -163,12 +164,15 @@ def update_student_deadline_preferences(
 
 def scan_and_generate_student_reminders(
     student_id: str,
-    reference_date: Optional[datetime.date] = None
+    reference_date: Optional[datetime.date] = None,
+    reference_time: Optional[datetime] = None,
+    timezone_name: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Scans a student's active job applications and calendar deadlines,
-    identifying approaching deadlines and upserting reminder records (#251, #298).
-    Supports explicit reference_date for deterministic clock testing.
+    identifying approaching deadlines and upserting reminder records (#251, #298, #2949).
+    Uses the student's configured IANA timezone for local day boundaries unless an explicit
+    ``reference_date`` is supplied.
     """
     sid = (student_id or "").strip()
     if not sid:
@@ -177,7 +181,14 @@ def scan_and_generate_student_reminders(
     preferences = get_student_deadline_preferences(sid)
     lead_days = preferences.get("alert_lead_days", 3)
 
-    today = reference_date or utc_today()
+    if reference_date is not None:
+        today = reference_date
+    else:
+        today, _ = get_user_reference_date(
+            sid,
+            now_utc=reference_time if reference_time is not None else utc_now(),
+            timezone_override=timezone_name,
+        )
     max_scan_date = today + timedelta(days=lead_days)
 
     generated_reminders: List[Dict[str, Any]] = []
@@ -402,7 +413,13 @@ def send_upcoming_deadline_reminders(
     ref_now = parse_utc_timestamp(reference_time) if reference_time is not None else utc_now()
     if ref_now is None:
         ref_now = utc_now()
-    ref_date = ref_now.date()
+    student_ref_dates: Dict[str, datetime.date] = {}
+
+    def _ref_date_for_student(sid_val: str) -> datetime.date:
+        if sid_val not in student_ref_dates:
+            resolved_d, _ = get_user_reference_date(sid_val, now_utc=ref_now)
+            student_ref_dates[sid_val] = resolved_d
+        return student_ref_dates[sid_val]
 
     email_svc = EmailNotificationService()
 
@@ -423,10 +440,10 @@ def send_upcoming_deadline_reminders(
             """)
             candidate_ids = [r[0] for r in cursor.fetchall() if r[0]]
 
-    # Step 2: Ensure reminders are up-to-date for each candidate
+    # Step 2: Ensure reminders are up-to-date for each candidate using their timezone
     for sid in candidate_ids:
         try:
-            scan_and_generate_student_reminders(sid, reference_date=ref_date)
+            scan_and_generate_student_reminders(sid, reference_date=_ref_date_for_student(sid))
         except Exception as scan_err:
             logger.warning(f"Error scanning deadlines for student {sid}: {scan_err}")
 
@@ -472,7 +489,7 @@ def send_upcoming_deadline_reminders(
         if not parsed_deadline:
             continue
 
-        days_remaining = (parsed_deadline - ref_date).days
+        days_remaining = (parsed_deadline - _ref_date_for_student(sid)).days
         # Target: items due in the next 2 days (0 <= days_remaining <= days_ahead)
         if not (0 <= days_remaining <= days_ahead):
             continue

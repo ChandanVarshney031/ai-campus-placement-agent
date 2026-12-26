@@ -54,8 +54,10 @@
         <a href="/group-discussion" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-users-rectangle me-1"></i>GD Practice</a>
         {% endif %}
         <a href="/companies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-building me-1"></i>Companies</a>
+        <a href="/roles" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-compass me-1"></i>Roles Guide</a>
         <a href="/company-culture-fit" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-sliders me-1"></i>Culture Fit</a>
         <a href="/placement-qa" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comments me-1"></i>Q&amp;A</a>
+        <a href="/senior-stories" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-book-open me-1"></i>Senior Stories</a>
         <a href="/hackathons" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-trophy me-1"></i>Hackathons</a>
         <a href="/case-practice" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-chart-line me-1"></i>Case Prep</a>
         <a href="/higher-studies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-route me-1"></i>MS/MBA/GATE</a>
@@ -63,12 +65,21 @@
         <a href="/ctc-benchmarks" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-indian-rupee-sign me-1"></i>CTC Data</a>
         <a href="/resume-skim" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-stopwatch me-1"></i>6s Skim</a>
         <a href="/international-resume" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-globe me-1"></i>US/UK/EU CV</a>
+        <a href="/language-check" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-language me-1"></i>Languages</a>
         <a href="/career-goals" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-compass me-1"></i>5-Yr Goals</a>
         <a href="/bullet-quantifier" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Quantify Bullets</a>
+        <a href="/answer-shortener" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-scissors me-1"></i>Shorten Answer</a>
         <a href="/sms-reminders" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comment-sms me-1"></i>SMS Alerts</a>
         <a href="/dashboard-layout" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-sliders me-1"></i>Customize Cards</a>
         <a href="/tracker/forwarding" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-envelope-circle-check me-1"></i>Email Drafts</a>
         <a href="/offer-safety" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-shield-halved me-1"></i>Offer Safety</a>
+        <a href="/freelance-guide" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-laptop-code me-1"></i>Freelance Guide</a>
+        <a href="/answer-blocks" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-paste me-1"></i>Answer Blocks</a>
+        <a href="/post-drive-feedback" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comment-dots me-1"></i>Drive Feedback</a>
+        <a href="/drive-registration" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-clipboard-check me-1"></i>Drive Reg</a>
+        <a href="/startup-hiring" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-rocket me-1"></i>Startup Guide</a>
+        <a href="/offer-announcement" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-bullhorn me-1"></i>Offer Post</a>
+        <a href="/intro-video" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-video me-1"></i>Intro Video</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
         <button type="button" class="btn btn-sm btn-outline-secondary rc-open-panel-btn" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel" title="Reading Comfort Settings" aria-label="Open reading comfort settings">
@@ -206,6 +217,146 @@
         document.body.appendChild(s);
       });
     }
+  </script>
+  <!-- Global Command Palette (Ctrl+K / Cmd+K) -->
+  <div class="modal fade" id="globalCommandPaletteModal" tabindex="-1" aria-labelledby="cmdPaletteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content shadow-lg border-0 rounded-4">
+        <div class="modal-header border-bottom-0 pb-2">
+          <div class="input-group">
+            <span class="input-group-text bg-transparent border-0"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
+            <input type="text" id="cmdPaletteInput" class="form-control border-0 shadow-none" placeholder="{{ _t('cmd_palette_placeholder', 'Type a command or search tools, actions, data, settings...') if _t is defined else 'Type a command or search tools, actions, data, settings...' }}" aria-label="Command palette search" autocomplete="off">
+            <span class="input-group-text bg-transparent border-0 small text-muted"><kbd>Esc</kbd></span>
+          </div>
+          <h2 id="cmdPaletteLabel" class="visually-hidden">Global Command Palette</h2>
+        </div>
+        <div class="modal-body pt-0" style="max-height: 360px; overflow-y: auto;">
+          <div id="cmdPaletteResults" role="listbox" aria-label="Command palette results"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const RECENT_KEY = "cmd_palette_recent_v1";
+      const modalEl = document.getElementById("globalCommandPaletteModal");
+      const inputEl = document.getElementById("cmdPaletteInput");
+      const resultsEl = document.getElementById("cmdPaletteResults");
+      if (!modalEl || !inputEl || !resultsEl) return;
+
+      const COMMANDS = [
+        { id: "tool_practice", section: "Tools", label: "Practice Hub", url: "/practice" },
+        { id: "tool_apps", section: "Tools", label: "Applications Hub", url: "/applications" },
+        { id: "tool_career", section: "Tools", label: "Career Tools Hub", url: "/career-tools" },
+        { id: "tool_companies", section: "Tools", label: "Company Hiring Guides", url: "/companies" },
+        { id: "act_analyze", section: "Actions", label: "Analyze Resume", url: "/#analysisForm" },
+        { id: "act_coding", section: "Actions", label: "Start Coding Practice", url: "/coding-practice" },
+        { id: "act_gd", section: "Actions", label: "Practice Group Discussion", url: "/group-discussion" },
+        { id: "data_history", section: "Your Data", label: "Analysis History", url: "/history" },
+        { id: "data_interviews", section: "Your Data", label: "Interview History", url: "/interview-history" },
+        { id: "data_streak", section: "Your Data", label: "Preparation Streak", url: "/streak" },
+        { id: "set_prefs", section: "Settings", label: "Career Preferences", url: "/career-preferences" },
+        { id: "set_theme", section: "Settings", label: "Toggle Light / Dark Theme", action: "toggle_theme" },
+      ];
+
+      let activeIdx = 0;
+      let visibleItems = [];
+
+      function getRecentIds() {
+        try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch (e) { return []; }
+      }
+
+      function recordUsage(item) {
+        try {
+          const recent = [item.id, ...getRecentIds().filter((id) => id !== item.id)].slice(0, 5);
+          localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon("/api/feature-usage", new Blob([JSON.stringify({ feature: `cmd_${item.id}` })], { type: "application/json" }));
+          }
+        } catch (e) {}
+      }
+
+      function executeItem(item) {
+        recordUsage(item);
+        if (window.bootstrap && window.bootstrap.Modal) {
+          window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        }
+        if (item.action === "toggle_theme") {
+          const btn = document.querySelector(".theme-toggle-btn");
+          if (btn) btn.click();
+          return;
+        }
+        if (item.url) window.location.href = item.url;
+      }
+
+      function render(query) {
+        const q = (query || "").trim().toLowerCase();
+        const recentIds = getRecentIds();
+        const matched = COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q) || c.section.toLowerCase().includes(q));
+        matched.sort((a, b) => {
+          const ra = recentIds.indexOf(a.id);
+          const rb = recentIds.indexOf(b.id);
+          if (ra !== -1 && rb !== -1) return ra - rb;
+          if (ra !== -1) return -1;
+          if (rb !== -1) return 1;
+          return 0;
+        });
+        visibleItems = matched;
+        activeIdx = 0;
+        resultsEl.innerHTML = "";
+        if (!matched.length) {
+          resultsEl.innerHTML = '<div class="text-muted small py-3 text-center">No matching commands found.</div>';
+          return;
+        }
+        let lastSection = null;
+        matched.forEach((item, idx) => {
+          const isRecent = recentIds.includes(item.id) && !q;
+          const secLabel = isRecent ? "Recent" : item.section;
+          if (secLabel !== lastSection) {
+            const hdr = document.createElement("div");
+            hdr.className = "small fw-bold text-muted text-uppercase px-2 pt-2 pb-1";
+            hdr.textContent = secLabel;
+            resultsEl.appendChild(hdr);
+            lastSection = secLabel;
+          }
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `list-group-item list-group-item-action d-flex justify-content-between align-items-center rounded-2 border-0 px-2 py-2 small w-100 text-start ${idx === activeIdx ? "active" : ""}`;
+          btn.setAttribute("role", "option");
+          btn.innerHTML = `<span>${item.label}</span><span class="badge bg-light text-dark border">${item.section}</span>`;
+          btn.addEventListener("click", () => executeItem(item));
+          resultsEl.appendChild(btn);
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          if (window.bootstrap && window.bootstrap.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+          }
+          render("");
+          setTimeout(() => inputEl.focus(), 120);
+        }
+      });
+
+      inputEl.addEventListener("input", () => render(inputEl.value));
+      inputEl.addEventListener("keydown", (e) => {
+        const btns = resultsEl.querySelectorAll('button[role="option"]');
+        if (e.key === "ArrowDown" && btns.length) {
+          e.preventDefault();
+          activeIdx = (activeIdx + 1) % btns.length;
+          btns.forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+        } else if (e.key === "ArrowUp" && btns.length) {
+          e.preventDefault();
+          activeIdx = (activeIdx - 1 + btns.length) % btns.length;
+          btns.forEach((b, i) => b.classList.toggle("active", i === activeIdx));
+        } else if (e.key === "Enter" && visibleItems[activeIdx]) {
+          e.preventDefault();
+          executeItem(visibleItems[activeIdx]);
+        }
+      });
+    })();
   </script>
 </body>
 </html>

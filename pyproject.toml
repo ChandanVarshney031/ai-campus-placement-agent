@@ -49,6 +49,7 @@ dependencies = [
     "reportlab==5.1.3",
     "python-dateutil>=2.8.2",
     "gunicorn>=21.0.0",
+    "psycopg2-binary>=2.9.9",
 ]
 
 [project.optional-dependencies]
@@ -381,3 +382,35 @@ omit = [
 fail_under = 65
 show_missing = true
 skip_covered = false
+
+[tool.mutation]
+# Recorded baseline mutation score and CI time budget for scoring & parsing (#2440)
+baseline_score_pct = 31.9
+max_total_seconds = 120.0
+per_mutant_timeout_seconds = 8.0
+max_mutants_per_module = 40
+
+[[tool.mutation.targets]]
+module = "utils/score_consistency.py"
+tests = ["tests/test_score_consistency.py"]
+category = "scoring"
+
+[[tool.mutation.targets]]
+module = "utils/ai_score_range_validator.py"
+tests = ["tests/test_ai_score_range_validator.py"]
+category = "scoring"
+
+[[tool.mutation.targets]]
+module = "utils/resume_heading_normalizer.py"
+tests = ["tests/test_resume_heading_normalization_2073.py"]
+category = "parsing"
+
+[[tool.mutation.targets]]
+module = "utils/resume_section_parser.py"
+tests = ["tests/test_resume_heading_normalization_2073.py", "tests/test_resume_fixtures_1991.py"]
+category = "parsing"
+
+[[tool.mutation.targets]]
+module = "utils/resume_section_completeness.py"
+tests = ["tests/test_resume_fixtures_1991.py"]
+category = "parsing"

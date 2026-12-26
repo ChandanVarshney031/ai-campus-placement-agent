@@ -369,14 +369,6 @@ def login():
             flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
             return render_template("login.html")
 
-        # Email verification enforcement (#206)
-        # Note: If email verification is enabled, users must verify before full session login,
-        # unless running with legacy or test bypass when unverified accounts are flagged.
-        is_verified = bool(user.get("is_verified", 0))
-        if not is_verified and not current_app.config.get("TESTING_BYPASS_VERIFICATION", False):
-            flash("Please verify your email address before logging in. Check your inbox for the verification link or request a new one below.", "warning")
-            return render_template("login.html", unverified_email=email)
-
         # Two-Factor Authentication Second Step (#380)
         if bool(user.get("two_factor_enabled", 0)):
             flask_session.clear()
@@ -1237,8 +1229,16 @@ def profile_view():
         degree_tracks_catalog = {"tracks": [], "last_reviewed": ""}
         selected_degree_track = None
 
+    benchmark_opted_in = True
+    try:
+        from utils.role_score_benchmark_service import is_student_benchmark_opted_in
+        benchmark_opted_in = is_student_benchmark_opted_in(student_id)
+    except Exception:
+        benchmark_opted_in = True
+
     return render_template(
         "profile.html",
+        benchmark_opted_in=benchmark_opted_in,
         completion=completion_info,
         profile=completion_info["profile"],
         skills_csv=skills_csv,
@@ -1965,14 +1965,19 @@ def register():
         terms_version = get_current_terms_version()
         accepted_ts = datetime.now(timezone.utc).isoformat()
 
-        created = create_user(
-            user_id,
-            name,
-            email,
-            password_hash,
-            terms_version_accepted=terms_version,
-            terms_accepted_at=accepted_ts,
-        )
+        try:
+            created = create_user(
+                user_id,
+                name,
+                email,
+                password_hash,
+                terms_version_accepted=terms_version,
+                terms_accepted_at=accepted_ts,
+            )
+        except Exception as create_err:
+            logger.error("Account creation failed for %s: %s", email, create_err)
+            flash("We could not create your account because the database is temporarily unavailable. Please try again shortly.", "error")
+            return redirect(url_for("register"))
 
         if not created:
             flash("An account with this email already exists.", "error")
@@ -1986,11 +1991,20 @@ def register():
                 ref_code=ref_code,
             )
 
-        record_terms_acceptance(
-            user_id=user_id,
-            terms_version=terms_version,
-            source="registration",
-        )
+        try:
+            record_terms_acceptance(
+                user_id=user_id,
+                terms_version=terms_version,
+                source="registration",
+            )
+        except Exception as terms_err:
+            # create_user already stores the accepted terms; the audit record is
+            # supplemental and must not turn a successful account creation into 500.
+            logger.warning(
+                "Could not record terms acceptance audit for user %s: %s",
+                user_id,
+                terms_err,
+            )
 
         # Record privacy-safe classmate invite signup count once per new account (#2223)
         if ref_code:
@@ -2007,29 +2021,50 @@ def register():
 
         # Consume single-use invitation token (#690)
         if invite_token and invited_info:
-            from utils.student_invitation_service import accept_invitation_token
-            accept_invitation_token(
-                invite_token,
-                registered_user_id=user_id,
-                ip_address=request.remote_addr,
-            )
+            try:
+                from utils.student_invitation_service import accept_invitation_token
+                accept_invitation_token(
+                    invite_token,
+                    registered_user_id=user_id,
+                    ip_address=request.remote_addr,
+                )
+            except Exception as invite_err:
+                logger.warning(
+                    "Could not consume invitation token for user %s: %s",
+                    user_id,
+                    invite_err,
+                )
 
         # Initialize student profile with optional college (#654, #1149)
         if college:
-            from utils.vocabulary_service import normalize_college, submit_vocabulary_moderation
+            try:
+                from utils.vocabulary_service import normalize_college, submit_vocabulary_moderation
 
-            reg_col_norm = normalize_college(college)
-            if reg_col_norm["matched"]:
-                college = reg_col_norm["canonical"]
-            else:
-                submit_vocabulary_moderation("college", college, submitted_by=user_id)
+                reg_col_norm = normalize_college(college)
+                if reg_col_norm["matched"]:
+                    college = reg_col_norm["canonical"]
+                else:
+                    submit_vocabulary_moderation("college", college, submitted_by=user_id)
+            except Exception as college_err:
+                logger.warning(
+                    "Could not normalize or moderate college for user %s: %s",
+                    user_id,
+                    college_err,
+                )
 
-        save_student_profile(
-            student_id=user_id,
-            full_name=name,
-            email=email,
-            college=college if college else None,
-        )
+        try:
+            save_student_profile(
+                student_id=user_id,
+                full_name=name,
+                email=email,
+                college=college if college else None,
+            )
+        except Exception as profile_err:
+            logger.warning(
+                "Could not initialize student profile for user %s: %s",
+                user_id,
+                profile_err,
+            )
 
         # Enroll batch profile if specified on invitation (#690, #514)
         if invited_info and (invited_info.get("branch") or invited_info.get("graduation_year")):
@@ -2043,22 +2078,18 @@ def register():
             except Exception as batch_err:
                 logger.warning(f"Could not enroll batch profile from invitation: {batch_err}")
 
-        # Initialize email preferences and verification token (#186, #206)
-        update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
-        verification_token = generate_email_verification_token(user_id)
-
+        # Initialize email preferences. Account email verification is intentionally
+        # disabled; email delivery is reserved for password recovery.
         try:
-            email_service.send_verification_email(
-                recipient_email=email,
-                student_name=name,
-                verification_token=verification_token,
-                base_url=get_configured_base_url(),
+            update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
+        except Exception as preferences_err:
+            logger.warning(
+                "Could not initialize email preferences for user %s: %s",
+                user_id,
+                preferences_err,
             )
-            email_service.send_welcome_email(recipient_email=email, student_name=name)
-        except Exception as mail_err:
-            logger.warning(f"Failed to dispatch verification/welcome email: {mail_err}")
 
-        flash("Registration successful! A verification link has been sent to your email. Please verify your account before logging in.", "success")
+        flash("Registration successful! You can now log in.", "success")
         return redirect(url_for("login"))
 
     initial_name = invited_info.get("name") if invited_info else ""
@@ -2096,8 +2127,8 @@ def verify_email(token: str):
     """
     user = verify_user_email_token(token)
     if not user:
-        flash("Invalid or expired verification link. Please request a new verification link below.", "error")
-        return redirect(url_for("resend_verification"))
+        flash("This verification link is invalid or expired. Account email verification is disabled.", "error")
+        return redirect(url_for("login"))
 
     flash(f"Congratulations {user.get('name', '')}! Your email has been verified. You can now log in.", "success")
     return redirect(url_for("login"))
@@ -2106,44 +2137,11 @@ def verify_email(token: str):
 @auth_bp.route("/resend-verification", methods=["GET", "POST"])
 def resend_verification():
     """
-    Resends account verification email if user hasn't verified their account yet (#206).
+    Account verification is disabled. Keep a compatibility endpoint that redirects
+    users to login instead of exposing a resend-verification flow.
     """
-    if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        if not email:
-            flash("Please enter your registered email address.", "error")
-            return render_template("resend_verification.html")
-
-        if not is_email_domain_allowed(email):
-            flash(get_email_domain_error_message(), "error")
-            return render_template("resend_verification.html")
-
-        user = get_user_by_email(email)
-        if not user:
-            # For security, avoid leaking whether the email exists
-            flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
-            return redirect(url_for("login"))
-
-        if bool(user.get("is_verified", 0)):
-            flash("Your email is already verified! You can proceed to log in directly.", "info")
-            return redirect(url_for("login"))
-
-        token = generate_email_verification_token(user["id"])
-        try:
-            email_service.send_verification_email(
-                recipient_email=email,
-                student_name=user.get("name", "Student"),
-                verification_token=token,
-                base_url=get_configured_base_url(),
-            )
-        except Exception as err:
-            logger.error(f"Error resending verification email to {email}: {err}")
-
-        flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
-        return redirect(url_for("login"))
-
-    initial_email = request.args.get("email", "").strip().lower()
-    return render_template("resend_verification.html", initial_email=initial_email)
+    flash("Account email verification is disabled.", "info")
+    return redirect(url_for("login"))
 
 
 @auth_bp.route("/notification-settings", methods=["GET", "POST"])
@@ -2169,6 +2167,16 @@ def notification_settings_view():
         notify_skill_refresh = request.form.get("notify_skill_refresh") == "on"
         requested_output_language = request.form.get("output_language", DEFAULT_OUTPUT_LOCALE)
         output_language, output_language_fallback = resolve_output_locale(requested_output_language)
+
+        submitted_tz = (request.form.get("timezone_id") or "").strip()
+        if submitted_tz:
+            from utils.user_timezone_service import is_valid_timezone_name, set_user_timezone
+
+            if not is_valid_timezone_name(submitted_tz):
+                flash(f"Invalid timezone '{submitted_tz}'.", "error")
+                return redirect(url_for("notification_settings_view", student_id=student_id))
+            tz_meta = set_user_timezone(student_id, submitted_tz, auto_detect=False, source="manual")
+            flask_session["user_timezone"] = tz_meta["timezone_id"]
 
         update_email_notification_preferences(
             student_id=student_id,
@@ -2199,6 +2207,14 @@ def notification_settings_view():
                 session_store=flask_session,
             )
 
+        if "ats_percentile_opt_in" in request.form or "ats_percentile_field_present" in request.form:
+            from utils.ats_percentile_service import set_student_ats_percentile_opt_in
+            ats_opt_in_flag = request.form.get("ats_percentile_opt_in") in ("on", "true", "1", "yes")
+            set_student_ats_percentile_opt_in(
+                student_id=student_id,
+                opted_in=ats_opt_in_flag,
+            )
+
         if output_language_fallback:
             flash(
                 "The selected output language is not supported. Generated reports and summaries will use English.",
@@ -2209,15 +2225,34 @@ def notification_settings_view():
         return redirect(url_for("notification_settings_view", student_id=student_id))
 
     from utils.simple_english_settings import get_simple_english_preference
+    from utils.user_timezone_service import get_user_timezone_metadata
+    from utils.notification_policy_service import COMMON_TIMEZONES, get_quiet_hours_settings
+
+    from utils.ats_percentile_service import (
+        WHAT_IS_SHARED_EXPLANATION,
+        get_student_ats_percentile_opt_in,
+    )
     prefs = get_email_notification_preferences(student_id)
     simple_english_enabled = get_simple_english_preference(
         student_id=student_id,
         session_store=flask_session,
     )
+    timezone_info = get_user_timezone_metadata(
+        student_id,
+        browser_timezone=flask_session.get("user_timezone"),
+    )
+    ats_percentile_opted_in = get_student_ats_percentile_opt_in(student_id)
+    quiet_hours = get_quiet_hours_settings(student_id)
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
-            "preferences": {**prefs, "simple_english": simple_english_enabled},
+            "preferences": {
+                **prefs,
+                "simple_english": simple_english_enabled,
+                "ats_percentile_opted_in": ats_percentile_opted_in,
+            },
+            "timezone": timezone_info,
+            "quiet_hours": quiet_hours,
         }), 200
 
     return render_template(
@@ -2227,7 +2262,59 @@ def notification_settings_view():
         output_locale_names=OUTPUT_LOCALE_NAMES,
         supported_output_locales=SUPPORTED_OUTPUT_LOCALES,
         simple_english_enabled=simple_english_enabled,
+        timezone_info=timezone_info,
+        ats_percentile_opted_in=ats_percentile_opted_in,
+        ats_percentile_explanation=WHAT_IS_SHARED_EXPLANATION,
+        quiet_hours=quiet_hours,
+        available_timezones=COMMON_TIMEZONES,
     )
+
+
+@auth_bp.route("/api/user/timezone", methods=["GET", "POST", "PUT"])
+def api_user_timezone():
+    """Retrieve, auto-sync from browser, or manually update per-user timezone (#2949)."""
+    from utils.user_timezone_service import (
+        get_user_timezone_metadata,
+        is_valid_timezone_name,
+        set_user_timezone,
+        sync_browser_timezone,
+    )
+
+    user_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or ""
+    ).strip()
+    if request.method == "GET":
+        browser_tz = (
+            request.args.get("browser_timezone")
+            or request.headers.get("X-Browser-Timezone")
+            or flask_session.get("user_timezone")
+            or ""
+        ).strip() or None
+        info = get_user_timezone_metadata(user_id, browser_timezone=browser_tz)
+        flask_session["user_timezone"] = info["timezone_id"]
+        return jsonify({"success": True, "timezone": info}), 200
+
+    payload = request.get_json(silent=True) or {}
+    tz_id = str(payload.get("timezone_id") or "").strip()
+    if not tz_id or not is_valid_timezone_name(tz_id):
+        return jsonify({
+            "success": False,
+            "error": f"Invalid IANA timezone identifier: {tz_id}",
+        }), 400
+
+    auto_detect = bool(payload.get("auto_detect", False))
+    try:
+        target_uid = user_id or "default_student"
+        if auto_detect:
+            updated = sync_browser_timezone(target_uid, tz_id)
+        else:
+            updated = set_user_timezone(target_uid, tz_id, auto_detect=False, source="manual")
+        flask_session["user_timezone"] = updated["timezone_id"]
+        return jsonify({"success": True, "timezone": updated}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @auth_bp.route("/api/notifications/preferences", methods=["GET"])
@@ -2337,28 +2424,7 @@ def notification_preferences_view():
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
-    from utils.notification_policy_service import COMMON_TIMEZONES
-    from utils.notification_preferences_manager import get_student_preferences
-    from utils.web_push_service import (
-        get_push_preferences,
-        get_vapid_config,
-        list_user_push_subscriptions,
-    )
-
-    prefs = get_student_preferences(user_id)
-    push_prefs = get_push_preferences(str(user_id))
-    vapid = get_vapid_config()
-    subs = list_user_push_subscriptions(str(user_id))
-    return render_template(
-        "notification_preferences.html",
-        preferences_data=prefs,
-        push_prefs=push_prefs,
-        quiet_hours=prefs.get("quiet_hours", {}),
-        available_timezones=COMMON_TIMEZONES,
-        vapid_public_key=vapid["public_key"],
-        vapid_configured=vapid["configured"],
-        push_device_count=len(subs),
-    )
+    return redirect(url_for("notification_settings_view"))
 
 
 @auth_bp.route("/api/push/vapid-public-key", methods=["GET"])

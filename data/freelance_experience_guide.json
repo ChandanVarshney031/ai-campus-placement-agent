@@ -1,0 +1,152 @@
+{
+  "guide_id": "freelance_side_project_experience",
+  "title": "Turn Freelance Work & Side Projects into Resume Experience",
+  "subtitle": "Practical playbook for students without formal corporate internships: find first small clients, price fairly, use simple contracts, deliver cleanly, avoid scams, and write outcome-driven resume entries.",
+  "last_reviewed": "2026-12-24",
+  "disclaimer": "Always verify local student visa/college guidelines and consult a trusted mentor before signing binding commercial agreements.",
+  "guide_sections": [
+    {
+      "id": "finding_clients",
+      "title": "1. Finding Your First Clients Safely",
+      "summary": "Start with low-friction local and campus networks where trust already exists rather than competing on crowded race-to-the-bottom bidding sites.",
+      "action_steps": [
+        "Audit 3-5 local businesses (tuition centres, clinics, bookstores, campus clubs) with outdated booking forms or broken mobile pages and offer a clear 1-page fix.",
+        "Turn a strong class project into a focused micro-service demo (for example, an automated attendance/invoice sheet or WhatsApp reminder script) and share a 60-second Loom/screen demo.",
+        "Ask professors, lab alumni, and senior students if faculty labs, college fests, or neighborhood founders need small dashboards or automation tools.",
+        "Maintain one clean portfolio page listing 2 scoped deliverables, delivery timeframe, and how to contact you."
+      ],
+      "pitfall_to_avoid": "Avoid cold-spamming generic 'I will build anything' messages; pitch one concrete problem you noticed and how fast you can solve it."
+    },
+    {
+      "id": "pricing",
+      "title": "2. Scoping & Pricing Small Student Projects",
+      "summary": "Price by fixed milestone deliverables for well-defined small scopes instead of open-ended hourly promises.",
+      "action_steps": [
+        "Break work into a small Paid Discovery / Phase 1 milestone (for example, static site + contact form, or data cleaning script) capped at 1-2 weeks.",
+        "Estimate total hours including testing and revisions, add a 25% buffer for communication, and convert into a flat milestone quote.",
+        "Offer 2 clear package tiers (Core Deliverable vs Core + Deployment & Handover Docs) so clients pick a scope instead of haggling down to zero.",
+        "Cap revisions explicitly (for example, two rounds of minor feedback within 5 days of preview)."
+      ],
+      "pitfall_to_avoid": "Never commit to unlimited free revisions or 'we will pay once the startup raises funding' equity-only offers."
+    },
+    {
+      "id": "contracts",
+      "title": "3. Simple Written Scope & Payment Milestones",
+      "summary": "Even for a ₹3,000 / $50 campus project, a 1-page written email confirmation prevents scope creep and non-payment.",
+      "action_steps": [
+        "Write a 5-point email scope before writing code: deliverables list, out-of-scope items, target dates, total fee, and milestone split.",
+        "Use a milestone split such as 40% upfront deposit, 40% on staging demo approval, and 20% upon final handover.",
+        "Deliver demos on a preview URL or screen share first; transfer source repository ownership or final production zip only after final milestone settlement.",
+        "Include a short line confirming you may list the project summary and non-confidential outcomes on your resume and portfolio."
+      ],
+      "pitfall_to_avoid": "Do not hand over full admin passwords, unwatermarked source archives, or production keys before milestone payment clears."
+    },
+    {
+      "id": "delivery",
+      "title": "4. Delivering & Measuring Outcomes for Your Resume",
+      "summary": "Treat small client or side projects like real engineering sprints so every deliverable turns into credible resume metrics.",
+      "action_steps": [
+        "Record before-and-after metrics (manual hours saved per week, page load time drop, bookings processed, or error reduction).",
+        "Provide a brief 1-page handover guide or walkthrough video explaining how the client updates content or restarts the service.",
+        "Request a short LinkedIn endorsement or testimonial focused on reliability and communication once handover finishes.",
+        "Write your resume entry immediately while tools, constraints, and numbers are fresh."
+      ],
+      "pitfall_to_avoid": "Never exaggerate 'side project for a friend' into a fake full-time startup title; label client type honestly."
+    }
+  ],
+  "resume_template": {
+    "section_heading": "FREELANCE & INDEPENDENT PROJECT EXPERIENCE",
+    "entry_header_format": "[Role Title] (Freelance / Independent) | [Client Type or Project Domain] | [MMM YYYY – MMM YYYY]",
+    "bullet_formula": "[Strong Action Verb] + [What You Built & Technical Stack] + [Constraint or Scale] + [Verified Business or User Outcome].",
+    "placeholders": [
+      {
+        "key": "role_title",
+        "label": "Honest Role Title",
+        "hint": "e.g., Freelance Web Developer, Independent Automation Engineer"
+      },
+      {
+        "key": "client_context",
+        "label": "Client Type / Project Domain",
+        "hint": "e.g., Local Physiotherapy Clinic (No confidential NDA names needed)"
+      },
+      {
+        "key": "duration",
+        "label": "Timeframe",
+        "hint": "e.g., Jun 2026 – Jul 2026"
+      },
+      {
+        "key": "deliverable_and_stack",
+        "label": "Deliverable & Stack",
+        "hint": "e.g., mobile-first appointment booking portal using Flask, SQLite, and Bootstrap"
+      },
+      {
+        "key": "measurable_outcome",
+        "label": "Verified Outcome / Metric",
+        "hint": "e.g., handled 180+ monthly bookings and cut manual phone scheduling by ~4 hours/week"
+      }
+    ],
+    "worked_example": {
+      "scenario": "A 2nd-year CS student with zero corporate internships built an online slot-booking and reminder tool for a local coaching centre.",
+      "role_header": "Freelance Full-Stack Developer | Local Test-Prep Coaching Centre | May 2026 – Jul 2026",
+      "before_weak_bullets": [
+        "Made a website for a coaching centre using HTML and Python.",
+        "Fixed bugs and helped the owner put student data online."
+      ],
+      "after_strong_bullets": [
+        "Designed and deployed an online batch-registration and fee-receipt portal (Python, Flask, SQLite) for 140+ enrolled students, replacing manual paper registers.",
+        "Automated weekly fee-due email reminders and CSV attendance exports, cutting administrative follow-up time by ~5 hours per week.",
+        "Delivered responsive mobile UI (<1.2s page load) and handed over an operations runbook so non-technical staff could update schedules independently."
+      ],
+      "why_it_works": "Clearly labels freelance context without pretending to be a corporate internship, specifies exact tools, shows real client constraints, and measures operational time saved."
+    }
+  },
+  "safety_advice": {
+    "title": "Avoiding Scams, Fake 'Internships', & Unpaid Spec Work",
+    "unpaid_test_work_policy": "A reasonable technical screen takes 30-90 minutes on a toy/sample task or reviews your existing GitHub code. Never build a full production landing page, scraping pipeline, or multi-day feature 'as an unpaid evaluation'.",
+    "red_flags": [
+      "Asking you to pay a 'registration', 'training kit', or 'security deposit' fee to receive freelance work or an internship certificate.",
+      "Requesting full production features built for free under the guise of a 'trial assignment' that mirrors their live product backlog.",
+      "Moving communication immediately to encrypted personal messaging while refusing to state a company website, scope, or written payment milestone.",
+      "Asking for your bank OTP, UPI PIN, Aadhaar/PAN scan before an official contract exists, or requesting you buy gift cards/software licenses with promised reimbursement.",
+      "Promising 'exposure, equity, or future stipend once we scale' with zero upfront milestone deposit."
+    ]
+  },
+  "safety_checklist": [
+    {
+      "id": "sc_written_scope",
+      "category": "Contract & Scope",
+      "label": "Confirm deliverables, revision limit, and target date in writing before starting",
+      "detail": "Even a concise confirmation email prevents unlimited unpaid additions later."
+    },
+    {
+      "id": "sc_no_fee_to_work",
+      "category": "Scam Prevention",
+      "label": "Verify the client never asks you to pay any upfront 'onboarding', 'kit', or 'deposit' fee",
+      "detail": "Legitimate clients pay contractors; students should never pay to work."
+    },
+    {
+      "id": "sc_bounded_test_task",
+      "category": "Unpaid Work Protection",
+      "label": "Decline unpaid 'test assignments' exceeding ~90 minutes or usable directly in production",
+      "detail": "Offer an existing GitHub repo walkthrough or a small paid discovery milestone instead."
+    },
+    {
+      "id": "sc_upfront_milestone",
+      "category": "Payment Safety",
+      "label": "Secure an upfront deposit (e.g., 30-50%) before building custom client work",
+      "detail": "Do not transfer final source code or admin access before final milestone settlement."
+    },
+    {
+      "id": "sc_verify_identity",
+      "category": "Scam Prevention",
+      "label": "Verify the client's domain email, LinkedIn/business listing, and protect sensitive IDs/OTPs",
+      "detail": "Never share banking OTPs, UPI PINs, or unredacted government IDs over chat."
+    },
+    {
+      "id": "sc_resume_permission",
+      "category": "Portfolio & Resume",
+      "label": "Agree on non-confidential metrics and wording you can show on your resume",
+      "detail": "Ask permission to describe the generic client domain and verified impact."
+    }
+  ]
+}

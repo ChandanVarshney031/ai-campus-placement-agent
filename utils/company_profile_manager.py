@@ -27,7 +27,7 @@ from utils.company_schema_validator import (
     load_company_assessment_lookup as _load_assessment_lookup,
     normalize_assessment_pattern,
 )
-from utils.database import get_db_connection
+from db.connection import get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +116,13 @@ def ensure_company_profiles_table(conn: sqlite3.Connection) -> None:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN eligibility TEXT")
     if "notes" not in existing_cols:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN notes TEXT")
+    if "approval_status" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN approval_status TEXT DEFAULT 'approved'")
+    if "current_version" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN current_version INTEGER DEFAULT 1")
+
+    from utils.company_guide_versioning import ensure_company_guide_versioning_tables
+    ensure_company_guide_versioning_tables(conn)
 
     ensure_company_profile_suggestions_table(conn)
     conn.commit()
@@ -357,13 +364,22 @@ def create_company_profile(
     headquarters: Optional[str] = None,
     eligibility: Optional[str] = None,
     notes: Optional[str] = None,
+    author_id: Optional[str] = None,
+    reason: Optional[str] = None,
+    require_review: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
-    Creates a new company recruitment profile.
+    Creates a new company recruitment profile and records version v1 (#2723).
 
     Raises:
         ValueError if name is blank or company already exists.
     """
+    from utils.company_guide_versioning import (
+        extract_company_snapshot,
+        is_company_guide_review_enabled,
+        record_company_guide_version,
+    )
+
     name = (company_name or "").strip()
     if not name:
         raise ValueError("Company name is required.")
@@ -372,8 +388,17 @@ def create_company_profile(
     workflow = hiring_workflow if isinstance(hiring_workflow, list) else []
     tech_stack = primary_tech_stack if isinstance(primary_tech_stack, list) else []
 
+    review_required = (
+        is_company_guide_review_enabled()
+        if require_review is None
+        else bool(require_review)
+    )
+    approval_status = "pending" if review_required else "approved"
+    active_flag = 0 if review_required else 1
+
     comp_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
+    ver_record: Dict[str, Any] = {}
 
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
@@ -386,8 +411,9 @@ def create_company_profile(
             INSERT INTO company_profiles (
                 id, company_name, industry, website_url, careers_url, logo_url,
                 overview, hiring_tier, hiring_workflow_json, primary_tech_stack_json,
-                typical_ctc_range, headquarters, eligibility, notes, is_active, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                typical_ctc_range, headquarters, eligibility, notes,
+                is_active, approval_status, current_version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
         """, (
             comp_id,
             name,
@@ -403,19 +429,64 @@ def create_company_profile(
             headquarters,
             eligibility,
             notes,
+            active_flag,
+            approval_status,
             now,
             now
         ))
+        snapshot = extract_company_snapshot({
+            "company_name": name,
+            "industry": (industry or "Technology").strip(),
+            "website_url": website_url,
+            "careers_url": careers_url,
+            "logo_url": logo_url,
+            "overview": overview,
+            "hiring_tier": tier,
+            "hiring_workflow": workflow,
+            "primary_tech_stack": tech_stack,
+            "typical_ctc_range": typical_ctc_range,
+            "headquarters": headquarters,
+            "eligibility": eligibility,
+            "notes": notes,
+            "is_active": bool(active_flag),
+        })
+        ver_record = record_company_guide_version(
+            conn=conn,
+            company_id=comp_id,
+            company_name=name,
+            snapshot=snapshot,
+            author_id=(author_id or "").strip() or "admin",
+            reason=(reason or "").strip() or "Initial company guide creation",
+            change_type="create",
+            status=approval_status,
+        )
         conn.commit()
 
-    return get_company_profile_by_id(comp_id)  # type: ignore
+    created = get_company_profile_by_id(comp_id, include_unapproved=True)  # type: ignore
+    if created:
+        created["pending_review"] = review_required
+        created["version"] = ver_record
+    return created  # type: ignore
 
 
 def update_company_profile(
     profile_id: str,
-    updates: Dict[str, Any]
+    updates: Dict[str, Any],
+    author_id: Optional[str] = None,
+    reason: Optional[str] = None,
+    require_review: Optional[bool] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Updates an existing company profile."""
+    """
+    Updates an existing company profile and records a versioned audit entry (#2723).
+    When review is enabled (`require_review=True` or feature flag/env), changes remain
+    pending in `company_guide_versions` without modifying live student-facing data until approved.
+    """
+    from utils.company_guide_versioning import (
+        extract_company_snapshot,
+        is_company_guide_review_enabled,
+        record_company_guide_version,
+    )
+
     if not profile_id:
         return None
 
@@ -423,71 +494,130 @@ def update_company_profile(
         "company_name", "industry", "website_url", "careers_url", "logo_url",
         "overview", "hiring_tier", "hiring_workflow", "primary_tech_stack",
         "typical_ctc_range", "headquarters", "is_active", "drive_date",
-        "eligibility", "notes",
+        "eligibility", "notes", "source_name", "source_url", "verification_status",
+        "last_updated",
     }
 
+    existing = get_company_profile_by_id(profile_id, include_unapproved=True)
+    if not existing:
+        return None
+
     filtered_updates: Dict[str, Any] = {}
+    proposed_snapshot = extract_company_snapshot(existing)
     for k, v in updates.items():
         if k in allowed_fields:
             if k == "hiring_workflow":
-                filtered_updates["hiring_workflow_json"] = json.dumps(v if isinstance(v, list) else [])
+                val_list = v if isinstance(v, list) else []
+                filtered_updates["hiring_workflow_json"] = json.dumps(val_list)
+                proposed_snapshot["hiring_workflow"] = val_list
             elif k == "primary_tech_stack":
-                filtered_updates["primary_tech_stack_json"] = json.dumps(v if isinstance(v, list) else [])
+                val_list = v if isinstance(v, list) else []
+                filtered_updates["primary_tech_stack_json"] = json.dumps(val_list)
+                proposed_snapshot["primary_tech_stack"] = val_list
             elif k == "hiring_tier":
-                filtered_updates["hiring_tier"] = v if v in VALID_HIRING_TIERS else "Tier 1"
+                tier_val = v if v in VALID_HIRING_TIERS else "Tier 1"
+                filtered_updates["hiring_tier"] = tier_val
+                proposed_snapshot["hiring_tier"] = tier_val
             elif k == "company_name":
                 if not str(v).strip():
                     raise ValueError("Company name cannot be empty.")
-                filtered_updates["company_name"] = str(v).strip()
+                clean_name = str(v).strip()
+                filtered_updates["company_name"] = clean_name
+                proposed_snapshot["company_name"] = clean_name
             else:
                 filtered_updates[k] = v
+                proposed_snapshot[k] = v
 
     if not filtered_updates:
-        return get_company_profile_by_id(profile_id)
+        return existing
 
-    filtered_updates["updated_at"] = datetime.now(timezone.utc).isoformat()
-
-    from utils.sql_safety import build_assignments_sql, build_update_sql
-
-    assignments = build_assignments_sql(filtered_updates.keys())
-    values = list(filtered_updates.values())
-    values.append(profile_id)
+    review_required = (
+        is_company_guide_review_enabled()
+        if require_review is None
+        else bool(require_review)
+    )
+    previous_snapshot = extract_company_snapshot(existing)
+    clean_author = (author_id or "").strip() or "admin"
+    clean_reason = (reason or "").strip() or "Company guide update"
 
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
-        cursor = conn.cursor()
-        cursor.execute(
-            build_update_sql("company_profiles", assignments, "WHERE id = ?"),
-            values,
+        ver_record = record_company_guide_version(
+            conn=conn,
+            company_id=profile_id,
+            company_name=proposed_snapshot.get("company_name") or existing["company_name"],
+            snapshot=proposed_snapshot,
+            author_id=clean_author,
+            reason=clean_reason,
+            change_type="update",
+            status="pending" if review_required else "approved",
+            previous_snapshot=previous_snapshot,
         )
+
+        if not review_required:
+            filtered_updates["approval_status"] = "approved"
+            filtered_updates["current_version"] = ver_record["version_number"]
+            filtered_updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+            from utils.sql_safety import build_assignments_sql, build_update_sql
+
+            assignments = build_assignments_sql(filtered_updates.keys())
+            values = list(filtered_updates.values())
+            values.append(profile_id)
+
+            cursor = conn.cursor()
+            cursor.execute(
+                build_update_sql("company_profiles", assignments, "WHERE id = ?"),
+                values,
+            )
+
         conn.commit()
 
-    return get_company_profile_by_id(profile_id)
+    if review_required:
+        pending_view = dict(existing)
+        pending_view["pending_review"] = True
+        pending_view["pending_version"] = ver_record
+        return pending_view
+
+    updated = get_company_profile_by_id(profile_id, include_unapproved=True)
+    if updated:
+        updated["pending_review"] = False
+        updated["version"] = ver_record
+    return updated
 
 
-def get_company_profile_by_id(profile_id: str) -> Optional[Dict[str, Any]]:
-    """Fetches a company profile by unique primary ID."""
+def get_company_profile_by_id(
+    profile_id: str,
+    include_unapproved: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Fetches a company profile by unique primary ID (approved-only by default)."""
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM company_profiles WHERE id = ?", (profile_id,))
+        query = "SELECT * FROM company_profiles WHERE id = ?"
+        if not include_unapproved:
+            query += " AND COALESCE(approval_status, 'approved') = 'approved'"
+        cursor.execute(query, (profile_id,))
         row = cursor.fetchone()
         if not row:
             return None
         return _format_company_profile_row(row)
 
 
-def get_company_profile_by_name(company_name: str) -> Optional[Dict[str, Any]]:
-    """Fetches an active company profile matching the company name (case-insensitive)."""
+def get_company_profile_by_name(
+    company_name: str,
+    include_unapproved: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Fetches a company profile matching the company name (approved-only by default)."""
     if not company_name or not company_name.strip():
         return None
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT * FROM company_profiles
-            WHERE LOWER(company_name) = LOWER(?)
-        """, (company_name.strip(),))
+        query = "SELECT * FROM company_profiles WHERE LOWER(company_name) = LOWER(?)"
+        if not include_unapproved:
+            query += " AND COALESCE(approval_status, 'approved') = 'approved'"
+        cursor.execute(query, (company_name.strip(),))
         row = cursor.fetchone()
         if not row:
             return None
@@ -500,14 +630,18 @@ def list_company_profiles(
     industry_filter: Optional[str] = None,
     tech_filter: Optional[str] = None,
     process_query: Optional[str] = None,
-    active_only: bool = True
+    active_only: bool = True,
+    include_unapproved: bool = False,
 ) -> List[Dict[str, Any]]:
-    """Returns a filtered list of enterprise company profiles supporting tier, industry, tech, and process queries."""
+    """Returns filtered enterprise company profiles (students only see approved records)."""
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
         cursor = conn.cursor()
         query = "SELECT * FROM company_profiles WHERE 1=1"
         params: List[Any] = []
+
+        if not include_unapproved:
+            query += " AND COALESCE(approval_status, 'approved') = 'approved'"
 
         if active_only:
             query += " AND is_active = 1"
@@ -1076,7 +1210,7 @@ def approve_company_suggestion(
     # Apply to company_profiles
     if suggestion.get("suggestion_type") == "new":
         comp_name = suggestion["company_name"].strip()
-        existing = get_company_profile_by_name(comp_name)
+        existing = get_company_profile_by_name(comp_name, include_unapproved=True)
         if existing:
             # Update existing profile
             update_company_profile(existing["id"], {
@@ -1089,7 +1223,7 @@ def approve_company_suggestion(
                 "primary_tech_stack": suggestion.get("primary_tech_stack") or existing.get("primary_tech_stack"),
                 "typical_ctc_range": suggestion.get("typical_ctc_range") or existing.get("typical_ctc_range"),
                 "headquarters": suggestion.get("headquarters") or existing.get("headquarters"),
-            })
+            }, author_id=moderated_by, reason=moderator_notes or f"Approved company suggestion {suggestion_id}", require_review=False)
         else:
             # Insert brand new verified company profile
             create_company_profile(
@@ -1102,7 +1236,10 @@ def approve_company_suggestion(
                 hiring_workflow=suggestion.get("hiring_workflow") or [],
                 primary_tech_stack=suggestion.get("primary_tech_stack") or [],
                 typical_ctc_range=suggestion.get("typical_ctc_range"),
-                headquarters=suggestion.get("headquarters")
+                headquarters=suggestion.get("headquarters"),
+                author_id=moderated_by,
+                reason=moderator_notes or f"Approved new company suggestion {suggestion_id}",
+                require_review=False,
             )
     else:
         # Update request
@@ -1126,7 +1263,13 @@ def approve_company_suggestion(
                 updates["primary_tech_stack"] = suggestion["primary_tech_stack"]
 
             if updates:
-                update_company_profile(target_profile["id"], updates)
+                update_company_profile(
+                    target_profile["id"],
+                    updates,
+                    author_id=moderated_by,
+                    reason=moderator_notes or f"Approved update suggestion {suggestion_id}",
+                    require_review=False,
+                )
                 try:
                     from utils.company_watchlist_service import CompanyWatchlistService
                     CompanyWatchlistService().notify_followers_of_change(

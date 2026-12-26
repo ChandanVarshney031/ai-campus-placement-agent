@@ -433,7 +433,9 @@ def score_experience(text: str, full_resume: str) -> Dict[str, Any]:
             "status": "Weak",
             "is_weak": True,
             "details": ["No work experience or internship section detected"],
-            "suggestion": "Add an Experience or Internships section. Even for freshers, include virtual internships, open-source contributions, or campus leadership roles.",
+            "suggestion": "Add an Experience or Internships section. Even for freshers, include virtual internships, freelance client work, open-source contributions, or campus leadership roles.",
+            "guide_url": "/freelance-guide",
+            "guide_label": "Freelance & Side-Project Resume Guide",
         }
 
     # 1. Section presence
@@ -925,6 +927,8 @@ def evaluate_resume_ats_score(
             "lost_points": worst_data["lost_points"],
             "percentage_earned": worst_data["earned_percentage"],
             "suggestion": worst_data["suggestion"],
+            "guide_url": worst_data.get("guide_url"),
+            "guide_label": worst_data.get("guide_label"),
             "impact_message": (
                 f"{worst_data['title']} is hurting your score most (-{worst_data['lost_points']} pts). "
                 f"{worst_data['suggestion']}"

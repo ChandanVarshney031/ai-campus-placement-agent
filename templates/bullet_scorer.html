@@ -127,7 +127,42 @@
                 </section>
             </div>
         </div>
-    </main>
+      <section class="container my-3" aria-live="polite">
+    <div id="bulletLengthIndicator" class="alert alert-secondary py-2 px-3 small mb-0 d-flex justify-content-between align-items-center">
+      <span><strong>Bullet Length:</strong> <span id="bulletWordCount">0</span> words</span>
+      <span id="bulletLengthHint">Ideal target: 12–28 words (1–2 resume lines)</span>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var input = document.querySelector("textarea");
+      var box = document.getElementById("bulletLengthIndicator");
+      var countEl = document.getElementById("bulletWordCount");
+      var hintEl = document.getElementById("bulletLengthHint");
+      if (!input || !box || !countEl || !hintEl) return;
+      function update() {
+        var words = String(input.value || "").trim().split(/\s+/).filter(Boolean).length;
+        countEl.textContent = String(words);
+        box.classList.remove("alert-secondary", "alert-success", "alert-warning");
+        if (words === 0) {
+          box.classList.add("alert-secondary");
+          hintEl.textContent = "Ideal target: 12–28 words (1–2 resume lines)";
+        } else if (words < 12) {
+          box.classList.add("alert-warning");
+          hintEl.textContent = "A bit short — add concrete tools or measurable impact";
+        } else if (words <= 28) {
+          box.classList.add("alert-success");
+          hintEl.textContent = "Ideal length (1–2 resume lines)";
+        } else {
+          box.classList.add("alert-warning");
+          hintEl.textContent = "Long — consider tightening to 12–28 words";
+        }
+      }
+      input.addEventListener("input", update);
+      update();
+    })();
+  </script>
+</main>
 
     <script>
         document.addEventListener("DOMContentLoaded", () => {

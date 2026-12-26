@@ -156,6 +156,7 @@ def run_batch_company_comparison(
     coordinator_agent: Optional[CoordinatorAgent] = None,
     save_to_db: bool = True,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> Dict[str, Any]:
     """
     Executes concurrent evaluations across the requested company list using a background
@@ -186,19 +187,17 @@ def run_batch_company_comparison(
     def evaluate_company(company: str) -> Dict[str, Any]:
         analysis_id = f"{batch_id}_{company.lower()}"
         try:
+            call_kwargs: Dict[str, Any] = {}
             if simple_english:
-                results = coordinator_agent.analyze(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company,
-                    simple_english=True,
-                )
-            else:
-                results = coordinator_agent.analyze(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company,
-                )
+                call_kwargs["simple_english"] = True
+            if response_language and response_language != "en":
+                call_kwargs["response_language"] = response_language
+            results = coordinator_agent.analyze(
+                resume_text=resume_text,
+                job_description=job_description,
+                company_name=company,
+                **call_kwargs,
+            )
         except Exception as err:
             logger.error(f"Coordinator error analyzing {company}: {err}")
             results = {

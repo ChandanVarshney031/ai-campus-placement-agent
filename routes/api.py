@@ -127,7 +127,11 @@ def health_check():
     try:
         conn = get_db_connection()
         conn.execute("SELECT 1").fetchone()
-        db_engine = getattr(config, "DB_TYPE", "sqlite")
+        try:
+            from utils.persistent_db import get_persistence_status
+            db_engine = get_persistence_status().get("backend", "sqlite")
+        except Exception:
+            db_engine = getattr(config, "DB_TYPE", "sqlite")
         checks["database"] = {"status": "healthy", "engine": db_engine}
     except Exception as db_err:
         all_healthy = False

@@ -571,6 +571,19 @@ def admin_moderate_experience_action_endpoint(exp_id: str):
             moderator_id=str(moderator_id),
             reason=reason
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(moderator_id),
+                action=f"EXPERIENCE_{str(action).strip().upper()}",
+                record_type="interview_experience",
+                record_id=str(exp_id),
+                summary=f"Moderated experience {exp_id}: {action}",
+                metadata={"action": action, "reason": reason},
+            )
+        except Exception:
+            pass
         return jsonify({
             "status": "success",
             "message": f"Successfully executed '{action}' on experience '{exp_id}'.",
@@ -667,6 +680,19 @@ def api_admin_qa_moderation_action(target_type: str, target_id: str):
             moderator_id=str(moderator_id),
             reason=reason,
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(moderator_id),
+                action=f"QA_{action.upper()}",
+                record_type=f"qa_{target_type}",
+                record_id=str(target_id),
+                summary=f"Moderated Q&A {target_type} {target_id}: {action}",
+                metadata={"action": action, "reason": reason, "status": result.get("moderation_status")},
+            )
+        except Exception:
+            pass
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
     except ValueError as ve:
@@ -1244,6 +1270,19 @@ def api_admin_require_2fa_setting():
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
     saved_val = set_admin_2fa_required(new_val, updated_by=str(admin_id))
+    try:
+        from utils.admin_audit_log_service import record_admin_audit_event
+
+        record_admin_audit_event(
+            actor_id=str(admin_id),
+            action="SECURITY_2FA_POLICY_UPDATED",
+            record_type="security_setting",
+            record_id="require_admin_2fa",
+            summary=f"Set require_admin_2fa to {saved_val}",
+            metadata={"require_admin_2fa": saved_val},
+        )
+    except Exception:
+        pass
 
     if request.is_json or request.path.startswith("/api/"):
         return jsonify({"success": True, "require_admin_2fa": saved_val}), 200
@@ -2012,6 +2051,19 @@ def api_admin_moderate_vocabulary_submission(submission_id: str):
             mapped_canonical=mapped_canonical,
             reviewed_by=str(admin_id),
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(admin_id),
+                action=f"VOCABULARY_{action.upper()}",
+                record_type="vocabulary_submission",
+                record_id=str(submission_id),
+                summary=f"Moderated vocabulary submission {submission_id}: {action}",
+                metadata={"status": result.get("status"), "mapped_canonical": result.get("mapped_canonical")},
+            )
+        except Exception:
+            pass
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
     except KeyError as ke:
@@ -2347,6 +2399,21 @@ def api_admin_confirm_question_csv_import():
         }), 400
 
     result = apply_question_csv_import(csv_data)
+    if result.get("success"):
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            admin_id = flask_session.get("user_id") or "admin"
+            record_admin_audit_event(
+                actor_id=str(admin_id),
+                action="QUESTION_BANK_IMPORTED",
+                record_type="question_bank",
+                record_id="interview_questions.json",
+                summary=f"Imported {result.get('imported_count', 0)} question(s) via CSV",
+                metadata={"imported_count": result.get("imported_count", 0)},
+            )
+        except Exception:
+            pass
     return jsonify(result), (200 if result.get("success") else 400)
 
 
@@ -2372,3 +2439,251 @@ def api_reset_demo():
             ),
             403,
         )
+
+
+# ==============================================================================
+# ADMIN COMPANY GUIDE VERSIONING, REVIEW & ROLLBACK (#2723)
+# ==============================================================================
+
+def _resolve_admin_actor_id(payload: Optional[Dict[str, Any]] = None, fallback: str = "admin") -> str:
+    data = payload if isinstance(payload, dict) else {}
+    return str(
+        request.headers.get("X-Admin-Actor")
+        or data.get("reviewer_id")
+        or data.get("author_id")
+        or data.get("actor_id")
+        or flask_session.get("user_id")
+        or flask_session.get("username")
+        or flask_session.get("user", {}).get("email")
+        or fallback
+    ).strip()
+
+
+@admin_bp.route("/admin/companies/versions", methods=["GET"])
+def admin_company_versions_view():
+    """Renders the Admin Company Guide Version History, Two-Admin Review & Rollback Dashboard (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_guide_versioning import (
+        is_company_guide_review_enabled,
+        list_company_guide_audit_logs,
+        list_company_guide_versions,
+        list_pending_company_guide_versions,
+    )
+    from utils.company_profile_manager import get_company_profile_by_id, list_company_profiles, seed_default_company_profiles
+
+    seed_default_company_profiles()
+    companies = list_company_profiles(active_only=False, include_unapproved=True)
+    selected_company_id = (request.args.get("company_id") or "").strip()
+    if not selected_company_id and companies:
+        selected_company_id = companies[0]["id"]
+
+    selected_company = (
+        get_company_profile_by_id(selected_company_id, include_unapproved=True)
+        if selected_company_id
+        else None
+    )
+    versions = list_company_guide_versions(selected_company_id) if selected_company_id else []
+    pending_versions = list_pending_company_guide_versions()
+    audit_logs = list_company_guide_audit_logs(company_id=selected_company_id or None, limit=30)
+
+    return render_template(
+        "admin_company_versions.html",
+        companies=companies,
+        selected_company=selected_company,
+        selected_company_id=selected_company_id,
+        versions=versions,
+        pending_versions=pending_versions,
+        audit_logs=audit_logs,
+        review_enabled=is_company_guide_review_enabled(),
+    )
+
+
+@admin_bp.route("/api/admin/companies/review-setting", methods=["GET", "POST"])
+def api_admin_company_review_setting():
+    """Reads or toggles the runtime two-admin review requirement for company guide edits (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_guide_versioning import (
+        is_company_guide_review_enabled,
+        set_company_guide_review_required,
+    )
+
+    if request.method == "GET":
+        return jsonify({
+            "success": True,
+            "review_enabled": is_company_guide_review_enabled(),
+        }), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    raw_enabled = payload.get("enabled")
+    enabled = (
+        raw_enabled.strip().lower() in ("1", "true", "yes", "on")
+        if isinstance(raw_enabled, str)
+        else bool(raw_enabled)
+    )
+    actor = _resolve_admin_actor_id(payload)
+    saved = set_company_guide_review_required(enabled, admin_id=actor)
+    return jsonify({"success": True, "review_enabled": saved}), 200
+
+
+@admin_bp.route("/api/admin/companies/pending-versions", methods=["GET"])
+def api_admin_pending_company_versions():
+    """Lists all pending company guide edits awaiting second-admin approval (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_guide_versioning import list_pending_company_guide_versions
+
+    pending = list_pending_company_guide_versions()
+    return jsonify({"success": True, "pending_versions": pending, "count": len(pending)}), 200
+
+
+@admin_bp.route("/api/admin/companies/<company_id>/versions", methods=["GET"])
+def api_admin_company_versions(company_id: str):
+    """Returns version history and audit logs for a company guide (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_guide_versioning import (
+        is_company_guide_review_enabled,
+        list_company_guide_audit_logs,
+        list_company_guide_versions,
+    )
+    from utils.company_profile_manager import get_company_profile_by_id
+
+    profile = get_company_profile_by_id(company_id, include_unapproved=True)
+    if not profile:
+        return jsonify({"success": False, "error": f"Company '{company_id}' not found."}), 404
+
+    versions = list_company_guide_versions(company_id)
+    audit_logs = list_company_guide_audit_logs(company_id=company_id, limit=50)
+    return jsonify({
+        "success": True,
+        "company": profile,
+        "review_enabled": is_company_guide_review_enabled(),
+        "versions": versions,
+        "audit_logs": audit_logs,
+    }), 200
+
+
+@admin_bp.route("/api/admin/companies/<company_id>/edit", methods=["POST"])
+def api_admin_edit_company_versioned(company_id: str):
+    """Submits a versioned company guide edit with required author and reason (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    reason = (payload.get("reason") or payload.get("change_reason") or "").strip()
+    if not reason:
+        return jsonify({"success": False, "error": "A change reason is required for versioned edits."}), 400
+
+    author_id = _resolve_admin_actor_id(payload)
+    raw_review = payload.get("require_review")
+    require_review = (
+        raw_review.strip().lower() in ("1", "true", "yes", "on")
+        if isinstance(raw_review, str)
+        else raw_review
+    )
+
+    from utils.company_profile_manager import update_company_profile
+
+    try:
+        res = update_company_profile(
+            company_id,
+            payload,
+            author_id=author_id,
+            reason=reason,
+            require_review=require_review,
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    if not res:
+        return jsonify({"success": False, "error": f"Company '{company_id}' not found."}), 404
+
+    is_pending = bool(res.get("pending_review"))
+    return jsonify({
+        "success": True,
+        "pending_review": is_pending,
+        "company": res,
+        "version": res.get("pending_version") or res.get("version"),
+    }), (202 if is_pending else 200)
+
+
+@admin_bp.route("/api/admin/companies/versions/<version_id>/approve", methods=["POST"])
+def api_admin_approve_company_version(version_id: str):
+    """Approves a pending company guide edit by a second admin and publishes it live (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    reviewer_id = _resolve_admin_actor_id(payload)
+    review_notes = (payload.get("review_notes") or payload.get("notes") or "").strip()
+
+    from utils.company_guide_versioning import approve_company_guide_version
+
+    try:
+        approved = approve_company_guide_version(
+            version_id=version_id,
+            reviewer_id=reviewer_id,
+            review_notes=review_notes,
+            enforce_two_admin=True,
+        )
+        return jsonify({"success": True, "version": approved}), 200
+    except PermissionError as pe:
+        return jsonify({"success": False, "error": str(pe)}), 403
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@admin_bp.route("/api/admin/companies/versions/<version_id>/reject", methods=["POST"])
+def api_admin_reject_company_version(version_id: str):
+    """Rejects a pending company guide edit while preserving live student-facing data (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    reviewer_id = _resolve_admin_actor_id(payload)
+    review_notes = (payload.get("review_notes") or payload.get("reason") or "").strip()
+
+    from utils.company_guide_versioning import reject_company_guide_version
+
+    try:
+        rejected = reject_company_guide_version(
+            version_id=version_id,
+            reviewer_id=reviewer_id,
+            review_notes=review_notes,
+        )
+        return jsonify({"success": True, "version": rejected}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@admin_bp.route("/api/admin/companies/<company_id>/rollback", methods=["POST"])
+def api_admin_rollback_company_version(company_id: str):
+    """Rolls back a company guide to a prior approved version and logs the action (#2723)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    actor_id = _resolve_admin_actor_id(payload)
+    reason = (payload.get("reason") or "Rollback to previous approved version").strip()
+    target_version = payload.get("target_version")
+    target_version_id = payload.get("target_version_id")
+
+    from utils.company_guide_versioning import rollback_company_guide
+
+    try:
+        result = rollback_company_guide(
+            company_id=company_id,
+            target_version=int(target_version) if target_version is not None else None,
+            target_version_id=target_version_id,
+            actor_id=actor_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400

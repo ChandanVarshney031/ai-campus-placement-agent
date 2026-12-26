@@ -39,6 +39,9 @@
         {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <button type="button" id="btnEndInterviewReview" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3" data-bs-toggle="modal" data-bs-target="#endInterviewReviewModal" title="Review progress and end mock interview">
+          <i class="fa-solid fa-flag-checkered me-1"></i> <span class="d-none d-sm-inline">End</span> Interview
+        </button>
         <button type="button" id="btnResetSession" class="btn btn-outline-danger btn-sm rounded-pill px-2 px-sm-3" title="Reset this round and restart from Question 1" aria-label="Reset this round and restart from Question 1">
           <i class="fa-solid fa-rotate-left me-1"></i> <span class="d-none d-sm-inline">Restart</span> Round
         </button>
@@ -297,7 +300,52 @@
               <a href="/interview/{{ analysis_id }}?round=Managerial{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (active_round is defined and active_round == 'Managerial') else 'btn-outline-secondary border-0' }}" id="btnSelectManagerialRound">
                 <i class="fa-solid fa-user-check me-1"></i> Managerial Round (5 Qs)
               </a>
+              <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if is_jd_mode else 'btn-outline-primary border-0' }}" id="btnToggleJdMode" data-bs-toggle="collapse" data-bs-target="#jdModeStartCard" aria-expanded="{{ 'true' if is_jd_mode else 'false' }}" aria-controls="jdModeStartCard">
+                <i class="fa-solid fa-file-lines me-1"></i> From Job Description (8-10 Qs)
+              </button>
             </nav>
+
+            <!-- Job-Description-Targeted Mock Interview Start Panel (#987) -->
+            <div class="collapse mt-2" id="jdModeStartCard">
+              <div class="card border-primary-subtle bg-light p-3 rounded-4 small">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-bold text-primary"><i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Target Role Mock Interview from Job Description</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">Personal contact details stripped before AI call</span>
+                </div>
+                <div id="jdModeErrorAlert" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-8">
+                    <label for="jdSavedSelect" class="form-label small fw-semibold mb-1">Choose Saved Job Description (Optional)</label>
+                    <select id="jdSavedSelect" class="form-select form-select-sm">
+                      <option value="">-- Paste a new job description below --</option>
+                      {% for sjd in saved_job_descriptions|default([]) %}
+                      <option value="{{ sjd.id }}">{{ sjd.company_name }} — {{ sjd.role_title }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label for="jdQuestionCountSelect" class="form-label small fw-semibold mb-1">Questions (8-10)</label>
+                    <select id="jdQuestionCountSelect" class="form-select form-select-sm">
+                      <option value="8" selected>8 Questions (Tech + Behavioral)</option>
+                      <option value="9">9 Questions (Tech + Behavioral)</option>
+                      <option value="10">10 Questions (Tech + Behavioral)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="jdPasteInput" class="form-label small fw-semibold mb-0">Job Description Text</label>
+                    <span class="text-muted" id="jdCharCounter">0 / {{ jd_max_length|default(6000) }} chars</span>
+                  </div>
+                  <textarea id="jdPasteInput" class="form-control form-control-sm" rows="4" maxlength="{{ jd_max_length|default(6000) }}" placeholder="Paste the target role responsibilities and required skills here..."></textarea>
+                </div>
+                <div class="d-flex justify-content-end">
+                  <button type="button" id="btnStartJdInterview" class="btn btn-primary btn-sm rounded-pill px-3">
+                    <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Generate JD Mock Interview
+                  </button>
+                </div>
+              </div>
+            </div>
             {% if active_round is defined and active_round == 'Managerial' and managerial_summary is defined and managerial_summary %}
             <nav aria-label="Managerial round theme filter" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border mt-2" id="managerialThemeFilter">
               <span class="small fw-bold text-muted align-self-center ps-2 me-1">Focus Area:</span>
@@ -410,6 +458,12 @@
                   </div>
                 </div>
                 <div class="fw-medium text-dark lh-base fs-6">{{ ans.question }}</div>
+                {% if ans.target_requirement %}
+                <div class="mt-2 pt-1 border-top small text-muted jd-target-requirement-badge">
+                  <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">{{ ans.requirement_category|default('JD Requirement') }}</span>
+                  Targets: {{ ans.target_requirement }}
+                </div>
+                {% endif %}
               </div>
               <div class="chat-bubble chat-bubble-user">
                 <div class="small text-white-50 mb-1 fw-semibold"><i class="fa-solid fa-user me-1"></i> Your Response:</div>
@@ -756,6 +810,12 @@
                   </div>
                 </div>
                 <div id="currentQuestionText" class="fw-semibold text-dark fs-6 lh-base">{{ current_q.question }}</div>
+                {% if current_q.target_requirement %}
+                <div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge" id="currentQuestionJdTarget">
+                  <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">{{ current_q.requirement_category|default('JD Requirement') }}</span>
+                  <strong>Targets JD Requirement:</strong> {{ current_q.target_requirement }}
+                </div>
+                {% endif %}
                 {% if current_q.what_managers_look_for or current_q.answer_outline %}
                 <div class="mt-2 pt-2 border-top" id="managerialGuidanceWrap">
                   <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#managerialGuidanceCard" aria-expanded="false" aria-controls="managerialGuidanceCard" id="btnToggleManagerialGuidance">
@@ -1010,6 +1070,9 @@
                   <div class="p-1 rounded bg-light border">
                     <span class="text-muted d-block" style="font-size: 0.75rem;">Speaking Pace</span>
                     <span class="fw-bold text-primary" id="voiceLiveWpm">-- WPM</span>
+                    <small class="text-muted d-block" style="font-size: 0.7rem;" id="voicePaceTargetBadge">
+                      Target: {{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}-{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }} WPM
+                    </small>
                   </div>
                 </div>
                 <div class="col-4">
@@ -1030,6 +1093,51 @@
                 <i class="fa-solid fa-lightbulb text-warning mt-1"></i>
                 <div id="voiceSimpleTipsText" class="flex-grow-1">
                   Start speaking to receive real-time coaching tips on your pace, filler words, and pauses.
+                </div>
+              </div>
+
+              <!-- Custom Filler Words & Pace Target Settings (#2717, Local-Only Analysis) -->
+              <div class="mt-2 pt-2 border-top" id="voiceGoalsConfigPanel"
+                   data-student-id="{{ voice_student_id|default('default_student') }}"
+                   data-custom-fillers="{{ (voice_prefs.custom_fillers|join(', ')) if voice_prefs is defined else '' }}"
+                   data-pace-min="{{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}"
+                   data-pace-max="{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }}">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <button class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseVoiceGoals" aria-expanded="false" aria-controls="collapseVoiceGoals">
+                    <i class="fa-solid fa-sliders me-1 text-primary"></i>Customize Filler Words &amp; Pace Target
+                  </button>
+                  <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill small" id="voiceSessionPaceProgress">
+                    Local Browser Analysis
+                  </span>
+                </div>
+                <div class="collapse" id="collapseVoiceGoals">
+                  <div class="p-2 rounded-3 bg-light border small">
+                    <div class="mb-2">
+                      <label for="inputCustomFillers" class="form-label fw-semibold mb-1">Custom Filler Words / Phrases (comma-separated)</label>
+                      <input type="text" class="form-control form-control-sm" id="inputCustomFillers"
+                             value="{{ (voice_prefs.custom_fillers|join(', ')) if voice_prefs is defined else '' }}"
+                             placeholder="e.g. you see, sort of thing, moving forward">
+                    </div>
+                    <div class="row g-2 mb-2">
+                      <div class="col-6">
+                        <label for="inputPaceMinWpm" class="form-label fw-semibold mb-1">Min Target Pace (WPM)</label>
+                        <input type="number" class="form-control form-control-sm" id="inputPaceMinWpm" min="60" max="230"
+                               value="{{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}">
+                      </div>
+                      <div class="col-6">
+                        <label for="inputPaceMaxWpm" class="form-label fw-semibold mb-1">Max Target Pace (WPM)</label>
+                        <input type="number" class="form-control form-control-sm" id="inputPaceMaxWpm" min="70" max="240"
+                               value="{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }}">
+                      </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                      <small class="text-muted" id="voiceGoalsStatusText">Saved per student; no audio or transcripts uploaded.</small>
+                      <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" id="btnResetVoiceGoals">Reset</button>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnSaveVoiceGoals">Save Goals</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1065,6 +1173,9 @@
             <div class="progress rounded-pill" style="height: 8px;">
               <div id="timerProgressBar" class="progress-bar bg-primary" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
+            <small class="text-muted d-block mt-1" id="timerVisibilityNotice" aria-live="polite">
+              Timer pauses automatically when this tab is hidden or suspended, and never auto-submits while you are away.
+            </small>
           </div>
 
           <!-- Accessible Screen Reader Timer Announcer (#431) -->
@@ -1169,14 +1280,45 @@
               </div>
               <!-- Voice Transcript Review Panel (edit or discard before sending) -->
               <div class="card border-primary-subtle bg-light p-3 mt-2 d-none" id="voiceTranscriptReviewPanel" aria-live="polite">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <span class="small fw-semibold text-primary">
                     <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i>
                     Review Spoken Answer (Edit or Discard Before Sending)
                   </span>
-                  <span class="badge bg-primary-subtle text-primary-emphasis small" id="voiceRecordingStatus">Ready</span>
+                  <div class="d-flex align-items-center gap-2">
+                    <select id="voiceLanguageSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Spoken language">
+                      <option value="en-US">English (US)</option>
+                      <option value="en-IN">English (India)</option>
+                      <option value="hi-IN" selected>Hindi / Hinglish</option>
+                      <option value="ta-IN">Tamil / Tanglish</option>
+                      <option value="te-IN">Telugu</option>
+                      <option value="bn-IN">Bengali</option>
+                      <option value="mr-IN">Marathi</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2" id="btnTranslateTranscript">
+                      <i class="fa-solid fa-language me-1"></i>Translate &amp; Check Clarity
+                    </button>
+                    <span class="badge bg-primary-subtle text-primary-emphasis small" id="voiceRecordingStatus">Ready</span>
+                  </div>
                 </div>
                 <textarea id="voiceTranscriptPreview" class="form-control form-control-sm mb-2" rows="2" placeholder="Recognized speech will appear here for review..." aria-label="Review recognized spoken answer"></textarea>
+                <div id="voiceTranslationComparison" class="row g-2 mb-2 d-none small">
+                  <div class="col-md-6">
+                    <div class="p-2 bg-white border rounded h-100">
+                      <div class="fw-semibold text-muted mb-1">What You Said (Original / Code-Mixed)</div>
+                      <div id="voiceSaidText" class="text-dark"></div>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="p-2 bg-white border rounded h-100">
+                      <div class="fw-semibold text-primary mb-1">What Was Meant (English)</div>
+                      <div id="voiceMeantText" class="text-dark"></div>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <div class="alert alert-info py-1 px-2 mb-0 small" id="voiceClarityLossFeedback"></div>
+                  </div>
+                </div>
                 <div class="d-flex justify-content-end gap-2">
                   <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="btnDiscardVoiceTranscript">
                     <i class="fa-solid fa-trash-can me-1"></i>Discard
@@ -1264,6 +1406,25 @@
             </form>
           {% endif %}
         </div>
+
+        <!-- Confidence, Tone & Clarity Timeline Card (#2725) -->
+        <section class="card glass-card p-4 border-0 mt-4" id="confidenceTimelineCard" aria-labelledby="confidenceTimelineHeading">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <h2 class="h5 fw-bold mb-1" id="confidenceTimelineHeading">
+                <i class="fa-solid fa-wave-square text-primary me-2" aria-hidden="true"></i>Confidence &amp; Clarity Timeline
+              </h2>
+              <p class="small text-muted mb-0">
+                Track how tone, confidence, clarity, and delivery energy shift across your answers.
+              </p>
+            </div>
+            <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 small">
+              Per-Answer Progression
+            </span>
+          </div>
+          <div id="confidenceTimelineContainer"></div>
+          <script id="confidenceTimelineData" type="application/json">{{ (confidence_timeline if confidence_timeline is defined and confidence_timeline else {'has_sufficient_data': false, 'min_answers_required': 3, 'total_answers': 0, 'points': []})|tojson }}</script>
+        </section>
       </div>
 
       <!-- Right Score / Stats panel (Right 4 columns) -->
@@ -1279,11 +1440,15 @@
           </div>
 
           {% set total_q = interview.questions|length %}
-          {% set ans_len = interview.answers|length %}
+          {% set skipped_items = interview.answers | selectattr('skipped', 'equalto', true) | list if interview.answers else [] %}
+          {% set skipped_len = skipped_items|length %}
+          {% set ans_len = (interview.answers|length) - skipped_len %}
           {% set progress_percentage = ((ans_len / total_q) * 100)|round|int if total_q > 0 else 0 %}
 
           <div class="mb-2 d-flex justify-content-between small">
-            <span id="interviewProgressText">{{ ans_len }}/{{ total_q }} Questions Answered ({{ progress_percentage }}%)</span>
+            <span id="interviewProgressText">
+              {{ ans_len }}/{{ total_q }} Questions Answered ({{ progress_percentage }}%){% if skipped_len > 0 %} &bull; <span class="text-muted">{{ skipped_len }} Skipped</span>{% endif %}
+            </span>
           </div>
           <div class="progress rounded-pill mb-3" style="height: 12px;">
             <div id="interviewProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: {{ progress_percentage }}%"></div>
@@ -1439,36 +1604,50 @@
           </div>
 
           <!-- Accuracy Gauge -->
-          <div class="mb-4">
+          {% set tech_val = last_eval.technical_accuracy if (last_eval and last_eval.technical_accuracy is not none) else none %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Technical Accuracy:</span>
-              <span class="fw-bold text-primary" id="techScore">{{ last_eval.technical_accuracy if last_eval else 0 }}%</span>
+              <span class="fw-semibold">Technical Accuracy <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-primary" id="techScore">{{ (tech_val|string + '%') if tech_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="techBar" class="progress-bar bg-primary" role="progressbar" style="width: {{ last_eval.technical_accuracy if last_eval else 0 }}%"></div>
+              <div id="techBar" class="progress-bar bg-primary" role="progressbar" style="width: {{ tech_val if tech_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Correctness, depth, complexity, and edge-case handling.</small>
           </div>
 
           <!-- Communication Gauge -->
-          <div class="mb-4">
+          {% set comm_val = last_eval.communication_score if (last_eval and last_eval.communication_score is not none) else none %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Communication Clarity:</span>
-              <span class="fw-bold text-success" id="commScore">{{ last_eval.communication_score if last_eval else 0 }}%</span>
+              <span class="fw-semibold">Communication Clarity <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-success" id="commScore">{{ (comm_val|string + '%') if comm_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="commBar" class="progress-bar bg-success" role="progressbar" style="width: {{ last_eval.communication_score if last_eval else 0 }}%"></div>
+              <div id="commBar" class="progress-bar bg-success" role="progressbar" style="width: {{ comm_val if comm_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Logical structure, concise phrasing, and clear signposting.</small>
           </div>
 
           <!-- Verbal Clarity Gauge -->
-          <div class="mb-4">
+          {% set verbal_val = last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined and last_eval.verbal_clarity_score is not none) else comm_val %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Verbal Articulation:</span>
-              <span class="fw-bold text-info" id="verbalScore">{{ last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined) else (last_eval.communication_score if last_eval else 0) }}%</span>
+              <span class="fw-semibold">Verbal Articulation <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-info" id="verbalScore">{{ (verbal_val|string + '%') if verbal_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="verbalBar" class="progress-bar bg-info" role="progressbar" style="width: {{ last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined) else (last_eval.communication_score if last_eval else 0) }}%"></div>
+              <div id="verbalBar" class="progress-bar bg-info" role="progressbar" style="width: {{ verbal_val if verbal_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Fluency, pacing, and minimal filler words.</small>
+          </div>
+
+          <div class="p-2 rounded bg-light border small text-muted mb-3" id="interviewScoreScaleLegend">
+            <strong>Scale (0–100%):</strong>
+            <span class="text-success fw-semibold">80–100% Strong</span> &bull;
+            <span class="text-primary fw-semibold">60–79% Solid</span> &bull;
+            <span class="text-warning fw-semibold">0–59% Needs Improvement</span> &bull;
+            <span>N/A Not yet evaluated</span>
           </div>
 
           <!-- Confidence Gauge -->
@@ -1823,6 +2002,12 @@
                 <span class="small text-muted d-block">STAR Adherence</span>
                 <span class="fw-bold text-success fs-5" id="modalStarRate">--</span>
               </div>
+            </div>
+            <div class="mt-2 pt-2 border-top small text-secondary" id="modalPaceTargetRow">
+              <i class="fa-solid fa-gauge-high text-primary me-1" aria-hidden="true"></i>
+              <strong>Pace Target Goal:</strong>
+              <span id="modalPaceTargetText">{{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}-{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }} WPM</span>
+              <span class="ms-2 badge bg-light text-dark border" id="modalPaceProgressBadge">Local Browser Analysis</span>
             </div>
           </div>
 
@@ -2195,6 +2380,35 @@
       }
     })();
   </script>
+  <!-- End Interview Review & Confirmation Modal -->
+  <div class="modal fade" id="endInterviewReviewModal" tabindex="-1" aria-labelledby="endInterviewReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="endInterviewReviewModalLabel">
+            <i class="fa-solid fa-clipboard-check text-primary me-2" aria-hidden="true"></i>Review Before Ending Interview
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">
+            You have answered <strong>{{ interview.answers|length if interview.answers else 0 }}</strong> of <strong>{{ interview.questions|length if interview.questions else 0 }}</strong> questions in this session.
+          </p>
+          <p class="text-muted mb-0">
+            Your submitted answers and feedback remain saved in <strong>Interview History</strong> according to the platform's data retention policy. Canceling returns you directly to your active session.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">
+            Return to Active Session
+          </button>
+          <a href="/interview-history" class="btn btn-primary rounded-pill px-3" id="btnConfirmEndInterview">
+            End &amp; View Interview History
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Vercel Web Analytics -->
   <script>
     (function () {
@@ -2234,6 +2448,129 @@
       });
     })();
   </script>
+  <script>
+    (function () {
+      const pasteEl = document.getElementById("jdPasteInput");
+      const savedSel = document.getElementById("jdSavedSelect");
+      const countSel = document.getElementById("jdQuestionCountSelect");
+      const charCounter = document.getElementById("jdCharCounter");
+      const startBtn = document.getElementById("btnStartJdInterview");
+      const errBox = document.getElementById("jdModeErrorAlert");
+      const maxLen = {{ jd_max_length|default(6000) }};
+      const csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+      if (!startBtn) return;
+
+      function syncCount() {
+        if (pasteEl && charCounter) {
+          charCounter.textContent = pasteEl.value.length + " / " + maxLen + " chars";
+        }
+      }
+      if (pasteEl) pasteEl.addEventListener("input", syncCount);
+
+      startBtn.addEventListener("click", async function () {
+        if (errBox) {
+          errBox.classList.add("d-none");
+          errBox.textContent = "";
+        }
+        startBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/interview/{{ analysis_id }}/jd-mode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+              saved_jd_id: savedSel ? savedSel.value : "",
+              job_description: pasteEl ? pasteEl.value : "",
+              question_count: countSel ? Number(countSel.value || 8) : 8,
+              difficulty: "{{ selected_difficulty|default('Intermediate') }}",
+              interviewer_style: "{{ current_style|default('friendly') }}"
+            })
+          });
+          const data = await resp.json().catch(function () { return {}; });
+          if (!resp.ok || !data.redirect_url) {
+            if (errBox) {
+              errBox.textContent = data.error || "Unable to start JD-targeted interview.";
+              errBox.classList.remove("d-none");
+            }
+            return;
+          }
+          window.location.href = data.redirect_url;
+        } finally {
+          startBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script>
+    (function () {
+      const notice = document.getElementById("timerVisibilityNotice");
+      if (!notice) return;
+      let hiddenAt = null;
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+          window.__interviewTimerPausedByVisibility = true;
+          notice.textContent = "Timer paused while tab is hidden (no answers will be auto-submitted).";
+        } else if (hiddenAt !== null) {
+          const pausedSec = Math.max(0, Math.round((Date.now() - hiddenAt) / 1000));
+          hiddenAt = null;
+          window.__interviewTimerPausedByVisibility = false;
+          notice.textContent = `Timer resumed (paused for ${pausedSec}s while tab was hidden; no answers were auto-submitted).`;
+        }
+      const answerInput = document.getElementById("answerInput");
+      const chatForm = document.getElementById("chatForm");
+      if (!answerInput || !chatForm) return;
+      answerInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          if (typeof chatForm.requestSubmit === "function") {
+            chatForm.requestSubmit();
+          } else {
+            chatForm.submit();
+          }
+        }
+        // Plain Enter inserts a newline naturally without submitting
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      const translateBtn = document.getElementById("btnTranslateTranscript");
+      const langSelect = document.getElementById("voiceLanguageSelect");
+      const preview = document.getElementById("voiceTranscriptPreview");
+      const compBox = document.getElementById("voiceTranslationComparison");
+      const saidEl = document.getElementById("voiceSaidText");
+      const meantEl = document.getElementById("voiceMeantText");
+      const clarityEl = document.getElementById("voiceClarityLossFeedback");
+      if (!translateBtn || !preview || !compBox) return;
+
+      translateBtn.addEventListener("click", async () => {
+        const text = preview.value.trim();
+        if (!text) return;
+        translateBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/interview/translate-transcript", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              transcript: text,
+              source_language: langSelect ? langSelect.value : "hi-IN",
+            }),
+          });
+          const data = await resp.json();
+          if (resp.ok && data.success) {
+            compBox.classList.remove("d-none");
+            if (saidEl) saidEl.textContent = data.original_text || text;
+            if (meantEl) meantEl.textContent = data.translated_text || text;
+            if (clarityEl) clarityEl.textContent = data.clarity_feedback || "";
+          }
+        } catch (err) {
+          // Ignore transient network errors
+        } finally {
+          translateBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

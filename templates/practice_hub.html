@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Practice Hub — AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <i class="fa-solid fa-dumbbell text-primary me-2" aria-hidden="true"></i>Practice Hub
+      </h1>
+      <p class="text-muted mb-0">All placement drills grouped by skill domain with mastery tracking.</p>
+    </div>
+    <form method="GET" action="/practice" class="d-flex flex-wrap align-items-center gap-2">
+      <select name="mode" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by timer mode" onchange="this.form.submit()">
+        <option value="all" {% if hub.filters.mode == 'all' %}selected{% endif %}>All Modes</option>
+        <option value="timed" {% if hub.filters.mode == 'timed' %}selected{% endif %}>Timed</option>
+        <option value="untimed" {% if hub.filters.mode == 'untimed' %}selected{% endif %}>Untimed</option>
+      </select>
+      <select name="difficulty" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by difficulty" onchange="this.form.submit()">
+        <option value="all" {% if hub.filters.difficulty == 'all' %}selected{% endif %}>All Levels</option>
+        <option value="beginner" {% if hub.filters.difficulty == 'beginner' %}selected{% endif %}>Beginner</option>
+        <option value="intermediate" {% if hub.filters.difficulty == 'intermediate' %}selected{% endif %}>Intermediate</option>
+        <option value="advanced" {% if hub.filters.difficulty == 'advanced' %}selected{% endif %}>Advanced</option>
+      </select>
+      {% if hub.filters.mode != 'all' or hub.filters.difficulty != 'all' %}
+      <a href="/practice" class="btn btn-sm btn-outline-secondary rounded-pill">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Continue where you left off -->
+  <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 shadow-sm mb-4" id="practiceResumeBanner">
+    <div>
+      <span class="badge bg-primary me-2">Continue where you left off</span>
+      <strong>{{ hub.resume_target.title }}</strong>
+      <span class="text-muted small ms-1">({{ hub.resume_target.domain }})</span>
+    </div>
+    <a href="{{ hub.resume_target.url }}" class="btn btn-sm btn-primary rounded-pill px-3">
+      Resume <i class="fa-solid fa-arrow-right ms-1"></i>
+    </a>
+  </div>
+
+  <div class="row g-4">
+    {% for dom in hub.domains %}
+    {% set dash_offset = 100 - dom.mastery_pct %}
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100 border-0 rounded-4">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">
+                <i class="fa-solid {{ dom.icon }} me-2" style="color: {{ dom.color }};" aria-hidden="true"></i>{{ dom.title }}
+              </h2>
+              <div class="small text-muted">{{ dom.attempts_count }} recorded attempt(s)</div>
+            </div>
+            <!-- SVG Progress Ring -->
+            <div class="position-relative d-inline-flex align-items-center justify-content-center" style="width: 56px; height: 56px;" aria-label="{{ dom.mastery_pct }}% mastery">
+              <svg viewBox="0 0 36 36" width="56" height="56">
+                <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none" stroke="#e2e8f0" stroke-width="3.5" />
+                <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none" stroke="{{ dom.color }}" stroke-width="3.5"
+                      stroke-dasharray="{{ dom.mastery_pct }}, 100" stroke-linecap="round" />
+              </svg>
+              <span class="position-absolute small fw-bold">{{ dom.mastery_pct }}%</span>
+            </div>
+          </div>
+
+          {% if dom.drills %}
+          <div class="list-group list-group-flush">
+            {% for drill in dom.drills %}
+            <a href="{{ drill.url }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-0">
+              <span>{{ drill.title }}</span>
+              <span class="d-flex gap-1">
+                <span class="badge bg-light text-dark border text-capitalize">{{ drill.mode }}</span>
+                <span class="badge bg-secondary-subtle text-secondary text-capitalize">{{ drill.difficulty }}</span>
+              </span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="small text-muted mb-0">No drills match the selected filters in this domain.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

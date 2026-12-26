@@ -10,6 +10,7 @@ This guide explains how administrators can safely rotate application and third-p
 | `GEMINI_API_KEY` | Google Gemini AI API authentication | Google AI Studio + hosting provider environment variables |
 | `DATABASE_URL` | PostgreSQL / SQLite connection string | Managed DB provider + hosting provider environment variables |
 | `SMTP_PASSWORD` | Outbound email notifications | Email provider dashboard + hosting provider environment variables |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push VAPID JWT signing & browser subscription binding | Hosting provider environment variables — see [VAPID Key Rotation Guide](./VAPID_KEY_ROTATION.md) |
 
 > **Never** paste real secret values into git commits, pull requests, issue comments, or application logs.
 

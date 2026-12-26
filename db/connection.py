@@ -159,7 +159,10 @@ def transaction(
             yield cursor
             conn.commit()
         except Exception as e:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except Exception as rollback_err:
+                logger.warning(f"Error rolling back transaction during cleanup: {rollback_err}")
             logger.debug(f"Transaction rolled back due to error: {e}")
             raise e
 

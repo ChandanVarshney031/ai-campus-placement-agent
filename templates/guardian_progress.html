@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Family &amp; Guardian Progress View{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 720px;">
+  {% if not progress %}
+  <div class="alert alert-warning shadow-sm" role="alert">
+    <h1 class="h5 fw-bold mb-1">Link Unavailable or Revoked</h1>
+    <p class="mb-0 small">This family progress link is invalid or has been revoked by the student.</p>
+  </div>
+  {% else %}
+  <div class="card shadow-sm border-0 rounded-4">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h4 fw-bold mb-0">
+          <i class="fa-solid fa-award text-primary me-2" aria-hidden="true"></i>Placement Preparation Progress
+        </h1>
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
+          {{ progress.readiness_milestone }}
+        </span>
+      </div>
+
+      <div class="alert alert-success border-success-subtle mb-4" role="status">
+        <div class="fw-semibold">{{ progress.celebration_message }}</div>
+      </div>
+
+      <div class="row g-3 text-center mb-4">
+        <div class="col-4">
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="fs-4 fw-bold text-primary">{{ progress.current_streak }}</div>
+            <div class="small text-muted">Current Streak (Days)</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="fs-4 fw-bold text-dark">{{ progress.longest_streak }}</div>
+            <div class="small text-muted">Longest Streak</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="fs-4 fw-bold text-success">{{ progress.total_active_days }}</div>
+            <div class="small text-muted">Total Active Days</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center small text-muted border-top pt-3">
+        <span>Weekly Auto-Summary: <strong>{{ 'Enabled' if progress.weekly_summary_enabled else 'Disabled' }}</strong></span>
+        <span>Last Updated: {{ progress.last_updated }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -529,12 +529,14 @@ def analyze_role_skill_gap(
     - summary: descriptive readiness breakdown
     """
     # 1. Resolve role profile
+    template_fallback_used = False
     if isinstance(role_id_or_profile, dict):
         role_profile = role_id_or_profile
     else:
         role_profile = get_role_profile(str(role_id_or_profile), roles_dir)
 
     if not role_profile:
+        template_fallback_used = True
         # Fallback to software developer if unknown
         available = get_available_roles(roles_dir)
         role_profile = available[0] if available else {
@@ -554,6 +556,30 @@ def analyze_role_skill_gap(
 
     required_skills = role_profile.get("required_skills") or []
     nice_to_have_skills = role_profile.get("nice_to_have_skills") or []
+
+    if not required_skills and not nice_to_have_skills:
+        return {
+            "role_id": role_profile.get("id", "unknown"),
+            "role_name": role_profile.get("name", "Unknown Role"),
+            "role_category": role_profile.get("category", "General"),
+            "role_description": role_profile.get("description", ""),
+            "gap_status": "template_unavailable",
+            "template_valid": False,
+            "template_fallback_used": template_fallback_used,
+            "match_percentage": None,
+            "readiness_verdict": "Role Template Unavailable",
+            "summary": (
+                "The selected role template has no defined skill requirements. "
+                "Missing or empty template data does not indicate zero skill gaps."
+            ),
+            "total_required": 0,
+            "total_nice_to_have": 0,
+            "matched_required_count": 0,
+            "matched_nice_count": 0,
+            "matched_skills": [],
+            "missing_skills": [],
+            "candidate_skills_detected": raw_candidate_skills,
+        }
     role_topics = role_profile.get("suggested_topics") or {}
 
     matched_skills: List[Dict[str, Any]] = []
@@ -661,6 +687,9 @@ def analyze_role_skill_gap(
         "role_name": role_profile["name"],
         "role_category": role_profile.get("category", "General"),
         "role_description": role_profile.get("description", ""),
+        "gap_status": "no_gaps" if not missing_skills else "gaps_found",
+        "template_valid": True,
+        "template_fallback_used": template_fallback_used,
         "match_percentage": match_pct,
         "readiness_verdict": readiness_verdict,
         "summary": summary_text,

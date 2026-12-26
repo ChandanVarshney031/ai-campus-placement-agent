@@ -23,6 +23,12 @@ from utils.database import (
     get_student_versions,
 )
 from utils.aptitude_service import VALID_CATEGORIES as APTITUDE_CATEGORIES
+from utils.application_csv_import_service import (
+    build_application_import_preview as _service_build_import_preview,
+    find_application_duplicate as _service_find_import_duplicate,
+    suggest_column_mapping as _service_suggest_mapping,
+    summarize_import_preview as _service_summarize_import_preview,
+)
 from utils.email_service import EmailNotificationService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -254,6 +260,7 @@ __all__ = [
     "_find_application_import_duplicate",
     "_application_import_duplicate",
     "_build_application_import_preview",
+    "_summarize_application_import_preview",
     "_resume_link_snapshot",
     "_require_authenticated_student",
     "_saved_job_description_fields",
@@ -564,6 +571,16 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                     io.BytesIO(raw_bytes),
                     filename=resume_filename,
                 )
+                try:
+                    from utils.format_checker import (
+                        cache_upload_format_compatibility,
+                        check_resume_format_compatibility,
+                    )
+
+                    fc_report = check_resume_format_compatibility(io.BytesIO(raw_bytes), extracted_resume_text)
+                    cache_upload_format_compatibility(file_uuid, fc_report)
+                except Exception as fc_cache_err:
+                    logger.debug(f"Could not precompute PDF format report: {fc_cache_err}")
                 if upload_folder is None:
                     register_sensitive_text(extracted_resume_text)
                 if keep_files or upload_folder is not None:
@@ -792,23 +809,7 @@ def _normalise_csv_header(value):
 
 
 def _suggest_application_import_mapping(headers):
-    aliases = {
-        "company_name": {"company", "company_name", "employer", "organisation", "organization"},
-        "role_title": {"role", "role_title", "job_title", "position", "title"},
-        "status": {"status", "stage", "application_status"},
-        "application_date": {"date", "application_date", "date_applied", "applied_date"},
-        "job_url": {"url", "job_url", "job_link", "link"},
-        "job_description": {"job_description", "description", "job_posting"},
-        "notes": {"notes", "note", "comments"},
-        "location": {"location", "city"},
-        "job_type": {"job_type", "employment_type", "type"},
-        "experience_level": {"experience", "experience_level", "seniority"},
-    }
-    mapping = {}
-    normalised = {_normalise_csv_header(header): header for header in headers}
-    for field, names in aliases.items():
-        mapping[field] = next((normalised[name] for name in names if name in normalised), "")
-    return mapping
+    return _service_suggest_mapping(headers)
 
 
 def _read_application_import_csv(uploaded_file):
@@ -883,38 +884,7 @@ def _normalize_application_url(value):
 
 def _find_application_import_duplicate(existing_apps, candidate):
     """Return the matching existing application and the reason for the match."""
-    candidate_url = _normalize_application_url(candidate.get("job_url"))
-    candidate_company = _normalize_application_value(candidate.get("company_name"))
-    candidate_role = _normalize_application_value(candidate.get("role_title"))
-
-    for existing in existing_apps:
-        existing_url = _normalize_application_url(existing.get("job_url"))
-
-        if candidate_url and existing_url and candidate_url == existing_url:
-            return {
-                "application_id": existing.get("id"),
-                "reason": "matches an existing application URL",
-            }
-
-        existing_company = _normalize_application_value(
-            existing.get("company_name")
-        )
-        existing_role = _normalize_application_value(
-            existing.get("role_title")
-        )
-
-        if (
-            candidate_company
-            and candidate_role
-            and candidate_company == existing_company
-            and candidate_role == existing_role
-        ):
-            return {
-                "application_id": existing.get("id"),
-                "reason": "matches an existing company and role",
-            }
-
-    return None
+    return _service_find_import_duplicate(existing_apps, candidate)
 
 
 def _application_import_duplicate(existing_apps, candidate):
@@ -922,71 +892,19 @@ def _application_import_duplicate(existing_apps, candidate):
     duplicate = _find_application_import_duplicate(existing_apps, candidate)
     return duplicate["reason"] if duplicate else None
 
+
 def _build_application_import_preview(student_id, headers, rows, mapping):
     existing_apps = get_job_applications(student_id=student_id)
-    seen = []
-    preview_rows = []
+    return _service_build_import_preview(
+        headers=headers,
+        rows=rows,
+        mapping=mapping,
+        existing_apps=existing_apps,
+    )
 
-    for row_number, raw_row in enumerate(rows, start=2):
-        candidate = {
-            field: (raw_row.get(mapping.get(field, ""), "") or "").strip()
-            for field in APPLICATION_IMPORT_FIELDS
-        }
 
-        errors = []
-
-        if not candidate["company_name"]:
-            errors.append("Company is required")
-
-        if not candidate["role_title"]:
-            errors.append("Role title is required")
-
-        if candidate["status"] and candidate["status"] not in APPLICATION_STAGES:
-            if candidate["status"] == "Offered":
-                candidate["status"] = "Selected"
-            else:
-                errors.append(f"Invalid status '{candidate['status']}'")
-
-        if candidate["application_date"]:
-            try:
-                datetime.strptime(candidate["application_date"], "%Y-%m-%d")
-            except ValueError:
-                errors.append("Application date must use YYYY-MM-DD")
-
-        duplicate = None
-        duplicate_source = None
-
-        if not errors:
-            duplicate = _find_application_import_duplicate(
-                existing_apps,
-                candidate,
-            )
-
-            if duplicate:
-                duplicate_source = "existing"
-            else:
-                csv_duplicate = _find_application_import_duplicate(
-                    seen,
-                    candidate,
-                )
-                if csv_duplicate:
-                    duplicate = {
-                        "application_id": None,
-                        "reason": csv_duplicate["reason"],
-                    }
-                    duplicate_source = "csv"
-                else:
-                    seen.append(candidate)
-
-        preview_rows.append({
-            "row_number": row_number,
-            "values": candidate,
-            "errors": errors,
-            "duplicate": duplicate,
-            "duplicate_source": duplicate_source,
-        })
-
-    return preview_rows
+def _summarize_application_import_preview(preview_rows):
+    return _service_summarize_import_preview(preview_rows)
 
 
 def _resume_link_snapshot(student_id: str, analysis_id: str):

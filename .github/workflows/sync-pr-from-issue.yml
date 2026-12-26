@@ -1,0 +1,105 @@
+name: deepikagandla74
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Copy labels and assignees from linked issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          cat > /tmp/sync_pr.py << 'EOF'
+          import json, os, re, subprocess, sys
+
+          repo = os.environ["REPO"]
+          pr_number = os.environ["PR_NUMBER"]
+          body = os.environ.get("PR_BODY") or ""
+
+          pattern = re.compile(
+              r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|implements?|issues?)"
+              r"[^\d#]{0,20}#(\d+)",
+              re.IGNORECASE,
+          )
+          issue_numbers = []
+          for match in pattern.finditer(body):
+              n = int(match.group(1))
+              if n not in issue_numbers:
+                  issue_numbers.append(n)
+          issue_numbers = issue_numbers[:10]
+
+          if not issue_numbers:
+              print("No linked issues found in PR body.")
+              sys.exit(0)
+
+          def gh_api(endpoint, method="GET", fields=None):
+              cmd = ["gh", "api", endpoint, "--method", method]
+              for f in fields or []:
+                  cmd += ["-f", f]
+              result = subprocess.run(cmd, capture_output=True, text=True)
+              if result.returncode != 0:
+                  print(f"gh api {endpoint} failed: {result.stderr.strip()}")
+                  return None
+              return json.loads(result.stdout) if result.stdout.strip() else {}
+
+          result = subprocess.run(
+              ["gh", "api", f"repos/{repo}/labels", "--paginate", "--jq", ".[].name"],
+              capture_output=True, text=True,
+          )
+          if result.returncode != 0:
+              print(f"Failed to list repo labels: {result.stderr.strip()}")
+              sys.exit(1)
+          valid_labels = set(result.stdout.split())
+
+          labels_to_add = set()
+          assignees_to_add = set()
+
+          for n in issue_numbers:
+              issue = gh_api(f"repos/{repo}/issues/{n}")
+              if issue is None:
+                  continue
+              if issue.get("pull_request"):
+                  print(f"#{n} is a pull request, skipping.")
+                  continue
+              for label in issue.get("labels", []):
+                  name = label["name"] if isinstance(label, dict) else label
+                  if name in valid_labels:
+                      labels_to_add.add(name)
+                  else:
+                      print(f"Label '{name}' from #{n} does not exist in repo, skipping.")
+              for user in issue.get("assignees", []):
+                  login = user["login"] if isinstance(user, dict) else user
+                  if not login.endswith("[bot]"):
+                      assignees_to_add.add(login)
+              print(f"Issue #{n}: collected labels and assignees.")
+
+          if labels_to_add:
+              fields = [f"labels[]={name}" for name in sorted(labels_to_add)]
+              resp = gh_api(f"repos/{repo}/issues/{pr_number}/labels", "POST", fields)
+              if resp is None:
+                  sys.exit(1)
+              print(f"Added labels to PR #{pr_number}: {sorted(labels_to_add)}")
+          else:
+              print("No labels to add.")
+
+          if assignees_to_add:
+              fields = [f"assignees[]={login}" for login in sorted(assignees_to_add)]
+              resp = gh_api(f"repos/{repo}/issues/{pr_number}/assignees", "POST", fields)
+              if resp is None:
+                  sys.exit(1)
+              print(f"Added assignees to PR #{pr_number}: {sorted(assignees_to_add)}")
+          else:
+              print("No assignees to add.")
+          EOF
+          python3 /tmp/sync_pr.py

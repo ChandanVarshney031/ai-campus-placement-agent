@@ -16,30 +16,33 @@ Security & Privacy:
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
 
 from utils.database import get_db_connection
+from utils.fts_search_service import search_notes_and_saved_questions_fts
 
 logger = logging.getLogger(__name__)
 
 
 def highlight_snippet(text: str, query: str, max_chars: int = 150) -> str:
     """
-    Extracts a contextual snippet containing the search query with HTML highlighting.
+    Extracts a contextual snippet containing the search query with XSS-safe HTML highlighting.
     """
     if not text:
         return ""
     clean_text = str(text)
     if not query:
-        return clean_text[:max_chars]
+        return html.escape(clean_text[:max_chars], quote=True)
 
     pattern = re.compile(re.escape(query), re.IGNORECASE)
     match = pattern.search(clean_text)
     if not match:
-        return clean_text[:max_chars] + ("..." if len(clean_text) > max_chars else "")
+        truncated = clean_text[:max_chars] + ("..." if len(clean_text) > max_chars else "")
+        return html.escape(truncated, quote=True)
 
     start = max(0, match.start() - 40)
     end = min(len(clean_text), match.end() + 80)
@@ -49,7 +52,15 @@ def highlight_snippet(text: str, query: str, max_chars: int = 150) -> str:
     if end < len(clean_text):
         snippet = snippet + "..."
 
-    return pattern.sub(lambda m: f"<mark>{m.group(0)}</mark>", snippet)
+    # Escape non-match chunks before wrapping matched text cleanly in <mark>
+    parts: List[str] = []
+    last_idx = 0
+    for m in pattern.finditer(snippet):
+        parts.append(html.escape(snippet[last_idx:m.start()], quote=True))
+        parts.append(f"<mark>{html.escape(m.group(0), quote=True)}</mark>")
+        last_idx = m.end()
+    parts.append(html.escape(snippet[last_idx:], quote=True))
+    return "".join(parts)
 
 
 def search_student_saved_data(
@@ -98,28 +109,35 @@ def search_student_saved_data(
                     "snippet": highlight_snippet(r["job_description"] or r["results_json"], cleaned_query)
                 })
 
-        # 2. Search Job Applications
-        if not filter_category or filter_category.lower() in ("all", "applications", "jobs"):
-            cursor.execute(
-                """
-                SELECT id, company_name, role_title, status, location, notes, application_date
-                FROM job_applications
-                WHERE student_id = ?
-                  AND (company_name LIKE ? OR role_title LIKE ? OR notes LIKE ? OR location LIKE ?)
-                ORDER BY application_date DESC
-                LIMIT ?
-                """,
-                (student_id, search_param, search_param, search_param, search_param, limit)
-            )
-            for r in cursor.fetchall():
-                results.append({
-                    "id": r["id"],
-                    "category": "Application",
-                    "title": f"{r['role_title']} at {r['company_name']}",
-                    "date": r["application_date"] or "Recent",
-                    "url": "/applications",
-                    "snippet": highlight_snippet(f"Status: {r['status']} | Notes: {r['notes']}", cleaned_query)
-                })
+        # 2. Search Application Notes & Saved Questions via FTS5 BM25 (#2954)
+        cat_low = (filter_category or "all").strip().lower()
+        fts_types: List[str] = []
+        if cat_low in ("all", "applications", "jobs"):
+            fts_types.append("application_note")
+        if cat_low in ("all", "saved_questions", "questions"):
+            fts_types.append("saved_question")
+
+        if fts_types:
+            try:
+                fts_hits = search_notes_and_saved_questions_fts(
+                    conn,
+                    student_id=student_id,
+                    query=cleaned_query,
+                    source_types=fts_types,
+                    limit=limit,
+                )
+                for hit in fts_hits:
+                    results.append({
+                        "id": hit["id"],
+                        "category": hit["category"],
+                        "title": hit["title"],
+                        "date": hit.get("meta") or "Saved",
+                        "url": hit["url"],
+                        "snippet": hit["snippet"],
+                        "rank_score": hit["rank_score"],
+                    })
+            except Exception as fts_err:
+                logger.debug(f"FTS5 search skipped: {fts_err}")
 
         # 3. Search Mock Interviews
         if not filter_category or filter_category.lower() in ("all", "interviews", "mock"):

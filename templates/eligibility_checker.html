@@ -4,177 +4,349 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Company Eligibility Checker – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Campus Company Eligibility Rule Checker</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-  <script>
-    (function () {
-      const savedTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      document.documentElement.setAttribute("data-bs-theme", savedTheme);
-    })();
-  </script>
-  {% include "_brand_head.html" %}
 </head>
 
-<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
-  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
-      </a>
-      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
-        <a href="/jobs" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
-          <i class="fa-solid fa-briefcase me-1"></i> Jobs &amp; Companies
-        </a>
-        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
-          <i class="fa-solid fa-house me-1"></i> Home
-        </a>
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+        <a href="/eligibility-checker" class="btn btn-primary btn-sm">Eligibility Checker</a>
       </div>
     </div>
   </nav>
 
-  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+  <main class="container pb-5">
     <div class="mb-4">
-      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
-        <i class="fa-solid fa-scale-balanced me-1"></i> Academic Eligibility Screening
-      </span>
-      <h1 class="h2 fw-bold mb-1">Company Eligibility Checker</h1>
-      <p class="text-secondary mb-0">
-        Enter your 10th, 12th, and degree percentages, active backlogs, and branch to see which companies you qualify for before applying.
+      <h1 class="h3 mb-1">Campus Company Eligibility Rule Checker</h1>
+      <p class="text-muted mb-0">
+        Evaluate your <strong>branch, CGPA, 10th/12th percentages, and active backlogs</strong> against saved company
+        cutoffs stored in an isolated SQLite table.
       </p>
     </div>
 
-    <!-- Official Placement Cell Notice -->
-    <div class="alert alert-warning border border-warning-subtle rounded-4 d-flex align-items-start gap-2 mb-4" role="note" id="officialEligibilityNotice">
-      <i class="fa-solid fa-circle-info mt-1"></i>
-      <div>
-        <strong>Official Policy Notice:</strong> {{ evaluation.official_notice }}
-      </div>
-    </div>
+    <div id="eligAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
 
-    <!-- Academic Details Form -->
-    <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
-      <form method="GET" action="/eligibility-checker" id="eligibilityCheckerForm" class="row g-3 align-items-end">
-        <div class="col-sm-6 col-lg-2">
-          <label for="tenth_pct" class="form-label small fw-semibold">10th %</label>
-          <input type="number" step="0.01" min="0" max="100" class="form-control rounded-pill" id="tenth_pct" name="tenth_pct"
-            value="{{ student_academic.tenth_pct }}" placeholder="e.g. 78">
-        </div>
-        <div class="col-sm-6 col-lg-2">
-          <label for="twelfth_pct" class="form-label small fw-semibold">12th / Diploma %</label>
-          <input type="number" step="0.01" min="0" max="100" class="form-control rounded-pill" id="twelfth_pct" name="twelfth_pct"
-            value="{{ student_academic.twelfth_pct }}" placeholder="e.g. 74">
-        </div>
-        <div class="col-sm-6 col-lg-2">
-          <label for="degree_pct" class="form-label small fw-semibold">Degree %</label>
-          <input type="number" step="0.01" min="0" max="100" class="form-control rounded-pill" id="degree_pct" name="degree_pct"
-            value="{{ student_academic.degree_pct }}" placeholder="e.g. 72">
-        </div>
-        <div class="col-sm-6 col-lg-2">
-          <label for="active_backlogs" class="form-label small fw-semibold">Active Backlogs</label>
-          <input type="number" min="0" max="20" class="form-control rounded-pill" id="active_backlogs" name="active_backlogs"
-            value="{{ student_academic.active_backlogs }}" placeholder="e.g. 0">
-        </div>
-        <div class="col-sm-6 col-lg-2">
-          <label for="branch" class="form-label small fw-semibold">Branch</label>
-          <select class="form-select rounded-pill" id="branch" name="branch">
-            <option value="">Select branch...</option>
-            {% for b in ['CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CIVIL', 'AI_DS'] %}
-            <option value="{{ b }}" {% if student_academic.branch|upper == b %}selected{% endif %}>{{ b }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-sm-6 col-lg-2 d-grid">
-          <button type="submit" class="btn btn-primary rounded-pill">
-            <i class="fa-solid fa-magnifying-glass me-1"></i> Check
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <!-- Summary Counts -->
-    <div class="row g-3 mb-4">
-      <div class="col-md-4">
-        <div class="card bg-success-subtle border border-success-subtle rounded-4 p-3 text-success">
-          <div class="small fw-semibold">Eligible</div>
-          <div class="h3 fw-bold mb-0">{{ evaluation.counts.eligible }}</div>
+    <!-- KPI Summary Cards -->
+    <div class="row g-3 mb-4" aria-live="polite">
+      <div class="col-6 col-md-3">
+        <div class="card border-primary text-center p-2 h-100">
+          <div class="small text-uppercase fw-bold text-primary">Saved Drives</div>
+          <div id="kpiTotalDrives" class="h4 fw-bold text-primary font-monospace mb-0">0</div>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="card bg-danger-subtle border border-danger-subtle rounded-4 p-3 text-danger">
-          <div class="small fw-semibold">Not Eligible</div>
-          <div class="h3 fw-bold mb-0">{{ evaluation.counts.not_eligible }}</div>
+      <div class="col-6 col-md-3">
+        <div class="card border-success text-center p-2 h-100">
+          <div class="small text-uppercase fw-bold text-success">Eligible</div>
+          <div id="kpiEligibleCount" class="h4 fw-bold text-success font-monospace mb-0">0</div>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="card bg-secondary-subtle border border-secondary-subtle rounded-4 p-3 text-secondary">
-          <div class="small fw-semibold">Unknown (Missing Data)</div>
-          <div class="h3 fw-bold mb-0">{{ evaluation.counts.unknown }}</div>
+      <div class="col-6 col-md-3">
+        <div class="card border-danger text-center p-2 h-100">
+          <div class="small text-uppercase fw-bold text-danger">Not Eligible</div>
+          <div id="kpiIneligibleCount" class="h4 fw-bold text-danger font-monospace mb-0">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-info text-center p-2 h-100">
+          <div class="small text-uppercase fw-bold text-info-emphasis">Match Rate</div>
+          <div id="kpiEligibilityRate" class="h4 fw-bold text-info-emphasis font-monospace mb-0">0%</div>
         </div>
       </div>
     </div>
 
-    <!-- Results List -->
-    <div class="row g-3" id="eligibilityResultsList">
-      {% for item in evaluation.results %}
-      <div class="col-lg-6">
-        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 h-100">
-          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-            <div>
-              <h2 class="h6 fw-bold mb-0">{{ item.name }}</h2>
-              <small class="text-muted">{{ item.role }}</small>
+    <div class="row g-4">
+      <!-- Left Column: Student Profile & Add Company Rule -->
+      <div class="col-lg-5 vstack gap-3">
+        <form id="studentProfileForm" class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h5 mb-0">1. Your Academic Profile</h2>
+          </div>
+          <div class="card-body vstack gap-3">
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="profBranch" class="form-label small fw-semibold">Branch <span
+                    class="text-danger">*</span></label>
+                <select id="profBranch" name="branch" class="form-select form-select-sm">
+                  {% for b in branches %}
+                  <option value="{{ b }}" {% if b=='CS' %}selected{% endif %}>{{ b }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="profCgpa" class="form-label small fw-semibold">CGPA (0–10) <span
+                    class="text-danger">*</span></label>
+                <input type="number" step="0.01" min="0" max="10" id="profCgpa" name="cgpa"
+                  class="form-control form-control-sm font-monospace" value="8.2" required>
+              </div>
             </div>
-            {% if item.status == 'eligible' %}
-            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">Eligible</span>
-            {% elif item.status == 'not_eligible' %}
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1">Not Eligible</span>
-            {% else %}
-            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-1">Unknown</span>
-            {% endif %}
+            <div class="row g-2">
+              <div class="col-4">
+                <label for="profTenth" class="form-label small fw-semibold">10th (%)</label>
+                <input type="number" step="0.1" min="0" max="100" id="profTenth" name="tenth_pct"
+                  class="form-control form-control-sm font-monospace" value="86.5" required>
+              </div>
+              <div class="col-4">
+                <label for="profTwelfth" class="form-label small fw-semibold">12th (%)</label>
+                <input type="number" step="0.1" min="0" max="100" id="profTwelfth" name="twelfth_pct"
+                  class="form-control form-control-sm font-monospace" value="82.0" required>
+              </div>
+              <div class="col-4">
+                <label for="profBacklogs" class="form-label small fw-semibold">Backlogs</label>
+                <input type="number" min="0" max="20" id="profBacklogs" name="active_backlogs"
+                  class="form-control form-control-sm font-monospace" value="0" required>
+              </div>
+            </div>
+            <div class="d-grid">
+              <button type="submit" id="btnEvaluateEligibility" class="btn btn-primary">
+                Check Eligibility Across Saved Drives
+              </button>
+            </div>
           </div>
-          <p class="small mb-2"><strong>Reason:</strong> {{ item.reason }}</p>
-          <div class="d-flex flex-wrap gap-2 small text-muted mb-2">
-            <span>10th &ge; {{ item.min_tenth_pct }}%</span>
-            <span>&bull; 12th &ge; {{ item.min_twelfth_pct }}%</span>
-            <span>&bull; Degree &ge; {{ item.min_degree_pct }}%</span>
-            <span>&bull; Max Backlogs: {{ item.max_active_backlogs }}</span>
+        </form>
+
+        <form id="addCompanyRuleForm" class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h6 mb-0 fw-bold">2. Add Company Cutoff Rule</h2>
           </div>
-          <div class="d-flex justify-content-between align-items-center small text-muted pt-2 border-top">
-            <span>Branches: {{ item.allowed_branches|join(', ') }}</span>
-            <span class="badge bg-light text-secondary border rounded-pill">Last updated: {{ item.last_updated }}</span>
+          <div class="card-body small vstack gap-2">
+            <div class="row g-2">
+              <div class="col-7">
+                <label for="ruleCompanyName" class="form-label mb-0 fw-semibold">Company Name <span
+                    class="text-danger">*</span></label>
+                <input type="text" id="ruleCompanyName" name="company_name" class="form-control form-control-sm"
+                  placeholder="e.g., Acme Cloud Corp" required>
+              </div>
+              <div class="col-5">
+                <label for="ruleRoleTitle" class="form-label mb-0 fw-semibold">Role</label>
+                <input type="text" id="ruleRoleTitle" name="role_title" class="form-control form-control-sm"
+                  value="SDE-1">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-8">
+                <label for="ruleAllowedBranches" class="form-label mb-0 fw-semibold">Allowed Branches (CSV or
+                  ALL)</label>
+                <input type="text" id="ruleAllowedBranches" name="allowed_branches"
+                  class="form-control form-control-sm font-monospace" value="CS,IT,ENTC" required>
+              </div>
+              <div class="col-4">
+                <label for="rulePackageLpa" class="form-label mb-0 fw-semibold">CTC (LPA)</label>
+                <input type="number" step="0.1" min="0" max="250" id="rulePackageLpa" name="package_lpa"
+                  class="form-control form-control-sm font-monospace" value="10.0">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-3">
+                <label for="ruleMinCgpa" class="form-label mb-0 fw-semibold">Min CGPA</label>
+                <input type="number" step="0.1" min="0" max="10" id="ruleMinCgpa" name="min_cgpa"
+                  class="form-control form-control-sm font-monospace" value="7.0" required>
+              </div>
+              <div class="col-3">
+                <label for="ruleMinTenth" class="form-label mb-0 fw-semibold">Min 10th</label>
+                <input type="number" step="0.1" min="0" max="100" id="ruleMinTenth" name="min_tenth_pct"
+                  class="form-control form-control-sm font-monospace" value="65" required>
+              </div>
+              <div class="col-3">
+                <label for="ruleMinTwelfth" class="form-label mb-0 fw-semibold">Min 12th</label>
+                <input type="number" step="0.1" min="0" max="100" id="ruleMinTwelfth" name="min_twelfth_pct"
+                  class="form-control form-control-sm font-monospace" value="65" required>
+              </div>
+              <div class="col-3">
+                <label for="ruleMaxBacklogs" class="form-label mb-0 fw-semibold">Max BL</label>
+                <input type="number" min="0" max="20" id="ruleMaxBacklogs" name="max_active_backlogs"
+                  class="form-control form-control-sm font-monospace" value="0" required>
+              </div>
+            </div>
+            <div class="d-grid mt-1">
+              <button type="submit" id="btnSaveCompanyRule" class="btn btn-outline-success btn-sm">
+                Save Cutoff Rule to SQLite
+              </button>
+            </div>
           </div>
-        </div>
+        </form>
       </div>
-      {% endfor %}
-    </div>
-    <section class="container my-4" aria-labelledby="backlogGuideHeading">
-    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
-      <div class="card-body p-4">
-        <h2 id="backlogGuideHeading" class="h5 fw-bold mb-3">
-          <i class="fa-solid fa-circle-info text-warning me-2" aria-hidden="true"></i>Backlog Impact &amp; Remediation Guide
-        </h2>
-        <div class="row g-3 small">
-          <div class="col-md-6">
-            <h3 class="h6 fw-semibold">How Recruiters Treat Backlogs</h3>
-            <ul class="mb-0 ps-3">
-              <li><strong>Active backlogs:</strong> Most tier-1 drives require zero active backlogs at the time of application or joining.</li>
-              <li><strong>Cleared/history backlogs:</strong> Many service and product firms accept cleared backlogs as long as you pass overall CGPA cut-offs.</li>
-            </ul>
+
+      <!-- Right Column: Evaluation Results Table -->
+      <div class="col-lg-7">
+        <section class="card shadow-sm h-100">
+          <div class="card-header">
+            <h2 class="h5 mb-0">3. Saved Company Eligibility Results</h2>
           </div>
-          <div class="col-md-6">
-            <h3 class="h6 fw-semibold">Remediation Steps</h3>
-            <ul class="mb-0 ps-3">
-              <li>Prioritize clearing supplementary exams before your final-year placement season.</li>
-              <li>Strengthen your profile with deployed projects, internships, and off-campus applications.</li>
-            </ul>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Company / Role</th>
+                    <th>Cutoffs</th>
+                    <th>Status</th>
+                    <th>Details</th>
+                    <th class="text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="eligibilityResultsTableBody" aria-live="polite">
+                  <tr>
+                    <td colspan="5" class="text-center text-muted py-3">Loading saved cutoff rules...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
-  </section>
-</main>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const profileForm = document.getElementById("studentProfileForm");
+      const ruleForm = document.getElementById("addCompanyRuleForm");
+      const alertBanner = document.getElementById("eligAlertBanner");
+      const tableBody = document.getElementById("eligibilityResultsTableBody");
+
+      function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute("content") : "";
+      }
+
+      function escapeHtml(val) {
+        const div = document.createElement("div");
+        div.textContent = val == null ? "" : String(val);
+        return div.innerHTML;
+      }
+
+      function showBanner(type, message) {
+        alertBanner.className = `alert alert-${type}`;
+        alertBanner.textContent = message;
+      }
+
+      async function evaluateProfile() {
+        const payload = {
+          branch: document.getElementById("profBranch").value,
+          cgpa: parseFloat(document.getElementById("profCgpa").value || "0"),
+          tenth_pct: parseFloat(document.getElementById("profTenth").value || "0"),
+          twelfth_pct: parseFloat(document.getElementById("profTwelfth").value || "0"),
+          active_backlogs: parseInt(document.getElementById("profBacklogs").value || "0", 10),
+        };
+
+        const resp = await fetch("/api/eligibility/evaluate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner("danger", data.message || "Could not evaluate eligibility.");
+          return;
+        }
+
+        const rep = data.report;
+        const s = rep.summary;
+        document.getElementById("kpiTotalDrives").textContent = String(s.total_companies);
+        document.getElementById("kpiEligibleCount").textContent = String(s.eligible_count);
+        document.getElementById("kpiIneligibleCount").textContent = String(s.ineligible_count);
+        document.getElementById("kpiEligibilityRate").textContent = `${s.eligibility_rate_pct}%`;
+
+        const rows = rep.evaluations || [];
+        if (!rows.length) {
+          tableBody.innerHTML =
+            '<tr><td colspan="5" class="text-center text-muted py-3">No company rules saved yet.</td></tr>';
+          return;
+        }
+
+        tableBody.innerHTML = rows
+          .map(
+            (r) => `
+            <tr>
+              <td>
+                <div class="fw-bold">${escapeHtml(r.company_name)}</div>
+                <div class="text-muted">${escapeHtml(r.role_title)} · ${r.package_lpa} LPA</div>
+              </td>
+              <td class="font-monospace">
+                <div>Branches: ${escapeHtml(r.allowed_branches)}</div>
+                <div>CGPA ≥ ${r.min_cgpa} | 10th/12th ≥ ${r.min_tenth_pct}/${r.min_twelfth_pct}% | BL ≤ ${r.max_active_backlogs}</div>
+              </td>
+              <td>
+                ${(() => {
+                  const st = String(r.overall_status || (r.eligible ? "eligible" : "unknown")).toLowerCase();
+                  if (st === "eligible") {
+                    return `<span class="badge bg-success">ELIGIBLE</span>`;
+                  }
+                  if (st === "not eligible" || st === "not_eligible") {
+                    return `<span class="badge bg-danger">NOT ELIGIBLE</span>`;
+                  }
+                  if (st === "not applicable" || st === "not_applicable") {
+                    return `<span class="badge bg-secondary">NOT APPLICABLE</span>`;
+                  }
+                  return `<span class="badge bg-warning text-dark">ELIGIBILITY UNKNOWN</span>`;
+                })()}
+              </td>
+              <td class="text-muted">${escapeHtml((r.reasons || []).join(" "))}</td>
+              <td class="text-center">
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-rule" data-id="${r.id}">
+                  Delete
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      profileForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        alertBanner.classList.add("d-none");
+        await evaluateProfile();
+      });
+
+      ruleForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const payload = Object.fromEntries(new FormData(ruleForm).entries());
+        const resp = await fetch("/api/eligibility/rules", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner("danger", data.message || "Could not save company cutoff rule.");
+          return;
+        }
+        showBanner("success", `Saved cutoff rule for ${data.rule.company_name}.`);
+        ruleForm.reset();
+        await evaluateProfile();
+      });
+
+      tableBody.addEventListener("click", async (e) => {
+        if (!e.target.classList.contains("btn-delete-rule")) return;
+        const ruleId = e.target.getAttribute("data-id");
+        const resp = await fetch(`/api/eligibility/rules/${ruleId}`, {
+          method: "DELETE",
+          headers: {
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+        });
+        if (!resp.ok) {
+          showBanner("danger", "Could not delete rule.");
+          return;
+        }
+        await evaluateProfile();
+      });
+
+      evaluateProfile();
+    });
+  </script>
 </body>
 
 </html>

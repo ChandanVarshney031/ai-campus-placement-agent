@@ -1,0 +1,54 @@
+{
+  "title": "Internship Stipend vs. Living Cost Guide & Calculator",
+  "last_reviewed": "2026-12-24",
+  "is_approximate": true,
+  "approximate_label": "Approximate ranges only — actual stipends vary widely by city, company stage, role, and seasonal hiring cycle.",
+  "college_rules_note": "Always check your college Training & Placement (T&P) Cell rules on internships before negotiating or declining an offer. Verify policies on mandatory credit internships, minimum duration, No-Objection Certificates (NOC), academic attendance exemptions, minimum stipend floors, and whether accepting/declining restricts future campus drive eligibility.",
+  "stipend_ranges": [
+    {
+      "segment": "Early-Stage Startups (On-site / Hybrid)",
+      "monthly_range_inr": "₹10,000 – ₹25,000 / month (Approximate)",
+      "typical_reimbursements": "Occasionally local travel pass or lunch; ask clearly before relocating.",
+      "notes": "Compare net monthly cost carefully if relocating to Bengaluru, Mumbai, NCR, or Hyderabad."
+    },
+    {
+      "segment": "Growth-Stage Product Companies",
+      "monthly_range_inr": "₹25,000 – ₹60,000 / month (Approximate)",
+      "typical_reimbursements": "Frequently cover initial 1–2 weeks stay, one-way travel, or internet/commute.",
+      "notes": "Reasonable to ask respectfully about relocation support when moving from another city."
+    },
+    {
+      "segment": "Large Enterprise & Multinational Tech",
+      "monthly_range_inr": "₹40,000 – ₹1,10,000+ / month (Approximate)",
+      "typical_reimbursements": "Often standardized packages with travel tickets, temporary housing, or food credits.",
+      "notes": "Stipend bands are usually fixed per cohort, though relocation logistics are often covered."
+    },
+    {
+      "segment": "Remote / Research / Campus Labs",
+      "monthly_range_inr": "₹8,000 – ₹30,000 / month (Approximate)",
+      "typical_reimbursements": "Zero relocation or commute costs; reasonable to check internet/cloud credits if required.",
+      "notes": "Because living costs stay low at home or hostel, net savings can exceed higher-stipend outstation offers."
+    }
+  ],
+  "reasonable_asks": [
+    "Clarifying whether relocation travel (train/flight) to the office city is reimbursed.",
+    "Asking whether temporary accommodation for the first 7–14 days or a housing stipend is provided.",
+    "Checking if daily local commute, metro pass, or office meals are covered.",
+    "For fixed stipend cohorts where base stipend cannot move, asking politely about a milestone-based review or relocation support if moving cities.",
+    "Checking remote/hybrid flexibility during university exam weeks or placement rules."
+  ],
+  "message_templates": [
+    {
+      "id": "stipend_and_reimbursements",
+      "label": "Ask About Stipend Flexibility & Travel / Relocation Reimbursements",
+      "subject": "Quick Question Regarding Relocation & Expenses — [Role] Internship ([Your Name])",
+      "body": "Hi [Recruiter Name],\n\nThank you very much for extending the [Role] internship offer at [Company Name] — I am genuinely excited about the team and projects.\n\nBecause I will be relocating from [Home City] to [Office City] for the [Duration]-month internship, my estimated monthly rent and commute costs will be around ₹[Estimated Monthly Cost]. Before finalizing, could you share whether the internship includes any relocation travel reimbursement, temporary initial accommodation, or a modest stipend adjustment to help offset relocation expenses?\n\nI remain very enthusiastic about joining [Company Name] and also want to ensure everything aligns smoothly with my college's internship NOC and schedule guidelines. Thank you for considering this!\n\nBest regards,\n[Your Name]"
+    },
+    {
+      "id": "expense_clarification_before_accepting",
+      "label": "Clarify Reimbursements Before Accepting an Unclear Offer",
+      "subject": "Clarification on Internship Expenses & Logistics — [Role] ([Your Name])",
+      "body": "Hello [Recruiter Name],\n\nThank you for the offer for the [Role] internship starting [Start Date]. Before submitting my acceptance and college NOC form, could you kindly confirm two brief logistics details?\n\n1. Is the monthly stipend of ₹[Stipend Amount] fixed, or is there any allowance for daily commute / temporary housing?\n2. Does the company reimburse one-time travel to [Office City] or required work software/internet expenses?\n\nThank you for the clarification — looking forward to working with the team!\n\nWarm regards,\n[Your Name]"
+    }
+  ]
+}

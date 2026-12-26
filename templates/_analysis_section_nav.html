@@ -1,0 +1,110 @@
+<nav id="analysisSectionNav"
+  class="analysis-section-nav card border-0 shadow-sm rounded-4 mb-4"
+  aria-label="Analysis report sections">
+  <!-- Mobile / Small Screen Collapsible Dropdown (< 768px) -->
+  <div class="d-md-none analysis-section-mobile">
+    <button type="button"
+      id="analysisSectionDropdownBtn"
+      class="btn btn-light w-100 d-flex align-items-center justify-content-between text-start analysis-section-dropdown-btn"
+      aria-expanded="false"
+      aria-controls="analysisSectionDropdownMenu"
+      aria-haspopup="true">
+      <span class="d-flex align-items-center gap-2 text-truncate">
+        <i class="fa-solid fa-compass text-primary" aria-hidden="true"></i>
+        <span class="small text-muted fw-semibold">Section:</span>
+        <span id="analysisSectionActiveLabel" class="fw-bold text-dark text-truncate">Summary</span>
+      </span>
+      <i class="fa-solid fa-chevron-down small text-secondary ms-2 analysis-section-chevron" aria-hidden="true"></i>
+    </button>
+    <ul id="analysisSectionDropdownMenu"
+      class="list-unstyled mb-0 mt-2 analysis-section-dropdown-menu d-none"
+      role="menu"
+      aria-labelledby="analysisSectionDropdownBtn">
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#placementReadinessSummaryCard" data-section-target="placementReadinessSummaryCard">
+          Summary
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#atsScoreBreakdownSection" data-section-target="atsScoreBreakdownSection">
+          ATS Score
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#resumeFeedbackSection" data-section-target="resumeFeedbackSection">
+          Suggestions
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#bulletPointRewriterSection" data-section-target="bulletPointRewriterSection">
+          Bullet Rewriter
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#resumeKeywordHighlightSection" data-section-target="resumeKeywordHighlightSection">
+          Keywords
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#skillGapSection" data-section-target="skillGapSection">
+          Skills &amp; Gaps
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#roadmapSection" data-section-target="roadmapSection">
+          Study Roadmap
+        </a>
+      </li>
+      <li role="none">
+        <a role="menuitem" class="analysis-section-link" href="#roleBasedPrepSection" data-section-target="roleBasedPrepSection">
+          Role Prep
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Desktop / Tablet Sticky Anchor List (>= 768px) -->
+  <ul class="list-unstyled mb-0 d-none d-md-flex flex-wrap align-items-center gap-1 analysis-section-list"
+    id="analysisSectionList">
+    <li>
+      <a class="analysis-section-link is-active" href="#placementReadinessSummaryCard" data-section-target="placementReadinessSummaryCard" aria-current="location">
+        Summary
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#atsScoreBreakdownSection" data-section-target="atsScoreBreakdownSection">
+        ATS Score
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#resumeFeedbackSection" data-section-target="resumeFeedbackSection">
+        Suggestions
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#bulletPointRewriterSection" data-section-target="bulletPointRewriterSection">
+        Bullet Rewriter
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#resumeKeywordHighlightSection" data-section-target="resumeKeywordHighlightSection">
+        Keywords
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#skillGapSection" data-section-target="skillGapSection">
+        Skills &amp; Gaps
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#roadmapSection" data-section-target="roadmapSection">
+        Study Roadmap
+      </a>
+    </li>
+    <li>
+      <a class="analysis-section-link" href="#roleBasedPrepSection" data-section-target="roleBasedPrepSection">
+        Role Prep
+      </a>
+    </li>
+  </ul>
+</nav>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Regex Pattern Sandbox & Capture-Group Inspector</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/regex-sandbox" class="btn btn-primary btn-sm">Regex Sandbox</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Regex Pattern Sandbox & Capture-Group Inspector</h1>
+            <p class="text-muted mb-0">
+                Test regular expressions safely with bounded input limits (<code>{{ max_input_chars | int }}</code>
+                chars), ReDoS nested-quantifier protection, common placement presets (<strong>emails, IPv4, ISO dates,
+                    log timestamps</strong>), and capture-group inspection.
+            </p>
+        </div>
+
+        <div id="regexAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Curated Placement Presets -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h2 class="h6 mb-0 fw-bold">Quick Placement Pattern Presets</h2>
+            </div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                {% for preset in presets %}
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-regex-preset"
+                    data-preset-id="{{ preset.id }}">
+                    {{ preset.label }}
+                </button>
+                {% endfor %}
+            </div>
+        </section>
+
+        <div class="row g-4">
+            <!-- Input Column -->
+            <div class="col-lg-5">
+                <form id="regexSandboxForm" class="card shadow-sm">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">1. Pattern & Bounded Test Input</h2>
+                    </div>
+                    <div class="card-body vstack gap-3">
+                        <div>
+                            <label for="regexPatternInput" class="form-label small fw-semibold">
+                                Regular Expression Pattern (Max {{ max_pattern_chars }} chars) <span
+                                    class="text-danger">*</span>
+                            </label>
+                            <input type="text" id="regexPatternInput" name="pattern" maxlength="{{ max_pattern_chars }}"
+                                class="form-control form-control-sm font-monospace" required>
+                        </div>
+
+                        <div>
+                            <span class="form-label small fw-semibold d-block mb-1">Regex Flags</span>
+                            <div class="d-flex flex-wrap gap-3">
+                                {% for flag in available_flags %}
+                                <div class="form-check form-check-inline small mb-0">
+                                    <input class="form-check-input regex-flag-checkbox" type="checkbox"
+                                        id="flag_{{ flag }}" value="{{ flag }}">
+                                    <label class="form-check-label font-monospace" for="flag_{{ flag }}">
+                                        {{ flag }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="regexSampleTextInput" class="form-label small fw-semibold">
+                                Sample Text (Max {{ max_input_chars }} chars) <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="regexSampleTextInput" name="text" rows="7" maxlength="{{ max_input_chars }}"
+                                class="form-control form-control-sm font-monospace" required></textarea>
+                            <div id="regexCharCounter" class="form-text text-end font-monospace">0 / {{ max_input_chars
+                                }} chars</div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" id="btnRunRegexTest" class="btn btn-primary">
+                                Run Pattern & Inspect Capture Groups
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Results Column -->
+            <div class="col-lg-7 vstack gap-3" aria-live="polite">
+                <div class="row g-2">
+                    <div class="col-4">
+                        <div class="card border-primary text-center p-2 h-100">
+                            <div class="small text-uppercase fw-bold text-primary">Matches</div>
+                            <div id="kpiRegexMatchCount" class="h4 fw-bold text-primary font-monospace mb-0">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="card border-success text-center p-2 h-100">
+                            <div class="small text-uppercase fw-bold text-success">Latency</div>
+                            <div id="kpiRegexLatencyUs" class="h4 fw-bold text-success font-monospace mb-0">0 us</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="card border-info text-center p-2 h-100">
+                            <div class="small text-uppercase fw-bold text-info-emphasis">Groups</div>
+                            <div id="kpiRegexGroupCount" class="h4 fw-bold text-info-emphasis font-monospace mb-0">0
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="card shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0 fw-bold">2. Highlighted Match Preview</h2>
+                        <span id="regexRiskBadge" class="badge bg-success">ReDoS Risk: LOW</span>
+                    </div>
+                    <div class="card-body">
+                        <pre id="regexHighlightOutput"
+                            class="bg-body-tertiary border rounded p-3 small font-monospace mb-0"
+                            style="white-space: pre-wrap; word-break: break-word;"></pre>
+                    </div>
+                </section>
+
+                <section class="card shadow-sm">
+                    <div class="card-header">
+                        <h2 class="h6 mb-0 fw-bold">3. Capture-Group Inspection Table</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Match #</th>
+                                        <th>Span</th>
+                                        <th>Full Match</th>
+                                        <th>Capture Groups (Index / Name : Value)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="regexMatchesTableBody" class="font-monospace">
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-3">
+                                            Select a preset or click <strong>Run Pattern & Inspect Capture
+                                                Groups</strong>.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script id="regexPresetsData" type="application/json">{{ presets | tojson }}</script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const presets = JSON.parse(document.getElementById("regexPresetsData").textContent || "[]");
+            const presetMap = Object.fromEntries(presets.map((p) => [p.id, p]));
+
+            const form = document.getElementById("regexSandboxForm");
+            const patternInput = document.getElementById("regexPatternInput");
+            const textInput = document.getElementById("regexSampleTextInput");
+            const charCounter = document.getElementById("regexCharCounter");
+            const alertBanner = document.getElementById("regexAlertBanner");
+            const highlightOut = document.getElementById("regexHighlightOutput");
+            const tableBody = document.getElementById("regexMatchesTableBody");
+            const maxChars = {{ max_input_chars | int
+        }};
+
+        function getCsrfToken() {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? meta.getAttribute("content") : "";
+        }
+
+        function escapeHtml(val) {
+            const div = document.createElement("div");
+            div.textContent = val == null ? "" : String(val);
+            return div.innerHTML;
+        }
+
+        function updateCharCount() {
+            charCounter.textContent = `${textInput.value.length} / ${maxChars} chars`;
+        }
+
+        function showBanner(type, message) {
+            alertBanner.className = `alert alert-${type}`;
+            alertBanner.textContent = message;
+        }
+
+        function applyPreset(presetId) {
+            const preset = presetMap[presetId];
+            if (!preset) return;
+            patternInput.value = preset.pattern;
+            textInput.value = preset.sample_text;
+            document.querySelectorAll(".regex-flag-checkbox").forEach((cb) => {
+                cb.checked = (preset.flags || []).includes(cb.value);
+            });
+            updateCharCount();
+            form.dispatchEvent(new Event("submit"));
+        }
+
+        document.querySelectorAll(".btn-regex-preset").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                applyPreset(btn.getAttribute("data-preset-id"));
+            });
+        });
+
+        textInput.addEventListener("input", updateCharCount);
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const flags = Array.from(document.querySelectorAll(".regex-flag-checkbox:checked")).map(
+                (cb) => cb.value
+            );
+
+            const resp = await fetch("/api/regex-sandbox/test", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: JSON.stringify({
+                    pattern: patternInput.value,
+                    text: textInput.value,
+                    flags,
+                }),
+            });
+            const data = await resp.json();
+
+            if (!resp.ok || !data.success) {
+                showBanner("danger", data.message || "Regex evaluation failed.");
+                return;
+            }
+
+            alertBanner.classList.add("d-none");
+            const rep = data.report;
+
+            document.getElementById("kpiRegexMatchCount").textContent = String(rep.match_count);
+            document.getElementById("kpiRegexLatencyUs").textContent = `${rep.execution_time_us} us`;
+            document.getElementById("kpiRegexGroupCount").textContent = String(rep.group_count);
+
+            const riskBadge = document.getElementById("regexRiskBadge");
+            riskBadge.textContent = `ReDoS Risk: ${rep.redos_risk_level}`;
+            riskBadge.className = `badge ${rep.redos_risk_level === "LOW" ? "bg-success" : "bg-warning text-dark"}`;
+
+            highlightOut.innerHTML = (rep.segments || [])
+                .map((seg) =>
+                    seg.is_match
+                        ? `<mark class="bg-warning-subtle text-dark border border-warning rounded px-1" title="Match #${seg.match_index}">${escapeHtml(seg.text)}</mark>`
+                        : escapeHtml(seg.text)
+                )
+                .join("");
+
+            if (!rep.matches || !rep.matches.length) {
+                tableBody.innerHTML =
+                    '<tr><td colspan="4" class="text-center text-muted py-3">No matches found for this pattern.</td></tr>';
+                return;
+            }
+
+            tableBody.innerHTML = rep.matches
+                .map((m) => {
+                    const groupsHtml = (m.groups || []).length
+                        ? m.groups
+                            .map((g) => {
+                                const label = g.name ? `#${g.index} (${g.name})` : `#${g.index}`;
+                                const valText = g.value === null ? "None" : g.value;
+                                return `<div><span class="text-primary fw-semibold">${escapeHtml(label)}:</span> ${escapeHtml(valText)} <span class="text-muted">[${g.start}:${g.end}]</span></div>`;
+                            })
+                            .join("")
+                        : '<span class="text-muted">No capture groups</span>';
+
+                    return `
+              <tr>
+                <td class="fw-bold">#${m.match_index}</td>
+                <td>[${m.start}:${m.end}]</td>
+                <td class="text-success fw-semibold">${escapeHtml(m.full_match)}</td>
+                <td>${groupsHtml}</td>
+              </tr>`;
+                })
+                .join("");
+        });
+
+        if (presets.length) {
+            applyPreset(presets[0].id);
+        }
+    });
+    </script>
+</body>
+
+</html>

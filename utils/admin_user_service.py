@@ -112,6 +112,21 @@ def record_admin_user_audit_log(
         if close_after:
             conn.close()
 
+    try:
+        from utils.admin_audit_log_service import record_admin_audit_event
+
+        record_admin_audit_event(
+            actor_id=admin_id or "admin",
+            action=action,
+            record_type="user",
+            record_id=target_user_id,
+            summary=f"{action} on user {target_user_id}",
+            metadata=details if details is not None else {},
+            ip_address=ip_address or "",
+        )
+    except Exception as audit_err:
+        logger.debug(f"Unified audit log skipped for user action: {audit_err}")
+
 
 def get_admin_user_audit_logs(
     target_user_id: Optional[str] = None,

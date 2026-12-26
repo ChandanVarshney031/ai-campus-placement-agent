@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Question History: {{ question.id }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Question navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center gap-2">
+        <a href="/interview/question-bank" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Question Bank
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5" id="main-content">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white" id="questionDetailCard" data-question-id="{{ question.id }}">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-1 small">{{ question.category|default('technical')|title }}</span>
+          <span class="badge bg-light text-dark border rounded-pill px-3 py-1 small">{{ question.difficulty|default('Medium') }}</span>
+          {% if question.is_enabled is defined and not question.is_enabled %}
+            <span class="badge bg-danger rounded-pill px-3 py-1 small" id="questionStatusBadge">Disabled from Practice</span>
+          {% else %}
+            <span class="badge bg-success rounded-pill px-3 py-1 small" id="questionStatusBadge">Active in Practice</span>
+          {% endif %}
+        </div>
+        <span class="small text-muted">ID: <code>{{ question.id }}</code></span>
+      </div>
+
+      <h1 class="h4 fw-bold text-dark mb-3" id="questionDetailHeading">{{ question.question }}</h1>
+
+      {% if question.short_answer_outline %}
+        <div class="p-3 bg-light rounded-3 border mb-3">
+          <div class="fw-bold small text-primary text-uppercase mb-2">Short Answer Outline</div>
+          <ul class="small text-secondary mb-0 ps-3">
+            {% for pt in question.short_answer_outline %}
+              <li>{{ pt }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if question.key_takeaway %}
+        <p class="small text-muted mb-0">
+          <strong class="text-dark">Key Takeaway:</strong> {{ question.key_takeaway }}
+        </p>
+      {% endif %}
+
+      {% if is_admin %}
+        <hr class="my-4" />
+        <div id="adminQuestionControls">
+          <h2 class="h6 fw-bold text-dark mb-3"><i class="fa-solid fa-user-shield text-warning me-2" aria-hidden="true"></i>Admin Question Controls</h2>
+          <div id="adminQuestionStatusAlert" class="alert alert-info py-2 px-3 small d-none" role="status" aria-live="polite"></div>
+
+          <form id="adminEditQuestionForm" class="row g-3 mb-3">
+            <div class="col-12">
+              <label for="editQuestionText" class="form-label small fw-semibold">Question Text</label>
+              <textarea id="editQuestionText" class="form-control form-control-sm" rows="2">{{ question.question }}</textarea>
+            </div>
+            <div class="col-md-4">
+              <label for="editQuestionDifficulty" class="form-label small fw-semibold">Difficulty</label>
+              <select id="editQuestionDifficulty" class="form-select form-select-sm">
+                {% for lvl in ['Easy', 'Medium', 'Hard'] %}
+                  <option value="{{ lvl }}" {% if question.difficulty == lvl %}selected{% endif %}>{{ lvl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label for="editQuestionReason" class="form-label small fw-semibold">Edit Reason</label>
+              <input id="editQuestionReason" type="text" class="form-control form-control-sm" placeholder="Clarify prompt wording or fix outdated premise">
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3" id="btnSaveQuestionEdit">Save Edit</button>
+              {% if question.is_enabled is defined and not question.is_enabled %}
+                <button type="button" class="btn btn-sm btn-success rounded-pill px-3" id="btnEnableQuestion">Restore Question to Practice</button>
+              {% else %}
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="btnDisableQuestion">Disable from Practice</button>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Edit History Section (#2722) -->
+    <section class="card border-0 shadow-sm rounded-4 p-4 bg-white" id="questionHistoryCard" aria-labelledby="questionHistoryHeading">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0" id="questionHistoryHeading">
+          <i class="fa-solid fa-clock-rotate-left text-primary me-2" aria-hidden="true"></i>Edit &amp; Status History
+        </h2>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-1 small">{{ history|length }} Records</span>
+      </div>
+
+      {% if history %}
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0" id="questionHistoryTable">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Version</th>
+                <th scope="col">Action</th>
+                <th scope="col">Admin</th>
+                <th scope="col">Edited At (UTC)</th>
+                <th scope="col">Previous Text (Before)</th>
+                <th scope="col">Updated Text (After)</th>
+                <th scope="col">Reason</th>
+                {% if is_admin %}
+                  <th scope="col">Restore</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for entry in history %}
+                <tr>
+                  <td class="fw-semibold">v{{ entry.version_number }}</td>
+                  <td><span class="badge bg-secondary-subtle text-dark border">{{ entry.action }}</span></td>
+                  <td>{{ entry.admin_id }}</td>
+                  <td class="small text-muted">{{ entry.edited_at }}</td>
+                  <td class="small text-secondary">{{ entry.before_text }}</td>
+                  <td class="small text-dark">{{ entry.after_text }}</td>
+                  <td class="small text-muted">{{ entry.reason or '—' }}</td>
+                  {% if is_admin %}
+                    <td>
+                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-restore-version" data-version-number="{{ entry.version_number }}">
+                        Restore v{{ entry.version_number }}
+                      </button>
+                    </td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0" id="questionHistoryEmpty">No admin edits recorded yet; showing the baseline question from the bank.</p>
+      {% endif %}
+    </section>
+  </main>
+
+  {% if is_admin %}
+  <script>
+    (function () {
+      const qid = document.getElementById("questionDetailCard")?.dataset.questionId || "";
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+      const alertBox = document.getElementById("adminQuestionStatusAlert");
+
+      function showAlert(msg, isErr) {
+        if (!alertBox) return;
+        alertBox.textContent = msg;
+        alertBox.classList.remove("d-none", "alert-info", "alert-danger");
+        alertBox.classList.add(isErr ? "alert-danger" : "alert-info");
+      }
+
+      async function postJson(url, body) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify(body || {}),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        return data;
+      }
+
+      document.getElementById("adminEditQuestionForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await postJson(`/api/admin/questions/${encodeURIComponent(qid)}/edit`, {
+            question: document.getElementById("editQuestionText").value,
+            difficulty: document.getElementById("editQuestionDifficulty").value,
+            reason: document.getElementById("editQuestionReason").value,
+          });
+          window.location.reload();
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+
+      document.getElementById("btnDisableQuestion")?.addEventListener("click", async () => {
+        const reason = window.prompt("Reason for disabling this question:", "Outdated question") || "Disabled";
+        try {
+          await postJson(`/api/admin/questions/${encodeURIComponent(qid)}/disable`, { reason });
+          window.location.reload();
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+
+      document.getElementById("btnEnableQuestion")?.addEventListener("click", async () => {
+        try {
+          await postJson(`/api/admin/questions/${encodeURIComponent(qid)}/restore`, { reason: "Re-enabled by admin" });
+          window.location.reload();
+        } catch (err) {
+          showAlert(err.message, true);
+        }
+      });
+
+      document.querySelectorAll(".btn-restore-version").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const ver = Number(btn.dataset.versionNumber);
+          try {
+            await postJson(`/api/admin/questions/${encodeURIComponent(qid)}/restore`, {
+              target_version: ver,
+              reason: `Restored v${ver}`,
+            });
+            window.location.reload();
+          } catch (err) {
+            showAlert(err.message, true);
+          }
+        });
+      });
+    })();
+  </script>
+  {% endif %}
+</body>
+</html>

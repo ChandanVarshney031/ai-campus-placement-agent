@@ -36,6 +36,9 @@
       <a href="/timeline" class="btn btn-outline-primary btn-sm rounded-pill px-3">
         <i class="fa-solid fa-timeline me-1"></i> Timeline
       </a>
+      <a href="/weekly-targets" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-fire me-1"></i> Weekly Targets
+      </a>
       <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
         <i class="fa-solid fa-lightbulb me-1"></i> Reflections
       </a>
@@ -71,6 +74,11 @@
       <a href="/drive-day-checklist" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm">
         <i class="fa-solid fa-clipboard-check me-1"></i> Drive Checklist
       </a>
+      <a href="/boolean-job-search" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+        <i class="fa-solid fa-magnifying-glass-plus me-1"></i> Boolean Search
+      <a href="/careers-watcher" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+        <i class="fa-solid fa-radar me-1"></i> Careers Watcher
+      </a>
       <button class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal"
         data-bs-target="#importApplicationsModal">
         <i class="fa-solid fa-file-import me-1"></i> Import CSV
@@ -84,6 +92,85 @@
 </nav>
 
 <main class="container pb-5">
+  <!-- Applications Hub: Pipeline, Deadlines, Active Offers & Drive-Day Tools -->
+  <section class="mb-4 pt-3" id="applicationsHubSection" aria-labelledby="applicationsHubHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h1 class="h4 fw-bold mb-0" id="applicationsHubHeading">
+          <i class="fa-solid fa-briefcase text-primary me-2" aria-hidden="true"></i>Applications Hub
+        </h1>
+        <p class="small text-muted mb-0">Unified view of your pipeline, upcoming deadlines, active offers, and drive-day tools.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/drive-day-checklist" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+          <i class="fa-solid fa-clipboard-check me-1"></i>Drive-Day Checklist
+        </a>
+        <a href="/offer-comparison" class="btn btn-sm btn-outline-success rounded-pill px-3">
+          <i class="fa-solid fa-scale-balanced me-1"></i>Offer Comparison
+        </a>
+        <a href="/ctc-calculator" class="btn btn-sm btn-outline-info rounded-pill px-3">
+          <i class="fa-solid fa-calculator me-1"></i>CTC Calculator
+        </a>
+        <a href="/calendar" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+          <i class="fa-solid fa-calendar-days me-1"></i>Calendar
+        </a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Active Offers Card -->
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-success-subtle">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <span class="fw-semibold text-success"><i class="fa-solid fa-trophy me-1"></i>Active Offers</span>
+            <span class="badge bg-success-subtle text-success">{{ stage_counts.Selected if stage_counts is defined else 0 }}</span>
+          </div>
+          <div class="card-body small">
+            {% set offer_apps = applications | selectattr('status', 'in', ['Selected', 'Offered']) | list if applications else [] %}
+            {% if offer_apps %}
+              <ul class="list-group list-group-flush">
+                {% for app in offer_apps[:4] %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span><strong>{{ app.company_name }}</strong> &mdash; {{ app.role_title }}</span>
+                  <a href="/offer-comparison?company={{ app.company_name|urlencode }}&app_id={{ app.id }}" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2">
+                    Evaluate offer
+                  </a>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-muted mb-0">No active offers yet. Offers in the <strong>Selected</strong> stage appear here with one-click evaluation.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Upcoming Deadlines Card -->
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-warning-subtle">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <span class="fw-semibold text-warning-emphasis"><i class="fa-regular fa-clock me-1"></i>Upcoming Deadlines</span>
+            <a href="/calendar" class="small text-decoration-none">Open Calendar</a>
+          </div>
+          <div class="card-body small">
+            {% set deadline_apps = applications | selectattr('deadline_date') | list if applications else [] %}
+            {% if deadline_apps %}
+              <ul class="list-group list-group-flush">
+                {% for app in deadline_apps[:4] %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span><strong>{{ app.company_name }}</strong> ({{ app.role_title }})</span>
+                  <span class="badge bg-warning-subtle text-warning-emphasis">{{ app.deadline_date }}</span>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-muted mb-0">No upcoming deadlines recorded. Add a deadline when tracking an application.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <h1 class="h3 mb-1">Campus Placement Application Tracker</h1>

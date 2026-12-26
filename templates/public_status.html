@@ -25,7 +25,14 @@
       {% endif %}
     </div>
     <h2 class="fw-bold mt-3">Platform Health & Status</h2>
-    <p class="text-muted small">Live uptime monitoring &bull; 30-Day Rolling Uptime: <strong>{{ status_data.uptime_30d_pct }}%</strong></p>
+    <p class="text-muted small">
+      {% set pub_24h = status_data.history.overall['24h'].uptime_pct if status_data.history and status_data.history.overall and status_data.history.overall['24h'] else none %}
+      {% set pub_7d = status_data.history.overall['7d'].uptime_pct if status_data.history and status_data.history.overall and status_data.history.overall['7d'] else none %}
+      24h Uptime: <strong>{{ '%.2f'|format(pub_24h) ~ '%' if pub_24h is not none else 'Unknown (no checks)' }}</strong>
+      &bull;
+      7d Uptime: <strong>{{ '%.2f'|format(pub_7d) ~ '%' if pub_7d is not none else 'Unknown (no checks)' }}</strong>
+      &bull; Gaps without checks are shown as unknown.
+    </p>
   </div>
 
   <!-- Active Maintenance Notices -->

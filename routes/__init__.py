@@ -281,6 +281,24 @@ def create_app(config_override=None) -> Flask:
     # Initialize CSRF protection extension (#300)
     csrf.init_app(app)
 
+    @app.teardown_appcontext
+    def release_request_db_connections(exception=None):
+        """Reliably closes any request-scoped DB connection without masking original errors."""
+        from flask import g
+        for attr in ("db_conn", "db", "_db_conn"):
+            conn = g.pop(attr, None)
+            if conn is not None:
+                try:
+                    if exception is not None and hasattr(conn, "rollback"):
+                        conn.rollback()
+                except Exception as rb_err:
+                    logger.warning(f"Error rolling back g.{attr} on teardown: {rb_err}")
+                try:
+                    if hasattr(conn, "close"):
+                        conn.close()
+                except Exception as close_err:
+                    logger.warning(f"Error closing g.{attr} on teardown: {close_err}")
+
     # Attach app-level hooks and error handlers
     @app.before_request
     def validate_host_header():
@@ -460,6 +478,10 @@ def create_app(config_override=None) -> Flask:
             "api_aptitude_submit",
             "api_aptitude_history",
             "api_aptitude_weak_topics",
+            "adaptive_aptitude_page",
+            "api_start_adaptive_aptitude",
+            "api_submit_adaptive_answer",
+            "api_get_adaptive_session",
             "verify_two_factor",
             "view_shared_report",
             "view_public_portfolio",
@@ -491,6 +513,8 @@ def create_app(config_override=None) -> Flask:
             "api_add_custom_pronunciation_term",
             "api_delete_custom_pronunciation_term",
             "calm_reset_view",
+            "answer_shortener_page",
+            "api_shorten_portal_answer",
         }
 
         user_id = flask_session.get("user_id")
@@ -1516,6 +1540,62 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.question_difficulty import question_difficulty_bp
+    app.register_blueprint(question_difficulty_bp)
+    from blueprints.admin_audit_log import admin_audit_log_bp
+    app.register_blueprint(admin_audit_log_bp)
+    from blueprints.founder_path import founder_path_bp
+    app.register_blueprint(founder_path_bp)
+    from blueprints.internship_stipend import internship_stipend_bp
+    app.register_blueprint(internship_stipend_bp)
+    from blueprints.offer_extension import offer_extension_bp
+    app.register_blueprint(offer_extension_bp)
+    from blueprints.rejection_feedback import rejection_feedback_bp
+    app.register_blueprint(rejection_feedback_bp)
+    from blueprints.reference_check import reference_check_bp
+    app.register_blueprint(reference_check_bp)
+    from blueprints.roadmap_checkpoints import roadmap_checkpoints_bp
+    app.register_blueprint(roadmap_checkpoints_bp)
+    from blueprints.weekly_targets import weekly_targets_bp
+    app.register_blueprint(weekly_targets_bp)
+    from blueprints.boolean_search import boolean_search_bp
+    app.register_blueprint(boolean_search_bp)
+    from blueprints.careers_watcher import careers_watcher_bp
+    app.register_blueprint(careers_watcher_bp)
+    from blueprints.typing_test import typing_test_bp
+    app.register_blueprint(typing_test_bp)
+    from blueprints.linkedin_visual_guide import linkedin_visual_guide_bp
+    app.register_blueprint(linkedin_visual_guide_bp)
+    from blueprints.freelance_guide import freelance_guide_bp
+    app.register_blueprint(freelance_guide_bp)
+    from blueprints.answer_shortener import answer_shortener_bp
+    app.register_blueprint(answer_shortener_bp)
+    from blueprints.adaptive_aptitude import adaptive_aptitude_bp
+    app.register_blueprint(adaptive_aptitude_bp)
+    from blueprints.answer_blocks import answer_blocks_bp
+    app.register_blueprint(answer_blocks_bp)
+    from blueprints.post_drive_feedback import post_drive_feedback_bp
+    app.register_blueprint(post_drive_feedback_bp)
+    from blueprints.drive_student_export import drive_student_export_bp
+    app.register_blueprint(drive_student_export_bp)
+    from blueprints.drive_registration import drive_registration_bp
+    app.register_blueprint(drive_registration_bp)
+    from blueprints.weekly_digest import weekly_digest_bp
+    app.register_blueprint(weekly_digest_bp)
+    from blueprints.startup_hiring import startup_hiring_bp
+    app.register_blueprint(startup_hiring_bp)
+    from blueprints.offer_announcement import offer_announcement_bp
+    app.register_blueprint(offer_announcement_bp)
+    from blueprints.role_explainers import role_explainers_bp
+    app.register_blueprint(role_explainers_bp)
+    from blueprints.senior_stories import senior_stories_bp
+    app.register_blueprint(senior_stories_bp)
+    from blueprints.language_checker import language_checker_bp
+    app.register_blueprint(language_checker_bp)
+    from blueprints.intro_video import intro_video_bp
+    app.register_blueprint(intro_video_bp)
+    from blueprints.ats_percentile import ats_percentile_bp
+    app.register_blueprint(ats_percentile_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

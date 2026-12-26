@@ -971,6 +971,17 @@ def company_profiles_collection_endpoint():
             return jsonify({"status": "error", "message": "company_name is required."}), 400
 
         try:
+            author_id = (
+                payload.get("author_id")
+                or flask_session.get("user_id")
+                or flask_session.get("username")
+                or "admin"
+            )
+            reason = payload.get("reason") or payload.get("change_reason")
+            require_review = payload.get("require_review")
+            if isinstance(require_review, str):
+                require_review = require_review.strip().lower() in ("1", "true", "yes", "on")
+
             profile = create_company_profile(
                 company_name=comp_name,
                 industry=payload.get("industry", "Technology"),
@@ -982,13 +993,24 @@ def company_profiles_collection_endpoint():
                 hiring_workflow=payload.get("hiring_workflow", []),
                 primary_tech_stack=payload.get("primary_tech_stack", []),
                 typical_ctc_range=payload.get("typical_ctc_range"),
-                headquarters=payload.get("headquarters")
+                headquarters=payload.get("headquarters"),
+                author_id=author_id,
+                reason=reason,
+                require_review=require_review,
+            )
+            status_code = 202 if profile.get("pending_review") else 201
+            msg = (
+                f"Submitted company profile '{comp_name}' for second-admin approval."
+                if profile.get("pending_review")
+                else f"Created company profile for '{comp_name}'."
             )
             return jsonify({
                 "status": "success",
-                "message": f"Created company profile for '{comp_name}'.",
-                "company": profile
-            }), 201
+                "message": msg,
+                "pending_review": bool(profile.get("pending_review")),
+                "company": profile,
+                "version": profile.get("version"),
+            }), status_code
         except ValueError as ve:
             return jsonify({"status": "error", "message": str(ve)}), 400
         except Exception as e:
@@ -1002,7 +1024,11 @@ def company_profile_detail_endpoint(profile_id: str):
     PUT/PATCH: Updates company profile fields (admin only).
     DELETE: Archives / soft-deletes the company profile (admin only).
     """
-    profile = get_company_profile_by_id(profile_id)
+    admin_key = request.headers.get("X-Admin-Key") or request.args.get("admin_key")
+    user_role = flask_session.get("role") or flask_session.get("user", {}).get("role")
+    is_admin = (admin_key == config.ADMIN_SECRET_KEY or user_role == "admin")
+
+    profile = get_company_profile_by_id(profile_id, include_unapproved=is_admin)
     if not profile:
         return jsonify({"status": "error", "message": f"Company profile '{profile_id}' not found."}), 404
 
@@ -1012,9 +1038,7 @@ def company_profile_detail_endpoint(profile_id: str):
             "company": profile
         }), 200
 
-    admin_key = request.headers.get("X-Admin-Key") or request.args.get("admin_key")
-    user_role = flask_session.get("role") or flask_session.get("user", {}).get("role")
-    if admin_key != config.ADMIN_SECRET_KEY and user_role != "admin":
+    if not is_admin:
         return jsonify({
             "status": "error",
             "message": "Unauthorized. Administrative privilege required to modify company profiles."
@@ -1023,39 +1047,63 @@ def company_profile_detail_endpoint(profile_id: str):
     if request.method in ("PUT", "PATCH"):
         updates = request.get_json(silent=True) or request.form.to_dict()
         try:
-            updated_profile = update_company_profile(profile_id, updates)
+            author_id = (
+                updates.get("author_id")
+                or flask_session.get("user_id")
+                or flask_session.get("username")
+                or "admin"
+            )
+            reason = updates.get("reason") or updates.get("change_reason")
+            require_review = updates.get("require_review")
+            if isinstance(require_review, str):
+                require_review = require_review.strip().lower() in ("1", "true", "yes", "on")
 
-            # Notify followers of company change (#916)
-            try:
-                from utils.company_watchlist_service import CompanyWatchlistService
-                watchlist_svc = CompanyWatchlistService()
+            updated_profile = update_company_profile(
+                profile_id,
+                updates,
+                author_id=author_id,
+                reason=reason,
+                require_review=require_review,
+            )
 
-                # Check what changed
-                comp_name = updated_profile.get("company_name", profile["company_name"]) if updated_profile else profile["company_name"]
-                if "drive_date" in updates and updates["drive_date"]:
-                    watchlist_svc.notify_followers_of_change(
-                        company_id=profile_id,
-                        company_name=comp_name,
-                        change_type="drive_date_update",
-                        change_summary=f"{comp_name} announced/updated their campus placement drive date: {updates['drive_date']}",
-                        details={"drive_date": updates["drive_date"]}
-                    )
-                else:
-                    watchlist_svc.notify_followers_of_change(
-                        company_id=profile_id,
-                        company_name=comp_name,
-                        change_type="profile_update",
-                        change_summary=f"{comp_name} updated their hiring profile and recruitment criteria.",
-                        details={"updated_fields": list(updates.keys())}
-                    )
-            except Exception as notify_err:
-                logger.warning("Failed to notify followers for company update: %s", notify_err)
+            is_pending = bool(updated_profile and updated_profile.get("pending_review"))
+            if not is_pending:
+                # Notify followers of live company change (#916)
+                try:
+                    from utils.company_watchlist_service import CompanyWatchlistService
+                    watchlist_svc = CompanyWatchlistService()
+
+                    comp_name = updated_profile.get("company_name", profile["company_name"]) if updated_profile else profile["company_name"]
+                    if "drive_date" in updates and updates["drive_date"]:
+                        watchlist_svc.notify_followers_of_change(
+                            company_id=profile_id,
+                            company_name=comp_name,
+                            change_type="drive_date_update",
+                            change_summary=f"{comp_name} announced/updated their campus placement drive date: {updates['drive_date']}",
+                            details={"drive_date": updates["drive_date"]}
+                        )
+                    else:
+                        watchlist_svc.notify_followers_of_change(
+                            company_id=profile_id,
+                            company_name=comp_name,
+                            change_type="profile_update",
+                            change_summary=f"{comp_name} updated their hiring profile and recruitment criteria.",
+                            details={"updated_fields": list(updates.keys())}
+                        )
+                except Exception as notify_err:
+                    logger.warning("Failed to notify followers for company update: %s", notify_err)
 
             return jsonify({
                 "status": "success",
-                "message": f"Updated profile for '{profile['company_name']}'.",
-                "company": updated_profile
-            }), 200
+                "message": (
+                    f"Submitted update to '{profile['company_name']}' for second-admin approval."
+                    if is_pending
+                    else f"Updated profile for '{profile['company_name']}'."
+                ),
+                "pending_review": is_pending,
+                "company": updated_profile,
+                "version": (updated_profile or {}).get("pending_version") or (updated_profile or {}).get("version"),
+            }), (202 if is_pending else 200)
         except ValueError as ve:
             return jsonify({"status": "error", "message": str(ve)}), 400
         except Exception as e:
@@ -1687,3 +1735,23 @@ def api_job_scam_analyze():
         result["record_id"] = rec_id
 
     return jsonify({"success": True, **result}), 200
+
+
+@jobs_bp.route("/career-tools", methods=["GET"])
+def career_tools_hub_view():
+    """Renders the Career Tools Hub organized by placement lifecycle stage."""
+    from utils.career_tools_hub_service import build_career_tools_hub
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    stages = build_career_tools_hub(student_id=student_id)
+    return render_template("career_tools_hub.html", stages=stages)
+
+
+@jobs_bp.route("/api/career-tools", methods=["GET"])
+def api_career_tools_hub():
+    """JSON API for Career Tools Hub."""
+    from utils.career_tools_hub_service import build_career_tools_hub
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    stages = build_career_tools_hub(student_id=student_id)
+    return jsonify({"success": True, "stages": stages}), 200

@@ -10,6 +10,7 @@ import { escapeHtml, showToast, getCsrfToken, extractPlainText, writeToClipboard
 import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart_palette.js";
 import { isReducedMotion } from "./motion.js";
 import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
+import { initResumeSuggestionDraft } from "./resume_suggestion_draft.js";
 
 export function initSkillGapFilter() {
   const searchInput = document.getElementById("skillSearchInput");
@@ -2855,6 +2856,7 @@ export function initDashboard() {
   initRoleBasedPrep();
   initSkillsComparisonChart();
   initResumeKeywordHighlighter();
+  initResumeSuggestionDraft();
   initSectionFeedback();
   initUserWalkthrough();
   initJobRecommendations();

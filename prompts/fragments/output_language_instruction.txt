@@ -1,0 +1,6 @@
+# Prompt-Fragment: output_language_instruction
+# Version: 1.0.0
+# Placeholders: language_name, locale_code
+LANGUAGE REQUIREMENT:
+Write all natural-language explanations, feedback, summaries, strengths, weaknesses, suggestions, project feedback, experience feedback, and roadmap descriptions in {language_name} ({locale_code}).
+Keep all numeric scores, percentages, ratings, JSON schema keys, technical terms, programming languages, frameworks, tools, and skill names (e.g., Python, React, Docker, SQL, API, REST, ATS) stable and in English.

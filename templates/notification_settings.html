@@ -90,6 +90,29 @@
               </div>
             </div>
 
+            {% if timezone_info is defined %}
+            <div class="mb-4" id="userTimezoneSettingGroup">
+              <label for="timezone_id" class="form-label fw-semibold">
+                <i class="fa-regular fa-clock text-primary me-1"></i>Timezone for Streaks &amp; Reminders
+              </label>
+              <select class="form-select" id="timezone_id" name="timezone_id">
+                {% set current_tz = timezone_info.timezone_id %}
+                {% set seen_tz = [] %}
+                {% for tz in timezone_info.available_timezones %}
+                  {% if tz.tz_id == current_tz %}{% set _ = seen_tz.append(tz.tz_id) %}{% endif %}
+                  <option value="{{ tz.tz_id }}" {% if tz.tz_id == current_tz %}selected{% endif %}>{{ tz.label }}</option>
+                {% endfor %}
+                {% if current_tz not in seen_tz %}
+                  <option value="{{ current_tz }}" selected>{{ current_tz }} (Detected)</option>
+                {% endif %}
+              </select>
+              <div class="form-text">
+                Active timezone: <strong>{{ current_tz }}</strong> ({{ timezone_info.offset }}){% if timezone_info.auto_detect %} &bull; Auto-detected from browser{% endif %}.
+                Day boundaries for streaks and deadline reminders roll over at midnight in this timezone.
+              </div>
+            </div>
+            {% endif %}
+
             <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 border" id="simpleEnglishNotificationSetting">
               <input type="hidden" name="simple_english_field_present" value="1">
               <input class="form-check-input ms-0 me-3 simple-english-toggle" type="checkbox" role="switch"
@@ -172,6 +195,47 @@
                 </div>
               </div>
 
+              <!-- Anonymized College & Branch ATS Percentile Opt-In (#985) -->
+              <div class="list-group-item px-0 py-3" id="atsPercentileOptInSection">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div>
+                    <div class="fw-semibold">Include Latest ATS Score in Anonymized Peer Percentiles <span class="badge bg-info-subtle text-info border ms-1">Opt-In</span></div>
+                    <div class="text-muted small">See whether your ATS score is below, typical, or above peers in your college, branch, and graduation year.</div>
+                  </div>
+                  <div class="form-switch">
+                    <input type="hidden" name="ats_percentile_field_present" value="1">
+                    <input class="form-check-input" type="checkbox" id="ats_percentile_opt_in" name="ats_percentile_opt_in" {% if ats_percentile_opted_in %}checked{% endif %} aria-label="Include Latest ATS Score in Anonymized Peer Percentiles">
+                  </div>
+                </div>
+                {% if ats_percentile_explanation is defined and ats_percentile_explanation %}
+                <div class="p-3 rounded-3 bg-light border small" id="atsPercentileSharingExplanation">
+                  <div class="fw-semibold text-dark mb-1">What is shared and how your privacy is protected:</div>
+                  <p class="text-muted mb-2">{{ ats_percentile_explanation.summary }}</p>
+                  <div class="row g-2">
+                    <div class="col-md-6">
+                      <div class="fw-semibold text-success mb-1">Included in aggregates:</div>
+                      <ul class="mb-0 ps-3 text-secondary">
+                        {% for item in ats_percentile_explanation.shared_fields %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="fw-semibold text-danger mb-1">Never stored or shown:</div>
+                      <ul class="mb-0 ps-3 text-secondary">
+                        {% for item in ats_percentile_explanation.never_shared %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                  </div>
+                  <div class="text-muted mt-2 mb-0">
+                    {{ ats_percentile_explanation.minimum_group_rule }} {{ ats_percentile_explanation.opt_out_rule }}
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+
               <!-- Spaced Roadmap Skill Refresh Reminders (#2327) -->
               <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
                 <div>
@@ -190,6 +254,65 @@
               </button>
             </div>
           </form>
+        </div>
+
+        <!-- Quiet Hours & Delivery Rules (#2947) -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="quietHoursPolicyCard">
+          <h5 class="fw-bold mb-2"><i class="fa-solid fa-moon text-primary me-2"></i>Quiet Hours &amp; Delivery Rules</h5>
+          <p class="text-muted small mb-3">Suppress notifications during sleep hours in your local timezone and choose whether deferred items wait or drop.</p>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="quietHoursToggle" {% if quiet_hours is defined and quiet_hours.quiet_hours_enabled %}checked{% endif %}>
+                <label class="form-check-label fw-semibold" for="quietHoursToggle">Quiet Hours</label>
+              </div>
+              <div class="small text-muted">Suppress alerts during sleep hours.</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="quietStartInput" class="form-label small fw-semibold mb-1">Quiet Start</label>
+              <input type="time" class="form-control form-control-sm" id="quietStartInput" value="{{ quiet_hours.quiet_start if quiet_hours is defined and quiet_hours.quiet_start else '22:00' }}">
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="quietEndInput" class="form-label small fw-semibold mb-1">Quiet End</label>
+              <input type="time" class="form-control form-control-sm" id="quietEndInput" value="{{ quiet_hours.quiet_end if quiet_hours is defined and quiet_hours.quiet_end else '07:00' }}">
+            </div>
+            <div class="col-md-3">
+              <label for="quietTimezoneSelect" class="form-label small fw-semibold mb-1">Quiet Hours Timezone</label>
+              <select class="form-select form-select-sm" id="quietTimezoneSelect">
+                {% set active_qtz = quiet_hours.timezone_id if quiet_hours is defined and quiet_hours.timezone_id else 'UTC' %}
+                {% for tz in (available_timezones if available_timezones is defined else [{'tz_id': 'UTC', 'label': 'UTC'}, {'tz_id': 'Asia/Kolkata', 'label': 'Asia/Kolkata'}]) %}
+                <option value="{{ tz.tz_id }}" {% if tz.tz_id == active_qtz %}selected{% endif %}>{{ tz.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <button type="button" class="btn btn-outline-primary btn-sm w-100" id="saveQuietHoursBtn">Save Quiet Hours</button>
+            </div>
+          </div>
+          <div class="row g-2 mt-2 pt-2 border-top small text-muted">
+            <div class="col-md-4">
+              <label for="deadlinesQuietAction" class="form-label mb-1 fw-semibold">Deadlines during quiet hours</label>
+              <select class="form-select form-select-sm" id="deadlinesQuietAction">
+                <option value="defer" {% if not quiet_hours is defined or quiet_hours.deadlines_quiet_action != 'drop' %}selected{% endif %}>Defer until quiet hours end (Default)</option>
+                <option value="drop" {% if quiet_hours is defined and quiet_hours.deadlines_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="streakQuietAction" class="form-label mb-1 fw-semibold">Streak reminders during quiet hours</label>
+              <select class="form-select form-select-sm" id="streakQuietAction">
+                <option value="defer" {% if not quiet_hours is defined or quiet_hours.streak_quiet_action != 'drop' %}selected{% endif %}>Defer unless past midnight (Default)</option>
+                <option value="drop" {% if quiet_hours is defined and quiet_hours.streak_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="systemQuietAction" class="form-label mb-1 fw-semibold">System messages during quiet hours</label>
+              <select class="form-select form-select-sm" id="systemQuietAction">
+                <option value="drop" {% if not quiet_hours is defined or quiet_hours.system_quiet_action != 'defer' %}selected{% endif %}>Drop routine notices (Default)</option>
+                <option value="defer" {% if quiet_hours is defined and quiet_hours.system_quiet_action == 'defer' %}selected{% endif %}>Defer until quiet hours end</option>
+              </select>
+            </div>
+          </div>
+          <div id="quietHoursStatusAlert" class="small mt-2 d-none" role="status"></div>
         </div>
       </div>
 
@@ -239,6 +362,41 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/walkthrough_preferences.js') }}"></script>
   <script>
+    document.getElementById("saveQuietHoursBtn")?.addEventListener("click", async () => {
+      const statusEl = document.getElementById("quietHoursStatusAlert");
+      const csrfToken = document.querySelector("meta[name='csrf-token']")?.getAttribute("content") || "";
+      try {
+        const res = await fetch("/api/notifications/quiet-hours", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+          },
+          body: JSON.stringify({
+            quiet_hours_enabled: Boolean(document.getElementById("quietHoursToggle")?.checked),
+            quiet_start: document.getElementById("quietStartInput")?.value || "22:00",
+            quiet_end: document.getElementById("quietEndInput")?.value || "07:00",
+            timezone_id: document.getElementById("quietTimezoneSelect")?.value || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+            deadlines_quiet_action: document.getElementById("deadlinesQuietAction")?.value || "defer",
+            streak_quiet_action: document.getElementById("streakQuietAction")?.value || "defer",
+            system_quiet_action: document.getElementById("systemQuietAction")?.value || "drop"
+          })
+        });
+        const data = await res.json();
+        if (statusEl) {
+          statusEl.className = res.ok && data.success ? "small mt-2 text-success" : "small mt-2 text-danger";
+          statusEl.textContent = res.ok && data.success ? "Quiet hours & delivery policy saved." : (data.error || "Failed to save quiet hours.");
+          statusEl.classList.remove("d-none");
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "small mt-2 text-danger";
+          statusEl.textContent = "Error saving quiet hours policy.";
+          statusEl.classList.remove("d-none");
+        }
+      }
+    });
+
     document.getElementById("btnSendTestReminder").addEventListener("click", async () => {
       const company = document.getElementById("test_company").value;
       const round = document.getElementById("test_round").value;

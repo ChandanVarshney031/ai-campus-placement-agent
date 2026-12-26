@@ -26,7 +26,15 @@
     <input type="hidden" name="token" value="{{ token }}">
 
     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-      <h5 class="fw-bold mb-3">Column matching</h5>
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Column matching</h5>
+        <button type="submit"
+                class="btn btn-outline-primary btn-sm rounded-pill px-3"
+                formaction="{{ url_for('preview_application_import') }}"
+                formnovalidate>
+          Update Preview with Mapping
+        </button>
+      </div>
       <div class="row g-3">
         {% for field in import_fields %}
         <div class="col-md-6 col-lg-4">
@@ -50,10 +58,15 @@
       </div>
     </div>
 
-    <div class="d-flex gap-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 mb-3">
       <span class="badge bg-success-subtle text-success p-2">
-        {{ valid_rows }} valid row(s)
+        {{ ready_to_import_rows|default(valid_rows) }} ready to import
       </span>
+      {% if duplicate_rows|default(0) %}
+      <span class="badge bg-warning-subtle text-warning p-2">
+        {{ duplicate_rows }} duplicate(s) (skipped by default)
+      </span>
+      {% endif %}
       <span class="badge bg-danger-subtle text-danger p-2">
         {{ invalid_rows }} invalid row(s)
       </span>
@@ -78,8 +91,22 @@
               <td>{{ row.row_number }}</td>
               <td>{{ row.values.company_name or '—' }}</td>
               <td>{{ row.values.role_title or '—' }}</td>
-              <td>{{ row.values.status or 'Applied' }}</td>
-              <td>{{ row.values.application_date or '—' }}</td>
+              <td>
+                {{ row.values.status or 'Applied' }}
+                {% if row.normalized_fields is defined and row.normalized_fields.get('status') %}
+                <div class="text-muted small">
+                  from &ldquo;{{ row.normalized_fields['status']['original'] }}&rdquo;
+                </div>
+                {% endif %}
+              </td>
+              <td>
+                {{ row.values.application_date or '—' }}
+                {% if row.normalized_fields is defined and row.normalized_fields.get('application_date') %}
+                <div class="text-muted small">
+                  from &ldquo;{{ row.normalized_fields['application_date']['original'] }}&rdquo;
+                </div>
+                {% endif %}
+              </td>
               <td>
                 {% if row.errors %}
                   <span class="text-danger small">

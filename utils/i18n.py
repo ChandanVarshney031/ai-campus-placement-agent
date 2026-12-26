@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 LOCALES_DIR = Path(__file__).resolve().parent.parent / "locales"
 DEFAULT_LOCALE = "en"
+OUTPUT_LANGUAGE_FRAGMENT_PATH = (
+    Path(__file__).resolve().parent.parent / "prompts" / "fragments" / "output_language_instruction.txt"
+)
 
 LOCALE_NAMES: Dict[str, str] = {
     "en": "English",
@@ -31,6 +34,21 @@ LOCALE_NAMES: Dict[str, str] = {
     "pa": "ਪੰਜਾਬੀ (Punjabi)",
     "or": "ଓଡ଼ିଆ (Odia)",
     "es": "Español (Spanish)",
+}
+
+AI_LANGUAGE_NAMES: Dict[str, str] = {
+    "en": "English",
+    "hi": "Hindi",
+    "te": "Telugu",
+    "ta": "Tamil",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "mr": "Marathi",
+    "bn": "Bengali",
+    "gu": "Gujarati",
+    "pa": "Punjabi",
+    "or": "Odia",
+    "es": "Spanish",
 }
 
 TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = {
@@ -322,20 +340,29 @@ def get_all_translations_for_locale(locale: Optional[str] = None) -> Dict[str, s
     return merged
 
 
+def load_output_language_fragment(fragment_path: Optional[Path] = None) -> str:
+    """Load the single reviewed prompt fragment controlling localized AI explanation output."""
+    path = Path(fragment_path) if fragment_path else OUTPUT_LANGUAGE_FRAGMENT_PATH
+    if not path.is_file():
+        raise FileNotFoundError(f"Reviewed output language prompt fragment not found at {path}")
+    lines = [
+        line
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    ]
+    return "\n".join(lines).strip()
+
+
 def get_ai_language_instruction(locale: Optional[str] = None) -> str:
     """
-    Builds a model system instruction directive telling the AI to reply in the
-    selected language while keeping technical terms and skill names in English.
-    Returns empty string for English.
+    Render the single reviewed prompt fragment instructing the AI to write explanations
+    in `locale` while keeping scores, JSON keys, and technical terms stable in English.
+    Returns empty string for English (`en`).
     """
     norm_locale = (locale or DEFAULT_LOCALE).strip().lower()
     if norm_locale == DEFAULT_LOCALE or norm_locale not in TRANSLATION_CATALOG:
         return ""
 
     lang_name = AI_LANGUAGE_NAMES.get(norm_locale, LOCALE_NAMES.get(norm_locale, norm_locale))
-    return (
-        f"\nLANGUAGE REQUIREMENT: Write all natural-language feedback, summaries, strengths, "
-        f"weaknesses, suggestions, project feedback, experience feedback, and roadmap descriptions "
-        f"in {lang_name} ({norm_locale}). Keep all JSON keys, technical terms, programming languages, "
-        f"frameworks, tools, and skill names (e.g., Python, React, Docker, SQL, ATS) in English."
-    )
+    template = load_output_language_fragment()
+    return "\n" + template.format(language_name=lang_name, locale_code=norm_locale)

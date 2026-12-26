@@ -7,7 +7,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from utils.utc_datetime import utc_now, utc_today
+from utils.user_timezone_service import get_user_reference_date, get_user_timezone
+from utils.utc_datetime import parse_utc_datetime, reference_date_for_timezone, utc_now, utc_today
 
 from config import Config
 
@@ -93,12 +94,17 @@ def _open_readonly_connection(db_path: Optional[str] = None) -> Optional[sqlite3
     return conn
 
 
-def _parse_iso_day(raw_ts: Any) -> Optional[date]:
+def _parse_iso_day(raw_ts: Any, timezone_name: Optional[str] = None) -> Optional[date]:
     if not raw_ts:
         return None
     text = str(raw_ts).strip()
     if len(text) < 10:
         return None
+    parsed_dt, has_time = parse_utc_datetime(text)
+    if parsed_dt is not None:
+        if has_time and timezone_name:
+            return reference_date_for_timezone(parsed_dt, timezone_name=timezone_name)
+        return parsed_dt.date()
     try:
         return date.fromisoformat(text[:10])
     except ValueError:
@@ -108,6 +114,7 @@ def _parse_iso_day(raw_ts: Any) -> Optional[date]:
 def _read_existing_activity_events(
     user_id: str,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Inspects existing SQLite tables in read-only mode to collect activity timestamps
@@ -179,7 +186,7 @@ def _read_existing_activity_events(
             )
             query = query.replace("SELECT " + valid_ts + " FROM", "SELECT " + valid_ts + " AS ts FROM", 1)
             for row in conn.execute(query, params).fetchall():
-                day = _parse_iso_day(row["ts"])
+                day = _parse_iso_day(row["ts"], timezone_name=timezone_name)
                 if day is not None:
                     events.append(
                         {
@@ -202,6 +209,8 @@ def record_daily_checkin(
     note: str = "",
     checkin_date: Optional[str] = None,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     clean_cat = (category or "dsa_coding").strip().lower()
     if clean_cat not in CHECKIN_CATEGORIES:
@@ -218,17 +227,25 @@ def record_daily_checkin(
     if not (5 <= mins <= 720):
         raise StreakTrackerError("Minutes spent must be between 5 and 720 minutes.")
 
+    instant_utc = now_utc or utc_now()
     if checkin_date:
         parsed_day = _parse_iso_day(checkin_date)
         if parsed_day is None:
             raise StreakTrackerError("Check-in date must be in YYYY-MM-DD format.")
         day_iso = parsed_day.isoformat()
+        resolved_tz = timezone_name or get_user_timezone(user_id, db_path=db_path)
     else:
-        day_iso = utc_today().isoformat()
+        local_day, resolved_tz = get_user_reference_date(
+            user_id,
+            now_utc=instant_utc,
+            timezone_override=timezone_name,
+            db_path=db_path,
+        )
+        day_iso = local_day.isoformat()
 
     clean_note = (note or "").strip()[:300]
     checkin_id = f"chk-{uuid.uuid4().hex[:12]}"
-    now_iso = utc_now().isoformat()
+    now_iso = instant_utc.isoformat()
 
     conn = _get_rw_connection(db_path)
     try:
@@ -357,6 +374,8 @@ def build_streak_and_weekly_digest(
     weeks: int = 12,
     reference_date: Optional[date] = None,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
     Aggregates dedicated daily check-ins plus read-only timestamps from existing
@@ -366,7 +385,13 @@ def build_streak_and_weekly_digest(
       - Current week (Monday–Sunday) goal completion bars
       - Recent check-in log
     """
-    today = reference_date or datetime.now(timezone.utc).date()
+    resolved_day, resolved_tz = get_user_reference_date(
+        user_id,
+        now_utc=now_utc,
+        timezone_override=timezone_name,
+        db_path=db_path,
+    )
+    today = reference_date or resolved_day
     total_days = max(7, min(26, int(weeks)) * 7)
 
     # Ensure dedicated tables exist, then query user check-ins
@@ -436,7 +461,11 @@ def build_streak_and_weekly_digest(
 
     weekly_actuals["daily_checkins"] = len(weekly_checkin_days)
 
-    readonly_events = _read_existing_activity_events(user_id=user_id, db_path=db_path)
+    readonly_events = _read_existing_activity_events(
+        user_id=user_id,
+        db_path=db_path,
+        timezone_name=resolved_tz,
+    )
     for ev in readonly_events:
         ev_day: date = ev["day"]
         daily_counts[ev_day] += 1
@@ -506,6 +535,7 @@ def build_streak_and_weekly_digest(
 
     return {
         "as_of_date": today.isoformat(),
+        "timezone": resolved_tz,
         "week_window": {
             "start": week_start.isoformat(),
             "end": week_end.isoformat(),

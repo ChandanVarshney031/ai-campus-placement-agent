@@ -4628,6 +4628,7 @@ function initMockInterview() {
               </div>
             </div>
             <div class="fw-semibold text-dark fs-6 lh-base">${nextQ.question}</div>
+            ${nextQ.target_requirement ? `<div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">${nextQ.requirement_category || "JD Requirement"}</span><strong>Targets JD Requirement:</strong> ${nextQ.target_requirement}</div>` : ""}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");
           chatForm.setAttribute("data-question-index", nextQ.index);

@@ -283,6 +283,48 @@
 
     </div>
 
+    <section class="container my-3 d-print-none">
+    <div class="d-flex justify-content-end">
+      <button type="button" id="btnExportChecklistTxt" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+        <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i>Download .txt
+      </button>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnExportChecklistTxt");
+      if (!btn) return;
+      btn.addEventListener("click", function () {
+        var lines = ["Drive Day Checklist", "===================", ""];
+        document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+          var label = cb.closest("label") || cb.parentElement;
+          var text = label ? String(label.textContent || "").trim().replace(/\s+/g, " ") : "";
+          if (text) lines.push((cb.checked ? "[x] " : "[ ] ") + text);
+        });
+        var blob = new Blob([lines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "drive_day_checklist.txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    })();
+  </script>
+    <section class="container my-4" aria-labelledby="techStackCheckHeading">
+    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+      <div class="card-body p-4">
+        <h2 id="techStackCheckHeading" class="h5 fw-bold mb-3">
+          <i class="fa-solid fa-layer-group text-primary me-2" aria-hidden="true"></i>Pre-Drive Tech Stack Quick Check
+        </h2>
+        <ul class="list-unstyled mb-0 small d-flex flex-column gap-2">
+          <li><label class="form-check-label d-flex gap-2 align-items-start"><input type="checkbox" class="form-check-input mt-1">Reviewed the primary programming language listed in the target JD</label></li>
+          <li><label class="form-check-label d-flex gap-2 align-items-start"><input type="checkbox" class="form-check-input mt-1">Revised core frameworks, libraries, and REST/API concepts mentioned in your resume</label></li>
+          <li><label class="form-check-label d-flex gap-2 align-items-start"><input type="checkbox" class="form-check-input mt-1">Prepared a concise walkthrough of database schema, indexing, and SQL queries used</label></li>
+          <li><label class="form-check-label d-flex gap-2 align-items-start"><input type="checkbox" class="form-check-input mt-1">Verified Git, testing, and deployment tools mentioned in your project bullets</label></li>
+        </ul>
     <section class="container my-4" aria-labelledby="dressCodeHeading">
     <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
       <div class="card-body p-4">

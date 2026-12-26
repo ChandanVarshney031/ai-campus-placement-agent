@@ -40,12 +40,8 @@ class QuestionBankService:
         except Exception:
             return False
 
-    def load_questions(self, force_reload: bool = False) -> List[Dict[str, Any]]:
-        """
-        Loads all questions from the JSON data file.
-        Automatically reloads if the file has been modified on disk, ensuring
-        new questions added to the JSON file are available without restart.
-        """
+    def _load_raw_questions(self, force_reload: bool = False) -> List[Dict[str, Any]]:
+        """Loads un-overridden questions from the JSON data file."""
         if not force_reload and not self._should_reload() and self._cached_questions is not None:
             return self._cached_questions
 
@@ -73,13 +69,38 @@ class QuestionBankService:
             logger.error(f"Failed to load interview questions from {self.data_path}: {err}")
             return self._cached_questions or []
 
-    def get_all_questions(self) -> List[Dict[str, Any]]:
-        """Returns the full list of interview questions."""
-        return self.load_questions()
+    def load_questions(self, force_reload: bool = False, include_disabled: bool = False) -> List[Dict[str, Any]]:
+        """
+        Loads questions from JSON, overlays admin edits/disabled flags (#2722),
+        and filters out disabled questions unless `include_disabled=True`.
+        """
+        raw_questions = self._load_raw_questions(force_reload=force_reload)
+        from utils.question_edit_history_service import get_all_question_state_overrides
 
-    def get_question_by_id(self, question_id: str) -> Optional[Dict[str, Any]]:
+        overrides = get_all_question_state_overrides()
+        if not overrides:
+            return raw_questions
+
+        resolved: List[Dict[str, Any]] = []
+        for item in raw_questions:
+            qid = item.get("id")
+            if qid and qid in overrides:
+                merged = dict(item)
+                merged.update(overrides[qid])
+                if not include_disabled and not merged.get("is_enabled", True):
+                    continue
+                resolved.append(merged)
+            else:
+                resolved.append(item)
+        return resolved
+
+    def get_all_questions(self, include_disabled: bool = False) -> List[Dict[str, Any]]:
+        """Returns the list of interview questions (enabled-only by default)."""
+        return self.load_questions(include_disabled=include_disabled)
+
+    def get_question_by_id(self, question_id: str, include_disabled: bool = False) -> Optional[Dict[str, Any]]:
         """Looks up a specific interview question by its unique ID."""
-        questions = self.load_questions()
+        questions = self.load_questions(include_disabled=include_disabled)
         for q in questions:
             if q.get("id") == question_id:
                 return q
@@ -92,12 +113,14 @@ class QuestionBankService:
         difficulty: Optional[str] = None,
         role: Optional[str] = None,
         tag: Optional[str] = None,
+        include_disabled: bool = False,
     ) -> List[Dict[str, Any]]:
         """
         Searches and filters questions simultaneously.
         Guarantees that search queries and all active filters combine (AND logic).
+        Excludes disabled questions unless `include_disabled=True`.
         """
-        questions = self.load_questions()
+        questions = self.load_questions(include_disabled=include_disabled)
         results: List[Dict[str, Any]] = []
 
         norm_query = query.strip().lower() if query else ""

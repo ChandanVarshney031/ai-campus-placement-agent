@@ -53,6 +53,7 @@ _EXPORT_TABLE_ALLOWLIST = frozenset(
         "student_courses",
         "hackathon_achievements",
         "post_interview_journal_entries",
+        "student_answer_blocks",
     }
 )
 
@@ -678,6 +679,46 @@ def _transform_journal_row(rec: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def _build_answer_blocks_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "student_answer_blocks")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "title",
+            "category",
+            "content",
+            "template_key",
+            "is_prefilled",
+            "last_reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        build_select_sql(
+            "student_answer_blocks",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY is_prefilled DESC, updated_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
+        (sid,),
+    )
+
+
+def _transform_answer_block_row(rec: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(rec)
+    if "is_prefilled" in out:
+        out["is_prefilled"] = bool(out["is_prefilled"])
+    last_reviewed = str(out.get("last_reviewed_at") or "")
+    out["last_reviewed_date"] = last_reviewed[:10] if len(last_reviewed) >= 10 else last_reviewed
+    return out
+
+
 _EXPORT_SECTIONS = (
     ("placement_analyses", "analyses", _build_analyses_query, _transform_analysis_row),
     ("job_applications", "job_applications", _build_applications_query, None),
@@ -694,6 +735,7 @@ _EXPORT_SECTIONS = (
     ("tracked_courses", "student_courses", _build_tracked_courses_query, None),
     ("hackathon_achievements", "hackathon_achievements", _build_hackathon_achievements_query, _transform_hackathon_achievement_row),
     ("post_interview_journal_entries", "post_interview_journal_entries", _build_post_interview_journal_query, _transform_journal_row),
+    ("answer_blocks", "student_answer_blocks", _build_answer_blocks_query, _transform_answer_block_row),
 )
 
 
@@ -713,6 +755,7 @@ def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
         "tracked_courses_count": counts.get("tracked_courses", 0),
         "hackathon_achievements_count": counts.get("hackathon_achievements", 0),
         "post_interview_journal_entries_count": counts.get("post_interview_journal_entries", 0),
+        "answer_blocks_count": counts.get("answer_blocks", 0),
     }
 
 
@@ -848,6 +891,7 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
             "tracked_courses",
             "hackathon_achievements",
             "post_interview_journal_entries",
+            "answer_blocks",
         ):
             if manifest.get(extra_key):
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
@@ -867,6 +911,7 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
 - **Bookmarked Questions:** {manifest['summary_counts']['bookmarks_count']}
 - **Scheduled Calendar Events:** {manifest['summary_counts']['calendar_events_count']}
 - **Tracked Courses:** {manifest['summary_counts']['tracked_courses_count']}
+- **Saved Answer Blocks:** {manifest['summary_counts']['answer_blocks_count']}
 
 ---
 

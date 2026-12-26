@@ -98,6 +98,7 @@ Run these first to isolate whether an issue is web, database, storage, or AI-pro
    - Note: When `EMAIL_DELIVERY_DISABLED=true` or `SMTP_SERVER` is `localhost`/`127.0.0.1`/empty, `EmailNotificationService` intentionally logs `[SIMULATED EMAIL DISPATCH]` without sending real mail.
 2. Check stdout logs for `SMTPException` (auth errors `535`, TLS handshake failures, connection timeouts `timeout=8.0`).
 3. Test SMTP reachability from the app host (`nc -zv "$SMTP_SERVER" "$SMTP_PORT"`).
+4. If mail is sent successfully but lands in spam or bounces due to unauthenticated sender headers, verify **SPF**, **DKIM**, and **DMARC** DNS records following the [Email Deliverability Guide](EMAIL_DELIVERABILITY.md).
 
 **Actions**
 1. Fix expired SMTP credentials or relay restrictions in environment configuration and restart/redeploy the app.

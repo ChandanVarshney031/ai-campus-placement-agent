@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Offer Announcement Generator – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-bullhorn me-1" aria-hidden="true"></i>Campus Group &amp; LinkedIn Composer
+      </span>
+      <h1 class="h2 fw-bold mb-1">Offer Announcement Post Generator</h1>
+      <p class="text-muted mb-0">
+        Share your offer milestone thoughtfully across campus peer groups and LinkedIn while keeping compensation and confidential details private.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/offer-safety" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Offer Safety Guide
+      </a>
+    </div>
+  </div>
+
+  <!-- Always-Visible Confidentiality Reminder -->
+  <div class="alert alert-warning border-warning-subtle rounded-4 shadow-sm mb-4" role="note" id="confidentialityReminderBanner">
+    <div class="d-flex align-items-start gap-2">
+      <i class="fa-solid fa-lock text-warning-emphasis mt-1" aria-hidden="true"></i>
+      <div>
+        <div class="fw-bold text-warning-emphasis mb-1">{{ confidentiality_reminder }}</div>
+        <ul class="small mb-0 ps-3">
+          {% for tip in confidentiality_checklist %}
+          <li>{{ tip }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="announcementWarningBox" class="alert alert-danger d-none" role="alert"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Input Form -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="composerFormHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="composerFormHeading">
+            <i class="fa-solid fa-pen-nib text-primary me-2" aria-hidden="true"></i>Announcement Details
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="offerAnnouncementForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="oaCompanyInput" class="form-label small fw-semibold">Company Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="oaCompanyInput"
+                class="form-control form-control-sm"
+                maxlength="120"
+                value="{{ prefill_company }}"
+                placeholder="e.g., Razorpay"
+                required
+              >
+            </div>
+            <div>
+              <label for="oaRoleInput" class="form-label small fw-semibold">Role Title <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="oaRoleInput"
+                class="form-control form-control-sm"
+                maxlength="120"
+                value="{{ prefill_role }}"
+                placeholder="e.g., Software Engineer"
+                required
+              >
+            </div>
+            <div>
+              <label for="oaThanksInput" class="form-label small fw-semibold">People / Teams to Thank</label>
+              <textarea
+                id="oaThanksInput"
+                class="form-control form-control-sm"
+                rows="2"
+                maxlength="360"
+                placeholder="e.g., Dr. Sharma, our placement cell, and seniors who ran weekend mock interviews"
+              ></textarea>
+            </div>
+            <div>
+              <label for="oaLessonInput" class="form-label small fw-semibold">Key Lesson Learned</label>
+              <textarea
+                id="oaLessonInput"
+                class="form-control form-control-sm"
+                rows="3"
+                maxlength="360"
+                placeholder="e.g., writing clean project READMEs and practising explain-aloud mock answers made the biggest difference"
+              ></textarea>
+            </div>
+            <div>
+              <label for="oaTagsInput" class="form-label small fw-semibold">Optional Tagging Reminder / Mentions (LinkedIn only)</label>
+              <input
+                type="text"
+                id="oaTagsInput"
+                class="form-control form-control-sm"
+                maxlength="120"
+                placeholder="e.g., @CampusPlacementCell @SeniorMentor (ask permission before tagging individuals)"
+              >
+            </div>
+            <button type="submit" id="btnGenerateAnnouncements" class="btn btn-primary rounded-pill">
+              <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate Both Versions
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Editable Drafts (Campus Group & LinkedIn) -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="campusDraftHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="campusDraftHeading">
+            <i class="fa-solid fa-users text-primary me-2" aria-hidden="true"></i>Campus Group Version
+          </h2>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-light text-dark border" id="campusCharCount">0 chars</span>
+            <button type="button" id="btnCopyCampusDraft" class="btn btn-outline-primary btn-sm rounded-pill px-3" disabled>
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy
+            </button>
+          </div>
+        </div>
+        <div class="card-body">
+          <label for="campusGroupDraft" class="form-label small text-muted">Editable draft for WhatsApp / Telegram / Discord placement groups</label>
+          <textarea
+            id="campusGroupDraft"
+            class="form-control form-control-sm"
+            rows="6"
+            placeholder="Your campus group announcement draft will appear here. You can edit any line before copying."
+          ></textarea>
+        </div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="linkedinDraftHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="linkedinDraftHeading">
+            <i class="fa-brands fa-linkedin text-primary me-2" aria-hidden="true"></i>LinkedIn Version
+          </h2>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-light text-dark border" id="linkedinCharCount">0 chars</span>
+            <button type="button" id="btnCopyLinkedinDraft" class="btn btn-outline-primary btn-sm rounded-pill px-3" disabled>
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy
+            </button>
+          </div>
+        </div>
+        <div class="card-body">
+          <label for="linkedinDraft" class="form-label small text-muted">Editable draft for your public LinkedIn post (CTC &amp; confidential details excluded)</label>
+          <textarea
+            id="linkedinDraft"
+            class="form-control form-control-sm"
+            rows="7"
+            placeholder="Your LinkedIn announcement draft will appear here. You can edit any line before copying."
+          ></textarea>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var warningBox = document.getElementById("announcementWarningBox");
+  var campusBox = document.getElementById("campusGroupDraft");
+  var linkedinBox = document.getElementById("linkedinDraft");
+  var campusCopyBtn = document.getElementById("btnCopyCampusDraft");
+  var linkedinCopyBtn = document.getElementById("btnCopyLinkedinDraft");
+
+  function syncCounts() {
+    var cLen = campusBox.value.length;
+    var lLen = linkedinBox.value.length;
+    document.getElementById("campusCharCount").textContent = cLen + " chars";
+    document.getElementById("linkedinCharCount").textContent = lLen + " chars";
+    campusCopyBtn.disabled = cLen === 0;
+    linkedinCopyBtn.disabled = lLen === 0;
+  }
+
+  async function copyTextarea(el, btn) {
+    if (!el.value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(el.value);
+    } else {
+      el.select();
+      document.execCommand("copy");
+    }
+    var orig = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(function () {
+      btn.textContent = orig;
+    }, 1500);
+  }
+
+  campusBox.addEventListener("input", syncCounts);
+  linkedinBox.addEventListener("input", syncCounts);
+  campusCopyBtn.addEventListener("click", function () { copyTextarea(campusBox, campusCopyBtn); });
+  linkedinCopyBtn.addEventListener("click", function () { copyTextarea(linkedinBox, linkedinCopyBtn); });
+
+  document.getElementById("offerAnnouncementForm").addEventListener("submit", async function (evt) {
+    evt.preventDefault();
+    warningBox.classList.add("d-none");
+    warningBox.textContent = "";
+
+    var resp = await fetch("/api/offer-announcement/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({
+        company: document.getElementById("oaCompanyInput").value,
+        role: document.getElementById("oaRoleInput").value,
+        thanks: document.getElementById("oaThanksInput").value,
+        lesson_learned: document.getElementById("oaLessonInput").value,
+        tags: document.getElementById("oaTagsInput").value
+      })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      warningBox.textContent = data.error || "Please check required fields.";
+      warningBox.classList.remove("d-none");
+      return;
+    }
+
+    campusBox.value = (data.campus_group && data.campus_group.draft) || "";
+    linkedinBox.value = (data.linkedin && data.linkedin.draft) || "";
+    syncCounts();
+
+    if (data.warnings && data.warnings.length) {
+      warningBox.textContent = data.warnings.join(" ");
+      warningBox.classList.remove("d-none");
+    }
+  });
+})();
+</script>
+{% endblock %}

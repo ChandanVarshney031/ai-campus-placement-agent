@@ -527,5 +527,32 @@
     }
   }
 </script>
+<section class="container my-4" aria-labelledby="smartQuestionsHeading">
+  <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+    <div class="card-body p-4">
+      <h2 id="smartQuestionsHeading" class="h5 fw-bold mb-3">
+        <i class="fa-solid fa-lightbulb text-warning me-2" aria-hidden="true"></i>Interview Red-Flags &amp; Smart Questions to Ask
+      </h2>
+      <div class="row g-3 small">
+        <div class="col-md-6">
+          <h3 class="h6 fw-semibold text-primary">Smart Questions to Ask</h3>
+          <ul class="mb-0 ps-3">
+            <li>What does a successful first 90 days look like for this role?</li>
+            <li>How does the team handle code reviews, mentoring, and onboarding?</li>
+            <li>What technical or product challenges is the team prioritizing next quarter?</li>
+          </ul>
+        </div>
+        <div class="col-md-6">
+          <h3 class="h6 fw-semibold text-danger">Common Red-Flags to Watch</h3>
+          <ul class="mb-0 ps-3">
+            <li>Vague answers about role responsibilities, growth paths, or reporting structure.</li>
+            <li>Unwillingness to clarify bond clauses, probation terms, or CTC breakdown.</li>
+            <li>Repeated dismissal of work-life balance or high-turnover signals.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 <script src="{{ url_for('static', filename='js/question_speech.js') }}"></script>
 {% endblock %}

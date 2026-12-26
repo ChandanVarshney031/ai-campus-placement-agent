@@ -14,7 +14,18 @@ import { escapeHtml, showToast } from "./utils.js";
 import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./common.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
+import {
+  analyzeTranscriptDelivery,
+  getLocalSessionSpeechProgress,
+  getVoiceFeedbackPreferences,
+  normalizeCustomFillers,
+  normalizePaceTargetRange,
+  recordLocalSessionSpeechProgress,
+  resetVoiceFeedbackPreferences,
+  saveVoiceFeedbackPreferences,
+} from "./speech_metrics.js";
 import { analyzeTranscriptDelivery } from "./speech_metrics.js";
+import { initConfidenceTimelineFromDom, renderConfidenceTimeline } from "./confidence_timeline.js";
 
 export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
 
@@ -30,6 +41,7 @@ export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
  * - Dynamic verbal indicators evaluation (Verbal clarity, filler words, STAR method)
  */
 export function initMockInterview() {
+  initConfidenceTimelineFromDom();
   const chatForm = document.getElementById("chatForm");
   if (!chatForm) {
     if (document.getElementById("btnResetSession") || document.getElementById("inlineStrengthsWeaknessesCard")) {
@@ -66,6 +78,99 @@ export function initMockInterview() {
   const voiceLiveFillersBreakdown = document.getElementById("voiceLiveFillersBreakdown");
   const voiceLivePauses = document.getElementById("voiceLivePauses");
   const voiceSimpleTipsText = document.getElementById("voiceSimpleTipsText");
+  const voicePaceTargetBadge = document.getElementById("voicePaceTargetBadge");
+  const voiceSessionPaceProgress = document.getElementById("voiceSessionPaceProgress");
+  const voiceGoalsPanel = document.getElementById("voiceGoalsConfigPanel");
+  const inputCustomFillers = document.getElementById("inputCustomFillers");
+  const inputPaceMinWpm = document.getElementById("inputPaceMinWpm");
+  const inputPaceMaxWpm = document.getElementById("inputPaceMaxWpm");
+  const btnSaveVoiceGoals = document.getElementById("btnSaveVoiceGoals");
+  const btnResetVoiceGoals = document.getElementById("btnResetVoiceGoals");
+  const voiceGoalsStatusText = document.getElementById("voiceGoalsStatusText");
+
+  const voiceStudentId =
+    (voiceGoalsPanel && voiceGoalsPanel.getAttribute("data-student-id")) || "default_student";
+  let activeVoicePrefs = getVoiceFeedbackPreferences(voiceStudentId);
+  if (voiceGoalsPanel) {
+    const serverCustom = normalizeCustomFillers(voiceGoalsPanel.getAttribute("data-custom-fillers") || "");
+    const serverRange = normalizePaceTargetRange(
+      voiceGoalsPanel.getAttribute("data-pace-min"),
+      voiceGoalsPanel.getAttribute("data-pace-max")
+    );
+    if (serverCustom.length > 0 || activeVoicePrefs.customFillers.length === 0) {
+      activeVoicePrefs = saveVoiceFeedbackPreferences(
+        {
+          customFillers: serverCustom.length > 0 ? serverCustom : activeVoicePrefs.customFillers,
+          paceMinWpm: serverRange.minWpm,
+          paceMaxWpm: serverRange.maxWpm,
+        },
+        voiceStudentId
+      );
+    }
+  }
+
+  function syncVoiceGoalUi() {
+    const target = normalizePaceTargetRange(activeVoicePrefs.paceMinWpm, activeVoicePrefs.paceMaxWpm);
+    if (voicePaceTargetBadge) {
+      voicePaceTargetBadge.innerText = `Target: ${target.label}`;
+    }
+    if (inputCustomFillers) {
+      inputCustomFillers.value = (activeVoicePrefs.customFillers || []).join(", ");
+    }
+    if (inputPaceMinWpm) inputPaceMinWpm.value = String(target.minWpm);
+    if (inputPaceMaxWpm) inputPaceMaxWpm.value = String(target.maxWpm);
+
+    const prog = getLocalSessionSpeechProgress(voiceStudentId);
+    if (voiceSessionPaceProgress) {
+      voiceSessionPaceProgress.innerText =
+        prog.totalSessions > 0
+          ? `Pace Goal Met: ${prog.inTargetCount}/${prog.totalSessions} sessions (${prog.hitRatePct}%)`
+          : `Target: ${target.label} (Local Only)`;
+    }
+  }
+
+  syncVoiceGoalUi();
+
+  if (btnSaveVoiceGoals) {
+    btnSaveVoiceGoals.addEventListener("click", async () => {
+      activeVoicePrefs = saveVoiceFeedbackPreferences(
+        {
+          customFillers: inputCustomFillers ? inputCustomFillers.value : "",
+          paceMinWpm: inputPaceMinWpm ? inputPaceMinWpm.value : 110,
+          paceMaxWpm: inputPaceMaxWpm ? inputPaceMaxWpm.value : 165,
+        },
+        voiceStudentId
+      );
+      syncVoiceGoalUi();
+      if (voiceGoalsStatusText) voiceGoalsStatusText.innerText = "Voice goals saved locally.";
+      try {
+        await fetch("/api/interview/voice-preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            custom_fillers: activeVoicePrefs.customFillers,
+            pace_min_wpm: activeVoicePrefs.paceMinWpm,
+            pace_max_wpm: activeVoicePrefs.paceMaxWpm,
+          }),
+        });
+      } catch {
+        // Local persistence still succeeds offline
+      }
+    });
+  }
+
+  if (btnResetVoiceGoals) {
+    btnResetVoiceGoals.addEventListener("click", async () => {
+      activeVoicePrefs = resetVoiceFeedbackPreferences(voiceStudentId);
+      syncVoiceGoalUi();
+      if (voiceGoalsStatusText) voiceGoalsStatusText.innerText = "Voice goals reset to defaults.";
+      try {
+        await fetch("/api/interview/voice-preferences", { method: "DELETE" });
+      } catch {
+        // Ignore network failure for local reset
+      }
+    });
+  }
 
   // Pause and Resume Elements (#265)
   const btnPauseResumeSession = document.getElementById("btnPauseResumeSession");
@@ -913,11 +1018,20 @@ export function initMockInterview() {
     let lastSpeechTimestamp = 0;
     let longPauseCount = 0;
     function calculateVoiceMetricsAndTips(text, durationSecs) {
-      const metrics = analyzeTranscriptDelivery(text, durationSecs, longPauseCount);
+      const metrics = analyzeTranscriptDelivery(text, durationSecs, longPauseCount, {
+        customFillers: activeVoicePrefs.customFillers,
+        paceTarget: {
+          minWpm: activeVoicePrefs.paceMinWpm,
+          maxWpm: activeVoicePrefs.paceMaxWpm,
+        },
+      });
 
       // Update Live UI Badges & Dials purely from local transcript analysis
       if (voiceLiveWpm) {
         voiceLiveWpm.innerText = metrics.wpm > 0 ? `${metrics.wpm} WPM` : "-- WPM";
+      }
+      if (voicePaceTargetBadge) {
+        voicePaceTargetBadge.innerText = `Target: ${metrics.paceTargetLabel} (${metrics.paceStatus})`;
       }
       if (voiceLiveFillers) {
         voiceLiveFillers.innerText = String(metrics.fillerCount);
@@ -1898,6 +2012,13 @@ export function initMockInterview() {
       `;
       appendChatBubble(feedbackText, "evaluation");
 
+      if (result.confidence_timeline) {
+        const timelineContainer = document.getElementById("confidenceTimelineContainer");
+        if (timelineContainer) {
+          renderConfidenceTimeline(timelineContainer, result.confidence_timeline);
+        }
+      }
+
       if (result.is_retry) {
         // Update all retry buttons and action bars for this question in the DOM
         const qIdxStr = String(questionIndex);
@@ -2008,6 +2129,7 @@ export function initMockInterview() {
               </div>
             </div>
             <div class="fw-semibold text-dark fs-6 lh-base">${escapeHtml(nextQ.question)}</div>
+            ${nextQ.target_requirement ? `<div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">${escapeHtml(nextQ.requirement_category || "JD Requirement")}</span><strong>Targets JD Requirement:</strong> ${escapeHtml(nextQ.target_requirement)}</div>` : ""}
             ${nextGuidanceHtml}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");
@@ -2294,6 +2416,25 @@ export function initMockInterview() {
       if (modalVerbalClarity) modalVerbalClarity.innerText = `${summary.verbal_metrics.average_verbal_clarity}%`;
       if (modalTotalFillers) modalTotalFillers.innerText = `${summary.verbal_metrics.total_filler_words}`;
       if (modalStarRate) modalStarRate.innerText = `${summary.verbal_metrics.star_adherence_rate}`;
+      const modalPaceTargetText = document.getElementById("modalPaceTargetText");
+      const modalPaceProgressBadge = document.getElementById("modalPaceProgressBadge");
+      const prog = recordLocalSessionSpeechProgress(
+        {
+          sessionId: chatForm ? chatForm.getAttribute("data-session-id") : undefined,
+          wpm: lastMeasuredWpm || 130,
+          fillerCount: summary.verbal_metrics.total_filler_words || 0,
+          paceTargetMin: activeVoicePrefs.paceMinWpm,
+          paceTargetMax: activeVoicePrefs.paceMaxWpm,
+        },
+        voiceStudentId
+      );
+      if (modalPaceTargetText) {
+        const range = normalizePaceTargetRange(activeVoicePrefs.paceMinWpm, activeVoicePrefs.paceMaxWpm);
+        modalPaceTargetText.innerText = range.label;
+      }
+      if (modalPaceProgressBadge) {
+        modalPaceProgressBadge.innerText = `Across ${prog.totalSessions} session(s): ${prog.hitRatePct}% on target`;
+      }
     }
 
     // Display Timed Mode Pacing Metrics in Modal if available (#431)

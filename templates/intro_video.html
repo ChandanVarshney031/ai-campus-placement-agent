@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+{% block title %}30-60s Intro Video Rehearsal – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-video me-1" aria-hidden="true"></i>Teleprompter Rehearsal &bull; Browser-Only (Never Uploaded)
+      </span>
+      <h1 class="h2 fw-bold mb-1">30&ndash;60 Second Intro Video Script &amp; Rehearsal</h1>
+      <p class="text-muted mb-0">
+        Build your introduction outline from saved resume details, rehearse with a calibrated teleprompter timer, and optionally record in your browser for self-review.
+      </p>
+    </div>
+    <div>
+      <span class="badge bg-light text-dark border" id="scriptSourceBadge">
+        {% if outline.source == 'saved_resume' %}Loaded from saved resume{% else %}Starter outline (editable){% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Script Outline Builder (4 Sections) -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="scriptBuilderHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="scriptBuilderHeading">
+            <i class="fa-solid fa-pen-to-square text-primary me-2" aria-hidden="true"></i>Editable Script Outline
+          </h2>
+          <span class="badge bg-light text-dark border" id="scriptWordSummary">
+            {{ outline.word_count }} words (~{{ outline.estimated_seconds }}s)
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-6">
+              <label for="videoDurationSelect" class="form-label small fw-semibold">Target Duration</label>
+              <select id="videoDurationSelect" class="form-select form-select-sm">
+                {% for sec in allowed_durations %}
+                <option value="{{ sec }}" {% if outline.duration_seconds == sec %}selected{% endif %}>{{ sec }} Seconds</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label for="videoTargetRoleInput" class="form-label small fw-semibold">Target Role</label>
+              <input type="text" id="videoTargetRoleInput" class="form-control form-control-sm" placeholder="e.g., Backend Engineer">
+            </div>
+          </div>
+
+          <button type="button" id="btnRegenerateScript" class="btn btn-outline-primary btn-sm rounded-pill">
+            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Generate Outline from Saved Resume
+          </button>
+
+          <div>
+            <label for="secNameInput" class="form-label small fw-semibold">1. Name &amp; Greeting</label>
+            <textarea id="secNameInput" class="form-control form-control-sm intro-sec-input" rows="2">{{ outline.sections.name }}</textarea>
+          </div>
+          <div>
+            <label for="secBackgroundInput" class="form-label small fw-semibold">2. Background (Degree / Project)</label>
+            <textarea id="secBackgroundInput" class="form-control form-control-sm intro-sec-input" rows="3">{{ outline.sections.background }}</textarea>
+          </div>
+          <div>
+            <label for="secStrengthInput" class="form-label small fw-semibold">3. Core Strength</label>
+            <textarea id="secStrengthInput" class="form-control form-control-sm intro-sec-input" rows="3">{{ outline.sections.strength }}</textarea>
+          </div>
+          <div>
+            <label for="secGoalInput" class="form-label small fw-semibold">4. Goal</label>
+            <textarea id="secGoalInput" class="form-control form-control-sm intro-sec-input" rows="2">{{ outline.sections.goal }}</textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Delivery Checklist -->
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="deliveryChecklistHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="deliveryChecklistHeading">
+            <i class="fa-solid fa-list-check text-primary me-2" aria-hidden="true"></i>Framing, Lighting &amp; Audio Checklist
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-2">
+          {% for item in delivery_checklist %}
+          <div class="form-check p-2 rounded-3 bg-light border">
+            <input class="form-check-input ms-0 me-2" type="checkbox" id="{{ item.id }}">
+            <label class="form-check-label small fw-semibold" for="{{ item.id }}">
+              <span class="badge bg-secondary-subtle text-secondary me-1">{{ item.category }}</span>
+              {{ item.label }}
+            </label>
+            <div class="small text-muted mt-1">{{ item.tip }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Teleprompter Rehearsal Screen + Timer + Browser-Only Recording -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="teleprompterHeading">
+        <div class="card-header bg-dark text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-top-4">
+          <div>
+            <h2 class="h5 fw-bold mb-0" id="teleprompterHeading">
+              <i class="fa-solid fa-tv me-2" aria-hidden="true"></i>Teleprompter Rehearsal Screen
+            </h2>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary fs-6 font-monospace" id="rehearsalTimerDisplay" role="timer" aria-live="polite">
+              {{ '%02d:%02d'|format(outline.duration_seconds // 60, outline.duration_seconds % 60) }}
+            </span>
+            <button type="button" id="btnTimerStart" class="btn btn-success btn-sm rounded-pill px-3">Start</button>
+            <button type="button" id="btnTimerPause" class="btn btn-warning btn-sm rounded-pill px-3" disabled>Pause</button>
+            <button type="button" id="btnTimerReset" class="btn btn-outline-light btn-sm rounded-pill px-3">Reset</button>
+          </div>
+        </div>
+        <div class="card-body bg-dark text-light rounded-bottom-4">
+          <div
+            id="teleprompterScriptView"
+            class="p-4 rounded-3 border border-secondary fs-5 lh-lg overflow-auto"
+            style="max-height: 280px; background: #111827;"
+            tabindex="0"
+            aria-label="Teleprompter script"
+          >{{ outline.full_script }}</div>
+          <div class="d-flex justify-content-between align-items-center mt-2 small text-secondary">
+            <span>Teleprompter scrolls gently while the rehearsal timer runs.</span>
+            <span id="timerStatusLabel">Ready ({{ outline.duration_seconds }}s)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Optional Browser-Only Video Recording -->
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="cameraHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="cameraHeading">
+            <i class="fa-solid fa-camera text-primary me-2" aria-hidden="true"></i>Optional Self-Review Recording (Stays in Browser)
+          </h2>
+          <span class="badge bg-success-subtle text-success border border-success-subtle">No Server Upload</span>
+        </div>
+        <div class="card-body">
+          <div id="cameraFallbackNotice" class="alert alert-info small d-none" role="status">
+            Camera/microphone access is unavailable or disabled in this browser. Your editable script outline, teleprompter, and countdown timer work normally without a camera.
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" id="btnEnableCamera" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              Enable Camera Preview
+            </button>
+            <button type="button" id="btnStartRecording" class="btn btn-danger btn-sm rounded-pill px-3" disabled>
+              Start Recording
+            </button>
+            <button type="button" id="btnStopRecording" class="btn btn-secondary btn-sm rounded-pill px-3" disabled>
+              Stop Recording
+            </button>
+            <a id="btnDownloadClip" class="btn btn-outline-success btn-sm rounded-pill px-3 d-none" download="intro_self_review.webm">
+              Download Local Clip
+            </a>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1">Live Camera Preview</div>
+              <video id="liveCameraVideo" class="w-100 rounded-3 border bg-light" autoplay muted playsinline style="min-height: 180px;"></video>
+            </div>
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1">Local Self-Review Playback</div>
+              <video id="playbackReviewVideo" class="w-100 rounded-3 border bg-light" controls playsinline style="min-height: 180px;"></video>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var durationSelect = document.getElementById("videoDurationSelect");
+  var roleInput = document.getElementById("videoTargetRoleInput");
+  var secInputs = document.querySelectorAll(".intro-sec-input");
+  var teleprompter = document.getElementById("teleprompterScriptView");
+  var timerDisplay = document.getElementById("rehearsalTimerDisplay");
+  var statusLabel = document.getElementById("timerStatusLabel");
+  var wordSummary = document.getElementById("scriptWordSummary");
+
+  var startBtn = document.getElementById("btnTimerStart");
+  var pauseBtn = document.getElementById("btnTimerPause");
+  var resetBtn = document.getElementById("btnTimerReset");
+
+  var totalDuration = Number(durationSelect.value || 45);
+  var remainingSeconds = totalDuration;
+  var timerHandle = null;
+
+  function formatMMSS(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function renderTimer() {
+    timerDisplay.textContent = formatMMSS(Math.max(0, remainingSeconds));
+  }
+
+  function syncScriptAndCounts() {
+    var combined = [
+      document.getElementById("secNameInput").value.trim(),
+      document.getElementById("secBackgroundInput").value.trim(),
+      document.getElementById("secStrengthInput").value.trim(),
+      document.getElementById("secGoalInput").value.trim()
+    ].filter(Boolean).join("\n\n");
+    teleprompter.textContent = combined;
+    var words = combined ? combined.trim().split(/\s+/).length : 0;
+    var est = words ? Math.max(1, Math.round(words / (140 / 60))) : 0;
+    if (wordSummary) {
+      wordSummary.textContent = words + " words (~" + est + "s)";
+    }
+  }
+
+  function stopTimerInterval() {
+    if (timerHandle !== null) {
+      clearInterval(timerHandle);
+      timerHandle = null;
+    }
+  }
+
+  function resetTimer() {
+    stopTimerInterval();
+    totalDuration = Number(durationSelect.value || 45);
+    remainingSeconds = totalDuration;
+    teleprompter.scrollTop = 0;
+    renderTimer();
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    if (statusLabel) statusLabel.textContent = "Ready (" + totalDuration + "s)";
+  }
+
+  secInputs.forEach(function (el) {
+    el.addEventListener("input", syncScriptAndCounts);
+  });
+  syncScriptAndCounts();
+
+  durationSelect.addEventListener("change", resetTimer);
+
+  startBtn.addEventListener("click", function () {
+    if (timerHandle !== null) return;
+    if (remainingSeconds <= 0) remainingSeconds = totalDuration;
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    if (statusLabel) statusLabel.textContent = "Running";
+
+    timerHandle = setInterval(function () {
+      remainingSeconds -= 1;
+      renderTimer();
+      var scrollable = Math.max(0, teleprompter.scrollHeight - teleprompter.clientHeight);
+      if (scrollable > 0 && totalDuration > 0) {
+        var progress = (totalDuration - remainingSeconds) / totalDuration;
+        teleprompter.scrollTop = Math.round(scrollable * progress);
+      }
+      if (remainingSeconds <= 0) {
+        stopTimerInterval();
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        if (statusLabel) statusLabel.textContent = "Completed";
+      }
+    }, 1000);
+  });
+
+  pauseBtn.addEventListener("click", function () {
+    stopTimerInterval();
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    if (statusLabel) statusLabel.textContent = "Paused";
+  });
+
+  resetBtn.addEventListener("click", resetTimer);
+
+  document.getElementById("btnRegenerateScript").addEventListener("click", async function () {
+    var resp = await fetch("/api/intro-video/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({
+        duration_seconds: Number(durationSelect.value || 45),
+        target_role: roleInput.value.trim()
+      })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (resp.ok && data.sections) {
+      document.getElementById("secNameInput").value = data.sections.name || "";
+      document.getElementById("secBackgroundInput").value = data.sections.background || "";
+      document.getElementById("secStrengthInput").value = data.sections.strength || "";
+      document.getElementById("secGoalInput").value = data.sections.goal || "";
+      syncScriptAndCounts();
+      resetTimer();
+    }
+  });
+
+  // Browser-only MediaRecorder (no upload to any server)
+  var fallbackNotice = document.getElementById("cameraFallbackNotice");
+  var enableCamBtn = document.getElementById("btnEnableCamera");
+  var startRecBtn = document.getElementById("btnStartRecording");
+  var stopRecBtn = document.getElementById("btnStopRecording");
+  var downloadClipLink = document.getElementById("btnDownloadClip");
+  var liveVideo = document.getElementById("liveCameraVideo");
+  var reviewVideo = document.getElementById("playbackReviewVideo");
+
+  var mediaStream = null;
+  var recorder = null;
+  var recordedChunks = [];
+  var currentObjectUrl = null;
+
+  var supportsCamera = Boolean(
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === "function" &&
+    typeof window.MediaRecorder !== "undefined"
+  );
+
+  if (!supportsCamera) {
+    fallbackNotice.classList.remove("d-none");
+    enableCamBtn.disabled = true;
+  }
+
+  enableCamBtn.addEventListener("click", async function () {
+    if (!supportsCamera) return;
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      liveVideo.srcObject = mediaStream;
+      startRecBtn.disabled = false;
+      fallbackNotice.classList.add("d-none");
+    } catch (_err) {
+      fallbackNotice.classList.remove("d-none");
+      startRecBtn.disabled = true;
+    }
+  });
+
+  startRecBtn.addEventListener("click", function () {
+    if (!mediaStream) return;
+    recordedChunks = [];
+    if (currentObjectUrl) {
+      URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = null;
+    }
+    recorder = new MediaRecorder(mediaStream);
+    recorder.ondataavailable = function (ev) {
+      if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+    };
+    recorder.onstop = function () {
+      var blob = new Blob(recordedChunks, { type: "video/webm" });
+      currentObjectUrl = URL.createObjectURL(blob);
+      reviewVideo.src = currentObjectUrl;
+      downloadClipLink.href = currentObjectUrl;
+      downloadClipLink.classList.remove("d-none");
+    };
+    recorder.start();
+    startRecBtn.disabled = true;
+    stopRecBtn.disabled = false;
+  });
+
+  stopRecBtn.addEventListener("click", function () {
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+    startRecBtn.disabled = false;
+    stopRecBtn.disabled = true;
+  });
+})();
+</script>
+{% endblock %}

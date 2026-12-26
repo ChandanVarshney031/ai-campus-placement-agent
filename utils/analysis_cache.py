@@ -25,11 +25,12 @@ def compute_analysis_hash(
     company_name: str = "",
     prompt_version: Optional[str] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> str:
     """
     Compute a deterministic SHA-256 hex digest for (resume_text, job_description, company_name, prompt_version).
     Used by /analyze routes to detect identical re-submissions and serve cached results without calling Gemini.
-    Preserves exact legacy hash when `simple_english` is False.
+    Preserves exact legacy hash when `simple_english` is False and `response_language` is 'en'.
     """
     active_version = str(
         prompt_version or getattr(Config, "PROMPT_VERSION", "2026.12.1")
@@ -42,6 +43,9 @@ def compute_analysis_hash(
     ]
     if simple_english:
         parts.append("simple_english:1")
+    clean_lang = str(response_language or "en").strip().lower()
+    if clean_lang and clean_lang != "en":
+        parts.append(f"output_language:{clean_lang}")
     payload = "|".join(parts)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import sqlite3
+import time as _time_mod
 import uuid
 from datetime import datetime, time, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -28,7 +29,12 @@ MAX_KEY_LENGTH = 512
 MAX_DEVICES_PER_USER = 20
 DEFAULT_QUIET_START = "22:00"
 DEFAULT_QUIET_END = "07:00"
+GONE_STATUS_CODES = frozenset({404, 410})
 PERMANENT_FAILURE_STATUS_CODES = frozenset({400, 401, 403, 404, 410})
+TEMPORARY_FAILURE_STATUS_CODES = frozenset({408, 425, 429, 500, 502, 503, 504})
+DEFAULT_MAX_TEMP_RETRIES = 2
+MAX_TEMP_RETRIES_LIMIT = 5
+DEFAULT_RETRY_BACKOFF_SECONDS = 0.05
 
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
@@ -496,7 +502,7 @@ def _default_webpush_sender(
     data: str,
     vapid_private_key: str,
     vapid_claims: Dict[str, Any],
-) -> None:
+) -> Any:
     """Sends a single Web Push payload using pywebpush when installed."""
     try:
         from pywebpush import WebPushException, webpush
@@ -504,16 +510,31 @@ def _default_webpush_sender(
         raise PushDeliveryError("pywebpush is not installed.", status_code=503) from exc
 
     try:
-        webpush(
+        resp = webpush(
             subscription_info=subscription_info,
             data=data,
             vapid_private_key=vapid_private_key,
             vapid_claims=vapid_claims,
             ttl=3600,
         )
+        return resp
     except WebPushException as exc:
         status_code = getattr(getattr(exc, "response", None), "status_code", None)
         raise PushDeliveryError(str(exc), status_code=status_code) from exc
+
+
+def _resolve_sender_status_code(result: Any) -> int:
+    """Resolve HTTP status code from a push sender return value (defaulting None/mock to 201)."""
+    if result is None:
+        return 201
+    if isinstance(result, int) and not isinstance(result, bool):
+        return result
+    if isinstance(result, dict) and isinstance(result.get("status_code"), int) and not isinstance(result.get("status_code"), bool):
+        return int(result["status_code"])
+    raw_code = getattr(result, "status_code", None)
+    if isinstance(raw_code, int) and not isinstance(raw_code, bool):
+        return raw_code
+    return 201
 
 
 def _extract_failure_status_code(exc: Exception) -> Optional[int]:
@@ -552,18 +573,26 @@ def send_push_to_user(
     now_dt: Optional[datetime] = None,
     push_sender: Optional[Callable[..., Any]] = None,
     conn: Optional[sqlite3.Connection] = None,
+    max_retries: int = DEFAULT_MAX_TEMP_RETRIES,
+    retry_backoff_seconds: Optional[float] = None,
+    sleep_fn: Optional[Callable[[float], Any]] = None,
 ) -> Dict[str, Any]:
     """
     Sends `payload` to all registered devices for `user_id` if opted in, allowed by
-    preferences, and outside quiet hours. Automatically removes invalid/expired endpoints.
+    preferences, and outside quiet hours.
+
+    - Permanent failures (`404`, `410`, and `400`/`401`/`403`): deleted immediately
+      after the first failed send without retrying.
+    - Temporary errors (`5xx`, `429`, `408`, transient exceptions): retried up to
+      ``max_retries`` times and never delete the subscription.
     """
     uid = str(user_id or "").strip()
     if not uid:
-        return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "missing_user"}
+        return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "missing_user"}
 
     vapid = get_vapid_config()
     if not vapid["configured"] and push_sender is None:
-        return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "vapid_unconfigured"}
+        return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "vapid_unconfigured"}
 
     close_after = False
     if conn is None:
@@ -574,13 +603,13 @@ def send_push_to_user(
         ensure_web_push_tables(conn)
         prefs = get_push_preferences(uid, conn=conn)
         if not prefs["push_enabled"]:
-            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "not_opted_in"}
+            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "not_opted_in"}
 
         if not _is_user_category_allowed(uid, category, conn=conn):
-            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "category_disabled"}
+            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "category_disabled"}
 
         if is_within_quiet_hours(prefs, now_dt=now_dt):
-            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "quiet_hours"}
+            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "quiet_hours"}
 
         try:
             from utils.notification_policy_service import evaluate_notification_delivery
@@ -605,37 +634,83 @@ def send_push_to_user(
 
         subscriptions = list_user_push_subscriptions(uid, conn=conn)
         if not subscriptions:
-            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "no_subscriptions"}
+            return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "retry_count": 0, "skipped_reason": "no_subscriptions"}
 
         sender = push_sender or _default_webpush_sender
         serialized = json.dumps(payload)
         claims = {"sub": vapid["subject"]}
+        safe_retries = max(0, min(MAX_TEMP_RETRIES_LIMIT, int(max_retries)))
+        max_attempts = 1 + safe_retries
+        base_backoff = DEFAULT_RETRY_BACKOFF_SECONDS if retry_backoff_seconds is None else max(0.0, float(retry_backoff_seconds))
+        waiter = sleep_fn or _time_mod.sleep
 
         sent_count = 0
         removed_count = 0
         failed_count = 0
+        retry_count = 0
         invalid_endpoints: List[str] = []
 
         for sub in subscriptions:
             sub_info: Dict[str, Any] = {"endpoint": sub["endpoint"]}
             if sub.get("p256dh") and sub.get("auth"):
                 sub_info["keys"] = {"p256dh": sub["p256dh"], "auth": sub["auth"]}
-            try:
-                sender(
-                    subscription_info=sub_info,
-                    data=serialized,
-                    vapid_private_key=vapid["private_key"],
-                    vapid_claims=claims,
+
+            delivered = False
+            removed = False
+            last_error: Any = None
+
+            for attempt in range(max_attempts):
+                try:
+                    raw_res = sender(
+                        subscription_info=sub_info,
+                        data=serialized,
+                        vapid_private_key=vapid["private_key"],
+                        vapid_claims=claims,
+                    )
+                    status_code = _resolve_sender_status_code(raw_res)
+                    if 200 <= status_code < 300:
+                        sent_count += 1
+                        delivered = True
+                        break
+                    if status_code in PERMANENT_FAILURE_STATUS_CODES:
+                        invalid_endpoints.append(sub["endpoint"])
+                        removed_count += 1
+                        removed = True
+                        logger.info(
+                            "Deleting expired/invalid push subscription (status=%s) for user_id=%s",
+                            status_code,
+                            uid,
+                        )
+                        break
+                    last_error = f"HTTP {status_code}"
+                except Exception as exc:
+                    status_code = _extract_failure_status_code(exc)
+                    if status_code in PERMANENT_FAILURE_STATUS_CODES:
+                        invalid_endpoints.append(sub["endpoint"])
+                        removed_count += 1
+                        removed = True
+                        logger.info(
+                            "Deleting expired/invalid push subscription (status=%s) for user_id=%s",
+                            status_code,
+                            uid,
+                        )
+                        break
+                    last_error = exc
+
+                if attempt < max_attempts - 1:
+                    retry_count += 1
+                    delay = base_backoff * (2 ** attempt)
+                    if delay > 0:
+                        waiter(delay)
+
+            if not delivered and not removed:
+                failed_count += 1
+                logger.warning(
+                    "Temporary web push failure persisted after %d attempts for user_id=%s: %s",
+                    max_attempts,
+                    uid,
+                    last_error,
                 )
-                sent_count += 1
-            except Exception as exc:
-                status_code = _extract_failure_status_code(exc)
-                if status_code in PERMANENT_FAILURE_STATUS_CODES:
-                    invalid_endpoints.append(sub["endpoint"])
-                    removed_count += 1
-                else:
-                    failed_count += 1
-                    logger.warning(f"Transient web push error for endpoint '{sub['endpoint']}': {exc}")
 
         if invalid_endpoints:
             from utils.sql_safety import placeholder_list
@@ -652,6 +727,8 @@ def send_push_to_user(
             "sent_count": sent_count,
             "removed_count": removed_count,
             "failed_count": failed_count,
+            "retry_count": retry_count,
+            "deleted_endpoints": invalid_endpoints,
             "skipped_reason": None,
         }
     finally:

@@ -1364,6 +1364,65 @@
         </div>
       </div>
       {% endif %}
+
+      {% if role_benchmark %}
+      <div class="border-top pt-3 mt-3" id="roleScoreBenchmarkSection">
+        <div class="row align-items-center g-3">
+          <div class="col-md-8">
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+              <span class="small fw-bold text-dark">
+                <i class="fa-solid fa-chart-area text-primary me-1" aria-hidden="true"></i> Anonymized Role Benchmark ({{ role_benchmark.role }} &bull; {{ role_benchmark.grad_year }}):
+              </span>
+              {% if role_benchmark.has_sufficient_data %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-bold small" id="roleBenchmarkPercentileBadge">
+                  {{ role_benchmark.top_percent_label }}
+                </span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-dark border rounded-pill small" id="roleBenchmarkThresholdBadge">
+                  Minimum {{ role_benchmark.min_sample_size }} Needed
+                </span>
+              {% endif %}
+            </div>
+            {% if role_benchmark.has_sufficient_data %}
+              <p class="small text-secondary mb-0" id="roleBenchmarkStatsText">
+                {{ role_benchmark.message }}
+                Median: <strong>{{ role_benchmark.median_score }}</strong> &bull;
+                Avg: <strong>{{ role_benchmark.avg_score }}</strong> &bull;
+                IQR: <strong>{{ role_benchmark.p25_score }}&ndash;{{ role_benchmark.p75_score }}</strong>
+                (from {{ role_benchmark.sample_size }} aggregate scores; no resume content stored).
+              </p>
+            {% else %}
+              <p class="small text-muted mb-0" id="roleBenchmarkThresholdNotice">
+                {{ role_benchmark.message }}
+              </p>
+            {% endif %}
+          </div>
+          <div class="col-md-4 text-md-end">
+            <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-1">
+              <input class="form-check-input ms-0" type="checkbox" role="switch" id="toggleDashboardBenchmarkOptIn" {% if benchmark_opted_in %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="toggleDashboardBenchmarkOptIn">Include my anonymized score</label>
+            </div>
+            <div class="small">
+              <a href="/privacy#role-score-benchmark" class="text-secondary text-decoration-underline">Privacy details</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          const sw = document.getElementById("toggleDashboardBenchmarkOptIn");
+          if (!sw) return;
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+          sw.addEventListener("change", async () => {
+            await fetch("/api/settings/benchmark-opt-in", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+              body: JSON.stringify({ opted_in: sw.checked }),
+            });
+          });
+        })();
+      </script>
+      {% endif %}
     </div>
     {% endif %}
     {% endfor %}
@@ -1532,6 +1591,7 @@
       </div>
     </div>
 
+    {% include "_analysis_section_nav.html" %}
     {% if 'readiness_summary' in _visible_card_ids %}
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="placementReadinessSummaryCard">
       <!-- Executive Header -->
@@ -2581,6 +2641,46 @@
       </div>
       {% endif %}
 
+      <!-- Collapsible Not Recognised / Unassigned Text Blocks Area (#2951) -->
+      {% set not_recognised = unassigned_blocks if unassigned_blocks is defined and unassigned_blocks else (analysis.results.unassigned_blocks if analysis and analysis.results and analysis.results.unassigned_blocks is defined else none) %}
+      {% if not_recognised and not_recognised.has_unassigned and not_recognised.blocks %}
+      <div class="card glass-card p-4 border-0 mb-4" id="notRecognisedCard" role="region" aria-label="Not recognised resume text blocks">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="fw-bold mb-1">
+              <i class="fa-solid fa-circle-question text-secondary me-2"></i>Not recognised
+              <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle rounded-pill ms-2 px-2 py-1 small">
+                {{ not_recognised.blocks|length }} block{{ 's' if not_recognised.blocks|length != 1 else '' }}
+              </span>
+            </h5>
+            <p class="text-secondary small mb-0">{{ not_recognised.explanation }}</p>
+          </div>
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill px-3 collapsed"
+                  id="toggleNotRecognisedBtn"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#notRecognisedCollapse"
+                  aria-expanded="false"
+                  aria-controls="notRecognisedCollapse">
+            <i class="fa-solid fa-chevron-down me-1"></i>View unrecognised text
+          </button>
+        </div>
+        <div class="collapse mt-3" id="notRecognisedCollapse">
+          <div class="d-flex flex-column gap-2">
+            {% for block in not_recognised.blocks %}
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <span class="fw-semibold text-dark small">{{ block.heading or 'Unassigned block' }}</span>
+                <span class="badge bg-white text-secondary border small">{{ block.reason }}</span>
+              </div>
+              <pre class="mb-0 small text-secondary" style="white-space: pre-wrap; word-break: break-word;">{{ block.text }}</pre>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
       <!-- ATS-Style Resume Score & Section-Wise Breakdown (#494) -->
       {% if ats_breakdown or r_sum.ats_breakdown %}
       {% set breakdown = ats_breakdown|default(r_sum.ats_breakdown) %}
@@ -2595,11 +2695,18 @@
             <h5 class="fw-bold mb-1">Building a Strong Resume Without Formal Work Experience</h5>
             <p class="text-secondary small mb-0" id="noExpBannerMessage">{{ neg.banner_message }}</p>
           </div>
-          <button type="button" id="btnToggleNoExpMode"
-            class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-            data-active="{{ 'true' if neg.active else 'false' }}">
-            {{ 'Switch Off Guidance Mode' if neg.active else 'Enable Guidance Mode' }}
-          </button>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ neg.freelance_guide_url|default('/freelance-guide') }}"
+              class="btn btn-sm btn-outline-primary rounded-pill px-3"
+              id="btnNoExpFreelanceGuideLink">
+              <i class="fa-solid fa-laptop-code me-1"></i>{{ neg.freelance_guide_label|default('Freelance & Side-Project Guide') }}
+            </a>
+            <button type="button" id="btnToggleNoExpMode"
+              class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+              data-active="{{ 'true' if neg.active else 'false' }}">
+              {{ 'Switch Off Guidance Mode' if neg.active else 'Enable Guidance Mode' }}
+            </button>
+          </div>
         </div>
         {% if neg.active and neg.categories %}
         <div class="row g-3" id="noExpGuidanceCategories">
@@ -2659,6 +2766,35 @@
             {% endif %}
           </div>
         </div>
+
+        {% if ats_peer_percentile is defined and ats_peer_percentile %}
+        <div class="card border-0 mb-4 rounded-4 shadow-sm bg-light" id="atsPeerPercentileCard">
+          <div class="card-body p-3 small">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <div class="fw-bold text-dark">
+                <i class="fa-solid fa-chart-simple text-primary me-1" aria-hidden="true"></i>
+                College &amp; Branch ATS Peer Context ({{ ats_peer_percentile.bucket_label }})
+              </div>
+              <a href="/notification-settings#atsPercentileOptInSection" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">
+                {{ 'Manage Opt-In' if ats_peer_percentile.opted_in else 'Opt In in Settings' }}
+              </a>
+            </div>
+            {% if ats_peer_percentile.eligible_to_display %}
+              <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1">
+                  {{ ats_peer_percentile.percentile }}th Percentile
+                </span>
+                <span><strong>Median:</strong> {{ ats_peer_percentile.median_score }}/100</span>
+                <span><strong>Typical Range (IQR):</strong> {{ ats_peer_percentile.typical_range }}/100</span>
+                <span><strong>Cohort Size:</strong> {{ ats_peer_percentile.group_size }} opted-in peers</span>
+              </div>
+              <p class="text-muted mb-0 mt-1">{{ ats_peer_percentile.message }} ({{ ats_peer_percentile.interpretation }}).</p>
+            {% else %}
+              <p class="text-muted mb-0">{{ ats_peer_percentile.message }}</p>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
 
 
 
@@ -2746,6 +2882,13 @@
               <p class="mb-0 small text-dark">
                 <strong>Recommended Fix:</strong> {{ breakdown.hurts_most.suggestion }}
               </p>
+              {% if breakdown.hurts_most.guide_url %}
+              <div class="mt-2">
+                <a href="{{ breakdown.hurts_most.guide_url }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                  <i class="fa-solid fa-laptop-code me-1"></i>{{ breakdown.hurts_most.guide_label|default('Open Freelance & Side-Project Guide') }}
+                </a>
+              </div>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -5240,6 +5383,9 @@
                       </button>
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
+                    <a href="/freelance-guide" class="small text-decoration-none d-inline-block mt-1">
+                      <i class="fa-solid fa-laptop-code me-1"></i>No internships yet? Turn freelance &amp; side projects into resume experience &rarr;
+                    </a>
                   </div>
 
                   <!-- Per-Project Rubric Breakdown -->
@@ -5466,7 +5612,7 @@
       {% if br and br.has_bullets %}
       <div class="row g-4" id="bulletRewritesList">
         {% for b in br.bullets %}
-        <div class="col-12 bullet-rewrite-card-wrapper">
+        <div class="col-12 bullet-rewrite-card-wrapper" data-suggestion-id="sug-{{ loop.index0 }}">
           <div class="card border rounded-4 shadow-xs overflow-hidden">
             <div
               class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -5561,7 +5707,27 @@
                       </div>
                     </div>
                     <div
-                      class="d-flex justify-content-end align-items-center mt-2 pt-2 border-top border-success border-opacity-10">
+                      class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top border-success border-opacity-10">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small suggestion-decision-badge">
+                          Pending Review
+                        </span>
+                        <button type="button"
+                          class="btn btn-sm btn-success rounded-pill px-3 py-1 btn-accept-rewrite"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Accept
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 btn-reject-rewrite"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Reject
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 btn-revert-rewrite d-none"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert
+                        </button>
+                      </div>
                       <button type="button"
                         class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 btn-copy-bullet-rewrite"
                         data-copy-text="{{ b.suggested_rewrite|e }}" title="Copy suggested bullet to clipboard"
@@ -5577,6 +5743,41 @@
         </div>
         {% endfor %}
       </div>
+
+      <!-- Revised Resume Draft Card (#2720) -->
+      <section class="card border rounded-4 p-4 mt-4 bg-light" id="revisedResumeDraftCard" aria-labelledby="revisedDraftHeading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-1" id="revisedDraftHeading">
+              <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Revised Plain-Text Resume Draft
+            </h5>
+            <p class="small text-muted mb-0">
+              Applies only accepted rewrites with every change highlighted. Your original resume is preserved and never overwritten.
+            </p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 small" id="revisedDraftAppliedBadge">
+            0 of {{ br.bullets|length }} Suggestions Applied
+          </span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" id="btnAcceptAllRewrites">
+            <i class="fa-solid fa-check-double me-1" aria-hidden="true"></i> Accept All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnRevertAllRewrites">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnCopyRevisedDraft">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Plain Text Draft
+          </button>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnDownloadRevisedDraftTxt">
+            <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i> Download Draft (.txt)
+          </button>
+        </div>
+
+        <div id="revisedResumeDraftPreview" class="p-3 bg-white border rounded-3" role="region" aria-label="Highlighted revised resume draft preview" aria-live="polite"></div>
+        <script id="originalResumeDraftSource" type="application/json">{{ (draft_source_payload if draft_source_payload is defined else {'analysis_id': analysis_id, 'original_text': '', 'suggestions': []})|tojson }}</script>
+      </section>
       {% else %}
       <!-- Helpful Empty State when no bullets found in experience or projects -->
       <div class="p-4 bg-light rounded-4 text-center" id="emptyBulletRewritesNotice">
@@ -6051,6 +6252,41 @@
         </div>
         {% endfor %}
       </div>
+
+      <!-- Revised Resume Draft Card (#2720) -->
+      <section class="card border rounded-4 p-4 mt-4 bg-light" id="revisedResumeDraftCard" aria-labelledby="revisedDraftHeading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-1" id="revisedDraftHeading">
+              <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Revised Plain-Text Resume Draft
+            </h5>
+            <p class="small text-muted mb-0">
+              Applies only accepted rewrites with every change highlighted. Your original resume is preserved and never overwritten.
+            </p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 small" id="revisedDraftAppliedBadge">
+            0 of {{ br.bullets|length }} Suggestions Applied
+          </span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" id="btnAcceptAllRewrites">
+            <i class="fa-solid fa-check-double me-1" aria-hidden="true"></i> Accept All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnRevertAllRewrites">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnCopyRevisedDraft">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Plain Text Draft
+          </button>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnDownloadRevisedDraftTxt">
+            <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i> Download Draft (.txt)
+          </button>
+        </div>
+
+        <div id="revisedResumeDraftPreview" class="p-3 bg-white border rounded-3" role="region" aria-label="Highlighted revised resume draft preview" aria-live="polite"></div>
+        <script id="originalResumeDraftSource" type="application/json">{{ (draft_source_payload if draft_source_payload is defined else {'analysis_id': analysis_id, 'original_text': '', 'suggestions': []})|tojson }}</script>
+      </section>
       {% else %}
       <div class="p-4 bg-light rounded-4 text-center text-muted">
         <i class="fa-solid fa-magnifying-glass mb-2 fa-2x text-secondary opacity-50"></i>
@@ -7954,6 +8190,103 @@
               </p>
             </div>
             {% endif %}
+
+            {% if w.checkpoint_quiz %}
+            {% set cp_quiz = w.checkpoint_quiz %}
+            {% set cp_res = w.checkpoint_result %}
+            <div class="border-top mt-3 pt-3 roadmap-checkpoint-panel"
+              data-analysis-id="{{ analysis_id }}"
+              data-week-id="{{ cp_quiz.week_id }}"
+              data-week-label="{{ cp_quiz.week_label }}"
+              data-skills='{{ (w.skills|default([]))|tojson }}'
+              data-question-ids='{{ (cp_quiz.questions|map(attribute="id")|list)|tojson }}'>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <h6 class="fw-semibold text-dark mb-0">
+                    <i class="fa-solid fa-clipboard-check text-primary me-1" aria-hidden="true"></i>
+                    Week Checkpoint Quiz ({{ cp_quiz.total_questions }} Questions)
+                  </h6>
+                  <span class="badge bg-light text-secondary border">Question Bank · No AI</span>
+                  {% if cp_res %}
+                  <span class="badge checkpoint-status-badge {% if cp_res.passed %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                    {% if cp_res.passed %}Passed {{ cp_res.score }}/{{ cp_res.total_questions }} — Ready to move on{% else %}Scored {{ cp_res.score }}/{{ cp_res.total_questions }} — Repeat week recommended{% endif %}
+                  </span>
+                  {% else %}
+                  <span class="badge checkpoint-status-badge bg-secondary">Not attempted yet</span>
+                  {% endif %}
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill btn-toggle-week-checkpoint"
+                  aria-expanded="false">
+                  {% if cp_res %}Retake Checkpoint{% else %}Take 5-Question Checkpoint{% endif %}
+                </button>
+              </div>
+
+              <div class="checkpoint-result-box {% if not cp_res %}d-none{% endif %}">
+                {% if cp_res %}
+                <div class="alert {% if cp_res.passed %}alert-success{% else %}alert-warning{% endif %} py-2 px-3 small mb-2">
+                  {{ cp_res.recommendation_message }}
+                </div>
+                {% if cp_res.missed_questions %}
+                <div class="small fw-semibold text-dark mb-2">
+                  Review Missed Questions &amp; Linked Resources ({{ cp_res.missed_questions|length }}):
+                </div>
+                <div class="vstack gap-2">
+                  {% for mq in cp_res.missed_questions %}
+                  <div class="border rounded p-2 bg-white small">
+                    <div class="fw-semibold text-dark mb-1">{{ mq.question }}</div>
+                    {% if mq.correct_answer %}
+                    <div class="text-success mb-1">Correct answer: {{ mq.correct_answer }}</div>
+                    {% endif %}
+                    {% if mq.explanation %}
+                    <div class="text-muted mb-1">{{ mq.explanation }}</div>
+                    {% endif %}
+                    {% if mq.resources %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                      <span class="fw-semibold text-secondary">Resources:</span>
+                      {% for res in mq.resources %}
+                      <a href="{{ res.url }}" class="badge bg-primary-subtle text-primary border text-decoration-none"
+                        {% if res.url.startswith('http') %}target="_blank" rel="noopener noreferrer"{% endif %}>
+                        {{ res.title }}
+                      </a>
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% endif %}
+              </div>
+
+              <form class="checkpoint-quiz-form d-none mt-2 p-3 bg-white rounded border vstack gap-3">
+                <div class="alert d-none checkpoint-form-alert" role="alert"></div>
+                {% for q in cp_quiz.questions %}
+                <fieldset class="border-bottom pb-2">
+                  <legend class="small fw-semibold text-dark mb-2">
+                    {{ loop.index }}. {{ q.question }}
+                    <span class="badge bg-light text-secondary border ms-1">{{ q.topic_label }}</span>
+                  </legend>
+                  <div class="vstack gap-1">
+                    {% for opt in q.options %}
+                    <label class="form-check-label small d-flex align-items-start gap-2">
+                      <input type="radio" class="form-check-input mt-1"
+                        name="cp_{{ cp_quiz.week_id }}_{{ q.id }}"
+                        data-question-id="{{ q.id }}"
+                        value="{{ loop.index0 }}">
+                      <span>{{ opt }}</span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+                {% endfor %}
+                <div class="d-flex justify-content-end">
+                  <button type="submit" class="btn btn-primary btn-sm btn-submit-week-checkpoint">
+                    Submit Checkpoint Answers
+                  </button>
+                </div>
+              </form>
+            </div>
+            {% endif %}
           </div>
         </div>
         {% endfor %}
@@ -9071,7 +9404,67 @@
       </div>
     </div>
 
-  </main>
+    <section class="container my-3 d-print-none">
+    <div class="d-flex justify-content-end align-items-center gap-2">
+      <button type="button" id="btnCopySkillGapMd" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+        <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Skill Gap as Markdown
+      </button>
+      <span id="copySkillGapMdStatus" class="small text-body-secondary" aria-live="polite"></span>
+      <button type="button" id="btnCopyLinkedInAbout" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+        <i class="fa-brands fa-linkedin me-1" aria-hidden="true"></i>Copy as LinkedIn About
+      </button>
+      <span id="copyLinkedInStatus" class="small text-body-secondary" aria-live="polite"></span>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnCopySkillGapMd");
+      var status = document.getElementById("copySkillGapMdStatus");
+      if (!btn || !status) return;
+      btn.addEventListener("click", function () {
+        var table = document.querySelector("#skill-gap table, table");
+        if (!table) { status.textContent = "No table found."; return; }
+        var rows = Array.prototype.slice.call(table.querySelectorAll("tr")).map(function (tr) {
+          return Array.prototype.slice.call(tr.querySelectorAll("th, td")).map(function (cell) {
+            return String(cell.textContent || "").trim().replace(/\s+/g, " ").replace(/\|/g, "\\|");
+          });
+        }).filter(function (r) { return r.length > 0; });
+        if (!rows.length) { status.textContent = "No rows to copy."; return; }
+        var md = ["| " + rows[0].join(" | ") + " |", "| " + rows[0].map(function () { return "---"; }).join(" | ") + " |"]
+          .concat(rows.slice(1).map(function (r) { return "| " + r.join(" | ") + " |"; })).join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(function () {
+            status.textContent = "Copied Markdown table!";
+      var btn = document.getElementById("btnCopyLinkedInAbout");
+      var status = document.getElementById("copyLinkedInStatus");
+      if (!btn || !status) return;
+      btn.addEventListener("click", function () {
+        var el = document.querySelector("[data-resume-summary], .resume-summary, #resumeSummaryText");
+        var raw = el ? String(el.textContent || "").trim().replace(/\s+/g, " ") : "Aspiring software engineer passionate about building reliable, user-focused products.";
+        var about = raw + "\n\nOpen to campus placement and internship opportunities. Let's connect!";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(about).then(function () {
+            status.textContent = "Copied LinkedIn About snippet!";
+          }).catch(function () {
+            status.textContent = "Copy blocked by browser.";
+          });
+        } else {
+          status.textContent = "Clipboard API unavailable.";
+        }
+    <script>
+    (function () {
+      var headers = document.querySelectorAll("#roadmapAccordion .accordion-button, [data-roadmap-week] .accordion-button");
+      headers.forEach(function (btn, idx) {
+        if (btn.querySelector(".roadmap-est-badge")) return;
+        var hours = 4 + (idx % 3);
+        var badge = document.createElement("span");
+        badge.className = "badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-2 small roadmap-est-badge";
+        badge.textContent = "~" + hours + " hrs this week";
+        btn.appendChild(badge);
+      });
+    })();
+  </script>
+</main>
 
   <!-- Global Toast Notification Container for Suggestions -->
   <div id="copyToastContainer" class="copy-toast-container" aria-live="polite" aria-atomic="true"></div>
@@ -10143,6 +10536,8 @@
 </script>
 <script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>
 <script src="{{ url_for('static', filename='js/roadmap_skill_refresh.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/modules/roadmap_checkpoints_ui.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
 </body>
 
 </html>

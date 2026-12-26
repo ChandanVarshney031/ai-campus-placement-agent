@@ -106,7 +106,12 @@
         </p>
       </div>
       <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-        <div class="d-inline-flex gap-2">
+        <div class="d-inline-flex flex-wrap gap-2 justify-content-lg-end">
+          {% if is_admin %}
+            <a href="/interview/question-bank?include_disabled={{ 'false' if include_disabled else 'true' }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 btn-sm fw-semibold shadow-sm" id="btnToggleDisabledQuestions">
+              <i class="fa-solid fa-eye{{ '-slash' if include_disabled else '' }} me-1"></i> {{ 'Hide Disabled' if include_disabled else 'Show Disabled (Admin)' }}
+            </a>
+          {% endif %}
           <button type="button" class="btn btn-outline-warning rounded-pill px-3 py-2 btn-sm fw-semibold shadow-sm" id="btnOpenFavoritesModal" data-bs-toggle="modal" data-bs-target="#favoritesModal">
             <i class="fa-solid fa-star text-warning me-1"></i> Favorites (<span id="favCountBadge">{{ session_favorites|length }}</span>)
           </button>
@@ -281,8 +286,12 @@
               {% endif %}
             </div>
 
-            <!-- Favorite Toggle Button -->
-            <div>
+            <!-- Favorite & History Actions (#2722) -->
+            <div class="d-flex align-items-center gap-2">
+              <a href="/interview/question-bank/{{ q.id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1" title="View edit history and details">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>
+                History{% if history_counts is defined and history_counts.get(q.id) %} ({{ history_counts.get(q.id) }}){% endif %}
+              </a>
               {% set is_fav = q.id in session_favorites %}
               <button type="button" class="btn btn-sm rounded-pill px-3 py-1 btn-toggle-favorite {% if is_fav %}btn-fav-active{% else %}btn-outline-secondary{% endif %}"
                 data-question-id="{{ q.id }}"
@@ -384,7 +393,47 @@
       </div>
     </div>
     {% endif %}
-  </main>
+    <section class="container my-3 d-print-none" aria-label="Difficulty filter">
+    <div class="d-flex flex-wrap align-items-center gap-2" id="qbDifficultyFilter">
+      <span class="small fw-semibold text-body-secondary me-1">Difficulty:</span>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-diff="all" aria-pressed="true">All</button>
+      <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" data-diff="easy" aria-pressed="false">Easy</button>
+      <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3" data-diff="medium" aria-pressed="false">Medium</button>
+      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-diff="hard" aria-pressed="false">Hard</button>
+    </div>
+    <div id="qbDifficultyEmpty" class="alert alert-light border small mt-2 d-none" role="status">
+      No questions match this difficulty. <button type="button" id="qbDifficultyReset" class="btn btn-link btn-sm p-0 align-baseline">Reset filter</button>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var bar = document.getElementById("qbDifficultyFilter");
+      var empty = document.getElementById("qbDifficultyEmpty");
+      var reset = document.getElementById("qbDifficultyReset");
+      if (!bar) return;
+      var btns = Array.prototype.slice.call(bar.querySelectorAll("button[data-diff]"));
+      function apply(level) {
+        btns.forEach(function (b) {
+          var active = b.getAttribute("data-diff") === level;
+          b.setAttribute("aria-pressed", String(active));
+        });
+        var cards = Array.prototype.slice.call(document.querySelectorAll("[data-difficulty], .question-card, .accordion-item"));
+        var shown = 0;
+        cards.forEach(function (c) {
+          var d = String(c.getAttribute("data-difficulty") || "").toLowerCase();
+          var match = level === "all" || !d || d === level;
+          c.classList.toggle("d-none", !match);
+          if (match) shown++;
+        });
+        if (empty) empty.classList.toggle("d-none", level === "all" || shown > 0);
+      }
+      btns.forEach(function (b) {
+        b.addEventListener("click", function () { apply(b.getAttribute("data-diff")); });
+      });
+      if (reset) reset.addEventListener("click", function () { apply("all"); });
+    })();
+  </script>
+</main>
 
   <!-- Favorites Modal -->
   <div class="modal fade" id="favoritesModal" tabindex="-1" aria-labelledby="favoritesModalLabel" aria-hidden="true">

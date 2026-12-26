@@ -169,6 +169,44 @@
     </div>
     {% endif %}
 
+    <!-- Collapsible Not Recognised / Unassigned Text Blocks Area (#2951) -->
+    {% if review_data.unassigned_blocks and review_data.unassigned_blocks.has_unassigned and review_data.unassigned_blocks.blocks %}
+    <div class="review-section-card p-4 mb-4" id="notRecognisedCard" role="region" aria-label="Not recognised resume text blocks">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h6 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-circle-question text-secondary me-2"></i>Not recognised
+            <span class="badge bg-secondary-subtle text-dark border rounded-pill ms-2 px-2 py-1 small">
+              {{ review_data.unassigned_blocks.blocks|length }} block{{ 's' if review_data.unassigned_blocks.blocks|length != 1 else '' }}
+            </span>
+          </h6>
+          <p class="small text-secondary mb-0">{{ review_data.unassigned_blocks.explanation }}</p>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 collapsed"
+                data-bs-toggle="collapse"
+                data-bs-target="#notRecognisedCollapse"
+                aria-expanded="false"
+                aria-controls="notRecognisedCollapse">
+          View unrecognised text
+        </button>
+      </div>
+      <div class="collapse mt-3" id="notRecognisedCollapse">
+        <div class="d-flex flex-column gap-2">
+          {% for block in review_data.unassigned_blocks.blocks %}
+          <div class="p-3 rounded-3 bg-light border">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-semibold text-dark small">{{ block.heading or 'Unassigned block' }}</span>
+              <span class="badge bg-white text-secondary border small">{{ block.reason }}</span>
+            </div>
+            <pre class="mb-0 small text-secondary" style="white-space: pre-wrap; word-break: break-word;">{{ block.text }}</pre>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Validation Error Alert Banner (Hidden by default, shown by JS validation) -->
     <div id="validationErrorAlert" class="alert alert-danger d-none rounded-3 mb-4 p-3 shadow-sm" role="alert">
       <div class="d-flex align-items-center gap-2">

@@ -711,3 +711,19 @@ def validate_output_against_schema(
                     target[leaf] = num
 
     return len(errors) == 0, sanitized, errors
+
+
+def sanitize_untrusted_llm_input(raw_text: str, field_name: str = "document", max_chars: int = 20000) -> str:
+    """Delimit and sanitize untrusted resume/JD text before LLM calls (#2763).
+
+    Strips null bytes, neutralizes closing delimiter tags to prevent breakout,
+    and truncates to `max_chars` so callers can safely embed user text inside
+    `<untrusted_{field_name}>...</untrusted_{field_name}>` blocks.
+    """
+    tag = re.sub(r"[^a-z0-9_]", "_", (field_name or "document").lower()).strip("_") or "document"
+    cleaned = str(raw_text or "").replace("\x00", "")
+    # Neutralize attempts to close the XML-style delimiter tag early.
+    cleaned = re.sub(rf"</\s*untrusted_{re.escape(tag)}\s*>", f"[removed-closing-tag-{tag}]", cleaned, flags=re.IGNORECASE)
+    if max_chars > 0 and len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars]
+    return f"<untrusted_{tag}>\n{cleaned}\n</untrusted_{tag}>"

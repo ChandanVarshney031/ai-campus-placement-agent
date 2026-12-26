@@ -89,6 +89,16 @@ def format_inr_currency(amount: Union[int, float]) -> str:
     return format_inr(val, symbol=True, decimals=0, default="₹0")
 
 
+MIN_SALARY_COMPONENT = 0.0
+MAX_SALARY_COMPONENT = 1_000_000_000.0  # ₹100 Crore
+
+SUPPORTED_SALARY_RANGES: Dict[str, Any] = {
+    "min": MIN_SALARY_COMPONENT,
+    "max": MAX_SALARY_COMPONENT,
+    "description": "Each salary component must be between ₹0 and ₹100 Crore (1,000,000,000).",
+}
+
+
 def parse_and_validate_component(
     val: Any,
     field_name: str,
@@ -97,7 +107,8 @@ def parse_and_validate_component(
 ) -> float:
     """
     Parses and strictly validates a salary component.
-    Rejects negative numbers, non-numeric values, or values exceeding limits.
+    Supported range: 0 <= amount <= 1,000,000,000 (₹100 Crore).
+    Rejects negative numbers, NaN/Inf, non-numeric values, or values exceeding limits.
     """
     if val is None or val == "":
         if required:
@@ -250,6 +261,9 @@ def calculate_single_offer(
         "total_monthly_deductions": total_monthly_deductions,
         "monthly_in_hand": monthly_in_hand,
         "annual_in_hand": annual_in_hand,
+        "recurring_annual_ctc": round(fixed_pay + variable_pay + employer_pf, 2),
+        "one_time_bonus": joining_bonus,
+        "year_1_total_ctc_note": "Year-1 Total CTC includes one-time joining bonus; recurring annual CTC excludes it.",
         # Annual breakdown
         "basic_pay_annual": basic_pay_annual,
         "employee_pf_annual": employee_pf_annual,
@@ -267,6 +281,8 @@ def calculate_single_offer(
             "joining_bonus": format_inr_currency(joining_bonus),
             "employer_pf": format_inr_currency(employer_pf),
             "total_ctc": format_inr_currency(total_ctc),
+            "recurring_annual_ctc": format_inr_currency(fixed_pay + variable_pay + employer_pf),
+            "one_time_bonus": format_inr_currency(joining_bonus),
             "monthly_fixed_gross": format_inr_currency(monthly_fixed_gross),
             "basic_pay_monthly": format_inr_currency(basic_pay_monthly),
             "employee_pf_monthly": format_inr_currency(employee_pf_monthly),
@@ -277,7 +293,51 @@ def calculate_single_offer(
             "annual_in_hand": format_inr_currency(annual_in_hand),
             "taxable_income": format_inr_currency(taxable_income),
             "total_tax_annual": format_inr_currency(total_tax_annual),
-        }
+        },
+        "assumptions_breakdown": [
+            {
+                "name": "Fixed Pay",
+                "type": "configurable",
+                "value": format_inr_currency(fixed_pay),
+                "description": "User-provided annual fixed salary component.",
+            },
+            {
+                "name": "Variable Pay",
+                "type": "configurable",
+                "value": format_inr_currency(variable_pay),
+                "description": "User-provided annual performance/variable bonus.",
+            },
+            {
+                "name": "Joining Bonus",
+                "type": "configurable",
+                "value": format_inr_currency(joining_bonus),
+                "description": "User-provided one-time joining bonus.",
+            },
+            {
+                "name": "Employer PF",
+                "type": "configurable",
+                "value": format_inr_currency(employer_pf),
+                "description": "User-provided employer provident fund contribution.",
+            },
+            {
+                "name": "Standard Deduction",
+                "type": "fixed",
+                "value": format_inr_currency(std_deduction),
+                "description": "Fixed statutory New Tax Regime standard deduction.",
+            },
+            {
+                "name": "Professional Tax",
+                "type": "fixed",
+                "value": format_inr_currency(prof_tax_annual),
+                "description": "Fixed annual state professional tax assumption.",
+            },
+            {
+                "name": "Health & Education Cess",
+                "type": "fixed",
+                "value": format_inr_currency(cess),
+                "description": "Fixed 4% statutory cess on income tax.",
+            },
+        ],
     }
 
 

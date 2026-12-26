@@ -51,9 +51,20 @@
         <p class="text-muted mb-1">
           Build consistency in your placement journey. Every day you practice DSA, analyze resumes, complete mock interviews, or prepare notes keeps your streak alive.
         </p>
-        <div class="small text-secondary" id="streakTimezoneBasis">
-          <i class="fa-regular fa-clock me-1"></i>
-          Streak days are calculated by calendar day in <strong>{{ streak.timezone|default('Asia/Kolkata') }}</strong> (DST-safe, one credit per activity per day).
+        <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary" id="streakTimezoneBasis">
+          <span>
+            <i class="fa-regular fa-clock me-1"></i>
+            Streak days are calculated by calendar day in <strong id="streakActiveTimezoneLabel">{{ streak.timezone|default('Asia/Kolkata') }}</strong> (DST-safe, one credit per activity per day).
+          </span>
+          {% if available_timezones is defined %}
+          <label for="streakTimezoneSelect" class="visually-hidden">Change streak timezone</label>
+          <select id="streakTimezoneSelect" class="form-select form-select-sm d-inline-block w-auto" aria-label="Change streak timezone">
+            {% set current_tz = streak.timezone|default('Asia/Kolkata') %}
+            {% for tz in available_timezones %}
+            <option value="{{ tz.tz_id }}" {% if tz.tz_id == current_tz %}selected{% endif %}>{{ tz.label }}</option>
+            {% endfor %}
+          </select>
+          {% endif %}
         </div>
       </div>
       <div class="col-md-4 text-md-end">
@@ -475,7 +486,49 @@
         </div>
       {% endif %}
     </div>
-  </main>
+    <section class="container my-4" aria-labelledby="examModeHeading">
+    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+      <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 id="examModeHeading" class="h6 fw-bold mb-1">
+            <i class="fa-solid fa-book-open text-info me-2" aria-hidden="true"></i>Semester Exam Mode
+          </h2>
+          <p class="small text-body-secondary mb-0">Pause streak pressure while focusing on semester exams.</p>
+        </div>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="semesterExamModeToggle">
+          <label class="form-check-label small" for="semesterExamModeToggle" id="semesterExamModeLabel">Off</label>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var cb = document.getElementById("semesterExamModeToggle");
+      var lbl = document.getElementById("semesterExamModeLabel");
+      if (!cb || !lbl) return;
+      var KEY = "semester_exam_mode_v1";
+      function render(on) {
+        cb.checked = on;
+        lbl.textContent = on ? "Paused (Exam Mode On)" : "Off";
+      }
+      var saved = false;
+      try { saved = localStorage.getItem(KEY) === "true"; } catch (e) {}
+      render(saved);
+      cb.addEventListener("change", function () {
+        var on = Boolean(cb.checked);
+        try { localStorage.setItem(KEY, String(on)); } catch (e) {}
+        render(on);
+      });
+    })();
+  </script>
+    <section class="container my-3 d-print-none">
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-0">
+      <span><strong>Streak Hub:</strong> Switch to the lightweight streak tracker view.</span>
+      <a href="/streak-tracker" class="btn btn-sm btn-outline-primary rounded-pill px-3">Open Streak Tracker</a>
+    </div>
+  </section>
+</main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>

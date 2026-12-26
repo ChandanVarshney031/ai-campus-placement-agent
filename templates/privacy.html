@@ -229,10 +229,26 @@
           </div>
         </div>
 
-        <!-- Section 8: About This Project -->
+        <!-- Section 8: Anonymized Role & Year Score Benchmarks (#2719) -->
+        <div class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white" id="role-score-benchmark">
+          <h2 class="h5 fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+            <i class="fa-solid fa-chart-area text-primary"></i> 8. Anonymized Role &amp; Year Score Benchmarks
+          </h2>
+          <p class="text-secondary small mb-3">
+            To help candidates understand how an absolute ATS or match score compares within their target role and graduation year cohort, the platform maintains an anonymized score distribution benchmark from opted-in analyses.
+          </p>
+          <ul class="text-secondary small mb-3 ps-3">
+            <li class="mb-2"><strong>Only Aggregate Scores Stored:</strong> Each benchmark record stores solely a numeric integer score (0&ndash;100), normalized target role, graduation year, and one-way cryptographic hashes for deduplication and opt-out removal.</li>
+            <li class="mb-2"><strong>No Resume Content Ever Stored or Displayed:</strong> Resume text, filenames, job descriptions, emails, and names are never stored in or returned by benchmark tables or APIs.</li>
+            <li class="mb-2"><strong>Minimum Cohort Threshold:</strong> Percentiles and distribution statistics appear only once at least <strong>20 opted-in analyses</strong> exist for that role and year cohort.</li>
+            <li class="mb-0"><strong>Student Opt-Out Control:</strong> You may opt out at any time from your <a href="/profile#profileBenchmarkPrivacyCard" class="text-decoration-underline">Profile Settings</a> or directly on the analysis dashboard; opting out immediately removes your anonymized contributions.</li>
+          </ul>
+        </div>
+
+        <!-- Section 9: About This Project -->
         <div class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white">
           <h2 class="h5 fw-bold text-dark mb-3 d-flex align-items-center gap-2">
-            <i class="fa-solid fa-code text-primary"></i> 8. Open Source &amp; Project Scope
+            <i class="fa-solid fa-code text-primary"></i> 9. Open Source &amp; Project Scope
           </h2>
           <p class="text-secondary small mb-0">
             The {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} is an independently maintained, open-source educational project. It is not an enterprise data broker and makes no commercial claims. You can inspect the entire codebase, database schema, and agent pipelines on GitHub at

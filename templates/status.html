@@ -82,6 +82,41 @@
       border-radius: 0.375rem;
       padding: 0.25rem 0.5rem;
     }
+    .uptime-timeline-track {
+      display: flex;
+      align-items: stretch;
+      gap: 3px;
+      height: 22px;
+      width: 100%;
+    }
+    .uptime-slot {
+      flex: 1 1 0;
+      min-width: 4px;
+      border-radius: 3px;
+      background-color: #cbd5e1;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .uptime-slot:hover {
+      transform: scaleY(1.12);
+    }
+    .uptime-slot.slot-operational {
+      background-color: #198754;
+    }
+    .uptime-slot.slot-degraded {
+      background-color: #ffc107;
+    }
+    .uptime-slot.slot-unavailable {
+      background-color: #dc3545;
+    }
+    .uptime-slot.slot-unknown {
+      background-color: #cbd5e1;
+    }
+    .uptime-legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
   </style>
   {% include "_brand_head.html" %}
 </head>
@@ -163,6 +198,117 @@
               <strong id="lastCheckedTime" class="font-monospace">{{ status_data.timestamp[:19].replace('T', ' ') }} UTC</strong>
             </div>
           </div>
+        </div>
+
+        <!-- Reliability & Uptime History Card (#2948) -->
+        {% set hist = status_data.history if status_data.history is defined and status_data.history else none %}
+        {% set overall_24h = hist.overall['24h'] if hist and hist.overall and '24h' in hist.overall else none %}
+        {% set overall_7d = hist.overall['7d'] if hist and hist.overall and '7d' in hist.overall else none %}
+        <div class="card status-card p-3 p-md-4 shadow-sm mb-4" id="uptimeHistoryCard">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">
+                <i class="fa-solid fa-chart-column text-primary me-2"></i>Uptime &amp; Reliability History
+              </h2>
+              <p class="text-secondary small mb-0">
+                Timestamped check history across the last 24 hours and 7 days (retained for {{ hist.retention_days if hist else 14 }} days). Intervals without checks are marked <strong>Unknown</strong>, never Healthy.
+              </p>
+            </div>
+            <div class="d-flex align-items-center gap-3 small text-secondary" id="uptimeLegend">
+              <span class="d-inline-flex align-items-center gap-1"><span class="uptime-legend-swatch bg-success"></span>Operational</span>
+              <span class="d-inline-flex align-items-center gap-1"><span class="uptime-legend-swatch bg-warning"></span>Degraded</span>
+              <span class="d-inline-flex align-items-center gap-1"><span class="uptime-legend-swatch bg-danger"></span>Unavailable</span>
+              <span class="d-inline-flex align-items-center gap-1"><span class="uptime-legend-swatch" style="background-color:#cbd5e1;"></span>Unknown (no checks)</span>
+            </div>
+          </div>
+
+          <div class="row g-3" id="uptimeOverallGrid">
+            <!-- Last 24 Hours -->
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 bg-body-tertiary border h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold small text-body">Last 24 Hours (hourly)</span>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" id="overallUptime24h">
+                    {% if overall_24h and overall_24h.uptime_pct is not none %}
+                      {{ '%.2f'|format(overall_24h.uptime_pct) }}% uptime
+                    {% else %}
+                      Unknown (no checks)
+                    {% endif %}
+                  </span>
+                </div>
+                <div class="uptime-timeline-track mb-2" id="timelineTrack24h" role="img" aria-label="24-hour service health timeline">
+                  {% if overall_24h and overall_24h.timeline %}
+                    {% for slot in overall_24h.timeline %}
+                    <span class="uptime-slot slot-{{ slot.status }}" title="{{ slot.label }}: {{ slot.status|capitalize }} ({{ slot.check_count }} check{{ 's' if slot.check_count != 1 else '' }})"></span>
+                    {% endfor %}
+                  {% endif %}
+                </div>
+                <div class="d-flex justify-content-between small text-secondary" id="uptimeMeta24h">
+                  <span>24h ago</span>
+                  <span>
+                    {% if overall_24h %}
+                      {{ overall_24h.total_checks }} check(s) &bull; {{ overall_24h.unknown_buckets }} gap(s)
+                    {% endif %}
+                  </span>
+                  <span>Now</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Last 7 Days -->
+            <div class="col-md-6">
+              <div class="p-3 rounded-3 bg-body-tertiary border h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold small text-body">Last 7 Days (daily)</span>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" id="overallUptime7d">
+                    {% if overall_7d and overall_7d.uptime_pct is not none %}
+                      {{ '%.2f'|format(overall_7d.uptime_pct) }}% uptime
+                    {% else %}
+                      Unknown (no checks)
+                    {% endif %}
+                  </span>
+                </div>
+                <div class="uptime-timeline-track mb-2" id="timelineTrack7d" role="img" aria-label="7-day service health timeline">
+                  {% if overall_7d and overall_7d.timeline %}
+                    {% for slot in overall_7d.timeline %}
+                    <span class="uptime-slot slot-{{ slot.status }}" title="{{ slot.label }}: {{ slot.status|capitalize }} ({{ slot.check_count }} check{{ 's' if slot.check_count != 1 else '' }})"></span>
+                    {% endfor %}
+                  {% endif %}
+                </div>
+                <div class="d-flex justify-content-between small text-secondary" id="uptimeMeta7d">
+                  <span>7d ago</span>
+                  <span>
+                    {% if overall_7d %}
+                      {{ overall_7d.total_checks }} check(s) &bull; {{ overall_7d.unknown_buckets }} gap(s)
+                    {% endif %}
+                  </span>
+                  <span>Today</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {% if hist and hist.services %}
+          <div class="mt-3 pt-3 border-top">
+            <div class="row g-2 small" id="perServiceUptimeRow">
+              {% for svc_key, svc_label in [('application', 'Application'), ('database', 'Database'), ('ai_integration', 'AI Integration')] %}
+                {% set svc_hist = hist.services.get(svc_key) %}
+                {% if svc_hist %}
+                <div class="col-md-4">
+                  <div class="d-flex justify-content-between align-items-center p-2 rounded bg-body-tertiary border">
+                    <span class="fw-semibold text-body">{{ svc_label }}</span>
+                    <span class="text-secondary" data-svc-uptime="{{ svc_key }}">
+                      24h: <strong>{{ '%.1f'|format(svc_hist['24h'].uptime_pct) ~ '%' if svc_hist['24h'].uptime_pct is not none else 'Unknown' }}</strong>
+                      &bull;
+                      7d: <strong>{{ '%.1f'|format(svc_hist['7d'].uptime_pct) ~ '%' if svc_hist['7d'].uptime_pct is not none else 'Unknown' }}</strong>
+                    </span>
+                  </div>
+                </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
         </div>
 
         <!-- Services Grid Header -->
@@ -466,6 +612,38 @@
           if (aiMode && ai.details && ai.details.mode) {
             aiMode.textContent = ai.details.mode.replace('_', ' ');
           }
+        }
+
+        // 5. Update 24h & 7d Uptime & Timeline
+        if (data.history && data.history.overall) {
+          const updateWindow = (winData, pctId, trackId, metaId, startTxt, endTxt) => {
+            if (!winData) return;
+            const pctEl = document.getElementById(pctId);
+            if (pctEl) {
+              pctEl.textContent = winData.uptime_pct !== null && winData.uptime_pct !== undefined
+                ? Number(winData.uptime_pct).toFixed(2) + "% uptime"
+                : "Unknown (no checks)";
+            }
+            const trackEl = document.getElementById(trackId);
+            if (trackEl && Array.isArray(winData.timeline)) {
+              trackEl.innerHTML = "";
+              winData.timeline.forEach((slot) => {
+                const span = document.createElement("span");
+                span.className = "uptime-slot slot-" + (slot.status || "unknown");
+                span.title = `${slot.label || ""}: ${slot.status || "unknown"} (${slot.check_count || 0} check(s))`;
+                trackEl.appendChild(span);
+              });
+            }
+            const metaEl = document.getElementById(metaId);
+            if (metaEl) {
+              const spans = metaEl.querySelectorAll("span");
+              if (spans.length >= 2) {
+                spans[1].textContent = `${winData.total_checks || 0} check(s) • ${winData.unknown_buckets || 0} gap(s)`;
+              }
+            }
+          };
+          updateWindow(data.history.overall["24h"], "overallUptime24h", "timelineTrack24h", "uptimeMeta24h", "24h ago", "Now");
+          updateWindow(data.history.overall["7d"], "overallUptime7d", "timelineTrack7d", "uptimeMeta7d", "7d ago", "Today");
         }
       }
 

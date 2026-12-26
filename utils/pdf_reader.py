@@ -23,9 +23,12 @@ docx = None
 def _get_pdf_reader_class():
     if PdfReader is not None:
         return PdfReader
-    from PyPDF2 import PdfReader as _PdfReader
+    try:
+        from PyPDF2 import PdfReader as _PdfReader
 
-    return _PdfReader
+        return _PdfReader
+    except ImportError:
+        return None
 
 
 def _get_pdf_read_error_type():
@@ -511,6 +514,147 @@ def validate_resume_text(text: str) -> Tuple[bool, str]:
     return True, ""
 
 
+_SAFE_ANNOTATION_SCHEMES = ("http://", "https://", "mailto:", "tel:")
+
+
+def extract_pdf_uri_annotations(
+    pdf_source: Union[str, bytes, bytearray, io.BytesIO]
+) -> List[Dict[str, Any]]:
+    """
+    Fault-tolerant wrapper returning PDF `/Link` URI annotations paired with
+    their visible display text (`[{"uri": ..., "display_text": ..., "page": ...}]`).
+    Never raises on annotation parsing failures.
+    """
+    try:
+        from utils.pdf_link_inspector import extract_pdf_uri_annotations as _extract_annots
+
+        return _extract_annots(pdf_source)
+    except Exception as exc:
+        logger.warning(f"Non-blocking PDF URI annotation extraction failure: {exc}")
+        return []
+
+
+def format_uri_annotations_for_text(
+    annotations: List[Dict[str, Any]],
+    existing_text: str = "",
+) -> str:
+    """
+    Formats extracted PDF URI annotations (paired with display text) into clean
+    plain-text lines for downstream profile/link checks, skipping duplicates and
+    already-visible URLs.
+    """
+    if not annotations:
+        return ""
+    lowered_existing = (existing_text or "").lower()
+    seen_uris = set()
+    lines: List[str] = []
+
+    for item in annotations:
+        if not isinstance(item, dict):
+            continue
+        uri = str(item.get("uri") or "").strip()
+        if not uri:
+            continue
+        low_uri = uri.lower()
+        if not low_uri.startswith(_SAFE_ANNOTATION_SCHEMES):
+            continue
+        bare_uri = re.sub(r"^https?://(?:www\.)?", "", low_uri).rstrip("/")
+        if low_uri in seen_uris:
+            continue
+        seen_uris.add(low_uri)
+        if low_uri in lowered_existing or (bare_uri and bare_uri in lowered_existing):
+            continue
+        display_text = str(item.get("display_text") or "").strip()
+        if display_text and low_uri not in display_text.lower():
+            lines.append(f"{display_text}: {uri}")
+        else:
+            lines.append(uri)
+
+    return "\n".join(lines)
+
+
+def merge_uri_annotations_into_text(
+    cleaned_text: str,
+    annotations: List[Dict[str, Any]],
+) -> str:
+    """
+    Integrates hidden PDF URI annotations alongside their visible display text
+    in ``cleaned_text`` so header, contact, and profile link checks detect them
+    without duplicating visible URLs or disturbing candidate name extraction.
+    """
+    if not annotations or not cleaned_text:
+        return cleaned_text
+
+    result = cleaned_text
+    seen_uris = set()
+    unmatched_lines: List[str] = []
+
+    for item in annotations:
+        if not isinstance(item, dict):
+            continue
+        uri = str(item.get("uri") or "").strip()
+        if not uri:
+            continue
+        low_uri = uri.lower()
+        if not low_uri.startswith(_SAFE_ANNOTATION_SCHEMES) or low_uri in seen_uris:
+            continue
+        seen_uris.add(low_uri)
+
+        bare_uri = re.sub(r"^https?://(?:www\.)?", "", low_uri).rstrip("/")
+        lowered_result = result.lower()
+        if low_uri in lowered_result or (bare_uri and bare_uri in lowered_result):
+            continue
+
+        display_text = str(item.get("display_text") or "").strip()
+        replaced = False
+        if display_text and len(display_text) >= 2 and low_uri not in display_text.lower():
+            pattern = re.compile(
+                rf"(?<![/@.\w]){re.escape(display_text)}(?![.\w/])",
+                re.IGNORECASE,
+            )
+            new_result, n_subs = pattern.subn(f"{display_text} ({uri})", result, count=1)
+            if n_subs > 0:
+                result = new_result
+                replaced = True
+
+        if not replaced:
+            unmatched_lines.append(f"{display_text}: {uri}" if display_text else uri)
+
+    if unmatched_lines:
+        # Insert after first line (candidate header) or before first section boundary
+        lines = result.splitlines()
+        insert_idx = min(2, len(lines))
+        extra_block = "\n".join(unmatched_lines)
+        lines.insert(insert_idx, extra_block)
+        result = "\n".join(lines).strip()
+
+    return result
+
+
+def extract_pdf_text_and_annotations(
+    pdf_source: Union[str, bytes, bytearray, io.BytesIO]
+) -> Dict[str, Any]:
+    """Extract PDF text alongside structured URI annotation records safely."""
+    raw_bytes = None
+    try:
+        if isinstance(pdf_source, (bytes, bytearray)):
+            raw_bytes = bytes(pdf_source)
+        elif isinstance(pdf_source, io.BytesIO):
+            pos = pdf_source.tell()
+            pdf_source.seek(0)
+            raw_bytes = pdf_source.read()
+            pdf_source.seek(pos)
+        elif isinstance(pdf_source, str) and os.path.exists(pdf_source):
+            with open(pdf_source, "rb") as fh:
+                raw_bytes = fh.read()
+    except Exception:
+        raw_bytes = None
+
+    text = extract_text_from_pdf(raw_bytes if raw_bytes is not None else pdf_source)
+    annotations = extract_pdf_uri_annotations(raw_bytes if raw_bytes is not None else pdf_source)
+    return {"text": text, "uri_annotations": annotations}
+
+
 def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) -> str:
     """
     Extracts and returns text content from a PDF file path or in-memory bytes/BytesIO.
@@ -546,12 +690,19 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
         raise ValueError(type_err)
 
     # Scan uploaded PDF with ClamAV before handing bytes to PyPDF2 (#1812)
+    raw_pdf_bytes: Optional[bytes] = None
     if is_path:
         scan_upload_before_parsing(file_path=pdf_source, filename=pdf_source)
+        try:
+            with open(pdf_source, "rb") as fh:
+                raw_pdf_bytes = fh.read()
+        except Exception:
+            raw_pdf_bytes = None
     else:
         pos = pdf_stream.tell()
         pdf_stream.seek(0)
-        scan_upload_before_parsing(file_bytes=pdf_stream.read(), filename="uploaded.pdf")
+        raw_pdf_bytes = pdf_stream.read()
+        scan_upload_before_parsing(file_bytes=raw_pdf_bytes, filename="uploaded.pdf")
         pdf_stream.seek(pos)
 
     text_content = ""
@@ -560,37 +711,48 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
     pdf_read_error = _get_pdf_read_error_type()
     try:
         logger.info(f"Initiating text extraction from PDF: {source_label}")
-        if isinstance(pdf_stream, io.BytesIO):
-            pdf_stream.seek(0)
-        reader = pdf_reader_cls(pdf_stream)
+        if pdf_reader_cls is not None:
+            if isinstance(pdf_stream, io.BytesIO):
+                pdf_stream.seek(0)
+            reader = pdf_reader_cls(pdf_stream)
 
-        if getattr(reader, "is_encrypted", False):
-            raise PasswordProtectedPDFError()
+            if getattr(reader, "is_encrypted", False):
+                raise PasswordProtectedPDFError()
 
-        num_pages = len(reader.pages)
-        if num_pages == 0:
-            raise ScannedPDFError(
-                message=(
-                    "The PDF file contains no readable pages. "
-                    "Scanned images and empty documents are not supported. "
-                    "Please upload a text-based PDF resume or paste your resume text directly."
-                ),
-                extracted_length=0,
-                min_required=min_chars
-            )
+            num_pages = len(reader.pages)
+            if num_pages == 0:
+                raise ScannedPDFError(
+                    message=(
+                        "The PDF file contains no readable pages. "
+                        "Scanned images and empty documents are not supported. "
+                        "Please upload a text-based PDF resume or paste your resume text directly."
+                    ),
+                    extracted_length=0,
+                    min_required=min_chars
+                )
 
-        if num_pages > MAX_PDF_PAGES:
-            raise ValueError(
-                f"The uploaded PDF contains {num_pages} pages, exceeding the {MAX_PDF_PAGES}-page limit for resumes. "
-                "Please upload a standard concise campus placement resume."
-            )
+            if num_pages > MAX_PDF_PAGES:
+                raise ValueError(
+                    f"The uploaded PDF contains {num_pages} pages, exceeding the {MAX_PDF_PAGES}-page limit for resumes. "
+                    "Please upload a standard concise campus placement resume."
+                )
 
-        pages_text: List[str] = []
-        for page_idx, page in enumerate(reader.pages):
-            page_text = page.extract_text()
-            if page_text:
-                pages_text.append(page_text)
-                text_content += page_text + "\n"
+            pages_text: List[str] = []
+            for page_idx, page in enumerate(reader.pages):
+                page_text = page.extract_text()
+                if page_text:
+                    pages_text.append(page_text)
+                    text_content += page_text + "\n"
+        elif raw_pdf_bytes is not None:
+            if _is_pdf_encryption_error(ValueError("check"), raw_pdf_bytes[:65536]):
+                raise PasswordProtectedPDFError()
+            from utils.pdf_link_inspector import _decode_pdf_bytes_fallback
+
+            _, fallback_text = _decode_pdf_bytes_fallback(raw_pdf_bytes)
+            pages_text = [fallback_text] if fallback_text else []
+            text_content = fallback_text
+        else:
+            raise ValueError("PDF reader is unavailable.")
 
         # Apply artifact normalization (ligatures, hyphenated wraps, bullets, headers) (#645)
         cleaned_text = normalize_resume_text(
@@ -636,6 +798,19 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
                 f"Could not extract sufficient text from PDF: {validation_msg} "
                 "Please upload a readable text-based PDF resume or paste your resume text directly."
             )
+
+        # Extract hidden PDF URI annotations with display text (#2950).
+        # Annotation failures must never block text extraction or analysis.
+        try:
+            annot_source = raw_pdf_bytes if raw_pdf_bytes is not None else pdf_source
+            extracted_annotations = extract_pdf_uri_annotations(annot_source)
+            if extracted_annotations:
+                cleaned_text = merge_uri_annotations_into_text(
+                    cleaned_text,
+                    extracted_annotations,
+                )
+        except Exception as annot_err:
+            logger.warning(f"Non-blocking URI annotation extraction failure for {source_label}: {annot_err}")
 
         # Enforce maximum character boundary to avoid excessive token consumption
         if len(cleaned_text) > MAX_RESUME_TEXT_CHARS:

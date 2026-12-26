@@ -179,8 +179,9 @@
 
           <div class="list-group list-group-flush">
             {% for task in tasks %}
-            <label class="list-group-item d-flex align-items-start px-0 py-2 border-0 bg-transparent cursor-pointer">
+            <label class="list-group-item d-flex align-items-start px-0 py-2 border-0 bg-transparent cursor-pointer" data-checklist-item-key="{{ task.id }}">
               <input class="form-check-input me-3 mt-1 task-checkbox" type="checkbox"
+                     id="task-checkbox-{{ task.id }}"
                      data-cat="{{ category }}" data-task-id="{{ task.id }}"
                      aria-label="Mark task completed: {{ task.task|escape }}"
                      {% if task.completed %}checked{% endif %}>

@@ -322,6 +322,8 @@
       "Be confident explaining your final-year project and your exact contribution.",
       "Revise SQL joins, normalization, and basic OOP concepts thoroughly.",
       "Show flexibility regarding work locations, shifts, and learning new technologies."
+    ]
+  },
   "HCLTech": {
     "company_name": "HCLTech",
     "typical_rounds": [
@@ -342,6 +344,8 @@
       "Prepare clear STAR examples for teamwork and deadline challenges.",
       "Review SDLC phases, Git basics, and debugging workflows.",
       "Answer HR questions honestly with enthusiasm to learn on the job."
+    ]
+  },
   "Deloitte": {
     "company_name": "Deloitte",
     "typical_rounds": [
@@ -363,6 +367,8 @@
       "Brush up on SQL aggregations, window functions, and basic data analysis.",
       "Practice speaking concisely and collaboratively in group discussions.",
       "Highlight adaptability, stakeholder empathy, and ownership in behavioral rounds."
+    ]
+  },
   "Zoho": {
     "company_name": "Zoho",
     "typical_rounds": [

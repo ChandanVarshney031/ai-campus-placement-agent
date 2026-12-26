@@ -68,22 +68,41 @@ def get_captcha_secret_key() -> str:
     return (getattr(config, "CAPTCHA_SECRET_KEY", "") or os.getenv("CAPTCHA_SECRET_KEY", "")).strip()
 
 
+def _is_production_env() -> bool:
+    app_env = str(getattr(config, "APP_ENV", os.getenv("APP_ENV", "production")) or "").strip().lower()
+    return app_env == "production" or os.getenv("VERCEL") == "1"
+
+
 def is_captcha_fail_open() -> bool:
-    """Returns True if verification should fail open when the provider is unreachable."""
+    """Returns True if verification should fail open when the provider is unreachable.
+
+    Always fails closed in production (#2771) to prevent silent CAPTCHA bypass
+    during provider outages or misconfiguration.
+    """
+    configured = False
     try:
         val = current_app.config.get("CAPTCHA_FAIL_OPEN")
         if val is not None:
-            if isinstance(val, bool):
-                return val
-            return str(val).strip().lower() in ("true", "1", "yes")
+            configured = val if isinstance(val, bool) else str(val).strip().lower() in ("true", "1", "yes")
+        else:
+            val = getattr(config, "CAPTCHA_FAIL_OPEN", None)
+            if val is not None:
+                configured = val if isinstance(val, bool) else str(val).strip().lower() in ("true", "1", "yes")
+            else:
+                configured = os.getenv("CAPTCHA_FAIL_OPEN", "false").lower() in ("true", "1", "yes")
     except (RuntimeError, AttributeError):
-        pass
-    val = getattr(config, "CAPTCHA_FAIL_OPEN", None)
-    if val is not None:
-        if isinstance(val, bool):
-            return val
-        return str(val).strip().lower() in ("true", "1", "yes")
-    return os.getenv("CAPTCHA_FAIL_OPEN", "false").lower() in ("true", "1", "yes")
+        val = getattr(config, "CAPTCHA_FAIL_OPEN", None)
+        if val is not None:
+            configured = val if isinstance(val, bool) else str(val).strip().lower() in ("true", "1", "yes")
+        else:
+            configured = os.getenv("CAPTCHA_FAIL_OPEN", "false").lower() in ("true", "1", "yes")
+
+    if configured and _is_production_env():
+        logger.warning(
+            "CAPTCHA_FAIL_OPEN=true is ignored in production (#2771); enforcing fail-closed behavior."
+        )
+        return False
+    return configured
 
 
 def get_captcha_verify_timeout() -> float:
@@ -234,7 +253,14 @@ def verify_captcha_token(token: str, remote_ip: Optional[str] = None) -> Tuple[b
     elif provider == "hcaptcha":
         verify_url = HCAPTCHA_VERIFY_URL
     else:
+        if _is_production_env():
+            logger.warning("CAPTCHA verification called with unsupported/missing provider '%s'; failing closed.", provider)
+            return (False, "Security verification service is temporarily unavailable. Please try again shortly.")
         return (True, None)
+
+    if not secret_key:
+        logger.warning("CAPTCHA secret key is missing for provider '%s'; failing closed.", provider)
+        return (False, "Security verification service is temporarily unavailable. Please try again shortly.")
 
     payload = {
         "secret": secret_key,

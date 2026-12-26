@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Audit Log – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Admin Audit Log</h1>
+      <p class="text-muted small mb-0">
+        Trace who changed what, when, and which record was affected—with secrets and resume content stripped automatically.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/moderation" class="btn btn-outline-secondary btn-sm">Moderation Queue</a>
+      <a href="/admin/users" class="btn btn-outline-secondary btn-sm">User Management</a>
+      <a id="btnExportAuditCsv"
+        href="/admin/audit-log/export.csv?user={{ listing.filters.user|urlencode }}&amp;action={{ listing.filters.action|urlencode }}&amp;record_type={{ listing.filters.record_type|urlencode }}&amp;date_from={{ listing.filters.date_from|urlencode }}&amp;date_to={{ listing.filters.date_to|urlencode }}"
+        class="btn btn-success btn-sm">
+        <i class="fa-solid fa-file-csv me-1" aria-hidden="true"></i>Export CSV
+      </a>
+    </div>
+  </div>
+
+  {% if error_message %}
+  <div class="alert alert-danger" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  <!-- Filter Form -->
+  <form id="auditLogFilterForm" method="GET" action="/admin/audit-log" class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label for="auditFilterUser" class="form-label small fw-semibold">User (Admin or Target ID)</label>
+        <input type="text" id="auditFilterUser" name="user" class="form-control form-control-sm"
+          value="{{ listing.filters.user }}" placeholder="e.g., admin_1 or usr_42">
+      </div>
+      <div class="col-md-3">
+        <label for="auditFilterAction" class="form-label small fw-semibold">Action</label>
+        <select id="auditFilterAction" name="action" class="form-select form-select-sm">
+          <option value="">All Actions</option>
+          {% for act in listing.available_actions %}
+          <option value="{{ act }}" {% if listing.filters.action == act %}selected{% endif %}>{{ act }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="auditFilterDateFrom" class="form-label small fw-semibold">From Date</label>
+        <input type="date" id="auditFilterDateFrom" name="date_from" class="form-control form-control-sm"
+          value="{{ listing.filters.date_from }}">
+      </div>
+      <div class="col-md-2">
+        <label for="auditFilterDateTo" class="form-label small fw-semibold">To Date</label>
+        <input type="date" id="auditFilterDateTo" name="date_to" class="form-control form-control-sm"
+          value="{{ listing.filters.date_to }}">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" id="btnFilterAuditLog" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+        <a href="/admin/audit-log" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  <!-- Entries Table -->
+  <section class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h5 fw-bold mb-0">Audit Events ({{ listing.count }})</h2>
+      <span class="badge bg-light text-secondary border">UTC ISO-8601 Timestamps</span>
+    </div>
+    <div class="card-body p-0">
+      {% if not listing.events %}
+      <div class="p-4 text-center text-muted small">
+        No audit entries match your selected filters.
+      </div>
+      {% else %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0" id="adminAuditTable">
+          <thead class="table-light">
+            <tr>
+              <th>When (UTC)</th>
+              <th>Who (Admin)</th>
+              <th>What (Action)</th>
+              <th>Affected Record</th>
+              <th>Details (Sanitized)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in listing.events %}
+            <tr>
+              <td class="text-nowrap font-monospace">{{ ev.created_at }}</td>
+              <td class="fw-semibold">{{ ev.actor_id }}</td>
+              <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ ev.action }}</span></td>
+              <td>
+                <span class="badge bg-secondary-subtle text-dark">{{ ev.record_type }}</span>
+                <code class="ms-1">{{ ev.record_id }}</code>
+              </td>
+              <td>
+                <div>{{ ev.summary }}</div>
+                {% if ev.metadata_json and ev.metadata_json != '{}' %}
+                <div class="text-muted font-monospace" style="font-size: 0.75rem;">{{ ev.metadata_json }}</div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

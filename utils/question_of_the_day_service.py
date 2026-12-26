@@ -105,12 +105,23 @@ class QuestionOfTheDayService:
                 "explanation": item.get("explanation", ""),
             })
 
-        # 2. Add interview questions (short text / conceptual)
+        # 2. Add interview questions (short text / conceptual), excluding disabled items (#2722)
+        try:
+            from utils.question_edit_history_service import get_all_question_state_overrides
+            q_overrides = get_all_question_state_overrides()
+        except Exception:
+            q_overrides = {}
+
         for item in self._interview_bank:
             q_id = str(item.get("id", f"int_{len(pool)}"))
+            effective_item = dict(item)
+            if q_id in q_overrides:
+                effective_item.update(q_overrides[q_id])
+                if not effective_item.get("is_enabled", True):
+                    continue
             # Outline points become the explanation / model points
-            outlines = item.get("short_answer_outline", [])
-            takeaway = item.get("key_takeaway", "")
+            outlines = effective_item.get("short_answer_outline", [])
+            takeaway = effective_item.get("key_takeaway", "")
             explanation = " ".join(outlines) if outlines else takeaway
             if takeaway and takeaway not in explanation:
                 explanation += f" Key Tip: {takeaway}"
@@ -118,10 +129,10 @@ class QuestionOfTheDayService:
             pool.append({
                 "id": q_id,
                 "type": "text",
-                "category": f"Interview ({str(item.get('category', 'HR')).upper()})",
-                "topic": ", ".join(item.get("tags", ["Interview Prep"])),
-                "difficulty": item.get("difficulty", "Medium"),
-                "question": item.get("question", ""),
+                "category": f"Interview ({str(effective_item.get('category', 'HR')).upper()})",
+                "topic": ", ".join(effective_item.get("tags", ["Interview Prep"])),
+                "difficulty": effective_item.get("difficulty", "Medium"),
+                "question": effective_item.get("question", ""),
                 "options": [],
                 "correct_answer": takeaway or "Demonstrate structured thinking using STAR format.",
                 "explanation": explanation or "Provide a structured, authentic answer addressing key competencies.",

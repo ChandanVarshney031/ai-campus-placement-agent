@@ -123,6 +123,8 @@ def get_job_applications(
     experience_level_filter: Optional[str] = None,
     sort_by: str = "recent",
     sort_dir: str = "asc",
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     db_path: Optional[str] = None,
     include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
@@ -161,6 +163,14 @@ def get_job_applications(
             ):
                 conditions.append("LOWER(experience_level) = LOWER(?)")
                 params.append(experience_level_filter.strip())
+
+            # Inclusive date-range filter (start_date <= application_date <= end_date)
+            if start_date and start_date.strip():
+                conditions.append("application_date >= ?")
+                params.append(start_date.strip())
+            if end_date and end_date.strip():
+                conditions.append("application_date <= ?")
+                params.append(end_date.strip())
 
             from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 

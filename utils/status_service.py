@@ -228,4 +228,23 @@ def get_system_status() -> Tuple[Dict[str, Any], int]:
         },
     }
 
+    try:
+        from utils.status_history_service import (
+            get_status_history_overview,
+            record_system_status_snapshot,
+        )
+
+        record_system_status_snapshot(payload, checked_at=timestamp_utc)
+        payload["history"] = get_status_history_overview()
+    except Exception as hist_err:
+        logger.warning(f"Non-blocking status history tracking error: {hist_err}")
+        payload["history"] = {
+            "retention_days": 14,
+            "overall": {
+                "24h": {"uptime_pct": None, "has_data": False, "timeline": [], "unknown_buckets": 24, "total_buckets": 24},
+                "7d": {"uptime_pct": None, "has_data": False, "timeline": [], "unknown_buckets": 7, "total_buckets": 7},
+            },
+            "services": {},
+        }
+
     return payload, http_code

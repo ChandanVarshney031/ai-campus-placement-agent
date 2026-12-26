@@ -549,6 +549,15 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
 - [ ] `main` ब्रांच के साथ कोई मर्ज विवाद नहीं है
 - [ ] PR विवरण बताता है कि बदलाव क्यों और क्या करता है
 
+## निष्क्रिय (Stale) Issue और Pull Request नीति
+
+नए योगदानकर्ताओं के लिए सक्रिय कार्यों को स्पष्ट रखने हेतु [`.github/workflows/stale.yml`](.github/workflows/stale.yml) प्रतिदिन निर्धारित समय (`cron: "15 3 * * *"`) पर चलता है:
+
+- **30 दिनों की निष्क्रियता**: बिना किसी गतिविधि के 30 दिनों के बाद issues और pull requests पर `stale` लेबल और एक सूचना टिप्पणी जोड़ी जाती है।
+- **स्वचालित सक्रियण**: कोई भी नई टिप्पणी, कमिट या अपडेट `stale` लेबल को अपने आप हटा देता है।
+- **अतिरिक्त 14 दिनों के बाद बंद**: `stale` लेबल के बाद 14 और दिनों तक निष्क्रिय रहने वाले items बंद कर दिए जाते हैं (आवश्यक होने पर उन्हें पुनः खोला जा सकता है)।
+- **छूट वाले लेबल**: `pinned`, `security`, और `good first issue` (issues) तथा `pinned` और `security` (pull requests) लेबल वाले items कभी stale या auto-close नहीं होते।
+
 ## रिलीज़ प्रक्रिया और Semantic Versioning
 
 1. `pyproject.toml` में `[project].version` (`X.Y.Z`) और `CHANGELOG.md` अपडेट करें।

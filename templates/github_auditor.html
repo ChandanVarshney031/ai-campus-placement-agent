@@ -135,7 +135,13 @@ Paste your repository's README.md markdown here to inspect missing sections..." 
                 </div>
             </div>
         </section>
-    </main>
+      <section class="container my-3 d-print-none">
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-0">
+      <span><strong>GitHub Review Hub:</strong> Analyze overall GitHub profile activity and language stats.</span>
+      <a href="/github-analyzer" class="btn btn-sm btn-outline-primary rounded-pill px-3">Open Profile Analyzer</a>
+    </div>
+  </section>
+</main>
 
     <script src="{{ url_for('static', filename='js/github_auditor.js') }}"></script>
 </body>

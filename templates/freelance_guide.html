@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% set guide = state.guide %}
+{% block title %}{{ guide.title }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-laptop-code me-1" aria-hidden="true"></i>Career &amp; Resume Playbook &bull; Reviewed {{ guide.last_reviewed }}
+      </span>
+      <h1 class="h2 fw-bold mb-1">{{ guide.title }}</h1>
+      <p class="text-muted mb-0">{{ guide.subtitle }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/bullet-quantifier" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Quantify Bullets
+      </a>
+      <a href="/history" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>Resume Analyses
+      </a>
+    </div>
+  </div>
+
+  <!-- 4 Playbook Sections -->
+  <section class="mb-4" aria-labelledby="playbookHeading">
+    <h2 class="h4 fw-bold mb-3" id="playbookHeading">Playbook: Clients, Pricing, Contracts &amp; Delivery</h2>
+    <div class="row g-3">
+      {% for sec in guide.guide_sections %}
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm rounded-4 h-100">
+          <div class="card-body d-flex flex-column gap-2">
+            <h3 class="h5 fw-bold mb-0">{{ sec.title }}</h3>
+            <p class="text-secondary small mb-1">{{ sec.summary }}</p>
+            <ul class="small mb-2 ps-3">
+              {% for step in sec.action_steps %}
+              <li class="mb-1">{{ step }}</li>
+              {% endfor %}
+            </ul>
+            <div class="mt-auto p-2 rounded-3 bg-light border small">
+              <strong>Watch out:</strong> {{ sec.pitfall_to_avoid }}
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Resume Template + Worked Example + Interactive Formatter -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="resumeTemplateHeading">
+    <div class="card-header bg-white border-bottom py-3">
+      <h2 class="h4 fw-bold mb-0" id="resumeTemplateHeading">
+        <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Freelance Resume Template &amp; Worked Example
+      </h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="small text-uppercase text-muted fw-semibold mb-1">Recommended Section Heading</div>
+            <div class="font-monospace fw-bold small mb-2">{{ guide.resume_template.section_heading }}</div>
+            <div class="small text-uppercase text-muted fw-semibold mb-1">Entry Header Format</div>
+            <div class="font-monospace small mb-2">{{ guide.resume_template.entry_header_format }}</div>
+            <div class="small text-uppercase text-muted fw-semibold mb-1">Bullet Formula</div>
+            <div class="small">{{ guide.resume_template.bullet_formula }}</div>
+          </div>
+
+          <h3 class="h6 fw-bold mb-2">Worked Example: {{ guide.resume_template.worked_example.scenario }}</h3>
+          <div class="p-3 rounded-3 border bg-white mb-2">
+            <div class="fw-bold small mb-2">{{ guide.resume_template.worked_example.role_header }}</div>
+            <div class="small text-danger fw-semibold mb-1">Weak (Vague):</div>
+            <ul class="small text-muted mb-2 ps-3">
+              {% for b in guide.resume_template.worked_example.before_weak_bullets %}
+              <li>{{ b }}</li>
+              {% endfor %}
+            </ul>
+            <div class="small text-success fw-semibold mb-1">Strong (Outcome-Driven):</div>
+            <ul class="small mb-2 ps-3">
+              {% for b in guide.resume_template.worked_example.after_strong_bullets %}
+              <li>{{ b }}</li>
+              {% endfor %}
+            </ul>
+            <div class="small text-secondary mb-0">
+              <strong>Why it works:</strong> {{ guide.resume_template.worked_example.why_it_works }}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <h3 class="h6 fw-bold mb-2">Draft Your Freelance Resume Entry</h3>
+          <form id="freelanceBulletForm" class="d-flex flex-column gap-2">
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="fgRoleInput" class="form-label small fw-semibold">Role Title <span class="text-danger">*</span></label>
+                <input type="text" id="fgRoleInput" class="form-control form-control-sm" required placeholder="Freelance Web Developer">
+              </div>
+              <div class="col-6">
+                <label for="fgClientInput" class="form-label small fw-semibold">Client Type / Domain <span class="text-danger">*</span></label>
+                <input type="text" id="fgClientInput" class="form-control form-control-sm" required placeholder="Local Physiotherapy Clinic">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="fgDurationInput" class="form-label small fw-semibold">Timeframe</label>
+                <input type="text" id="fgDurationInput" class="form-control form-control-sm" placeholder="Jun 2026 - Jul 2026">
+              </div>
+              <div class="col-6">
+                <label for="fgStackInput" class="form-label small fw-semibold">Tech Stack</label>
+                <input type="text" id="fgStackInput" class="form-control form-control-sm" placeholder="Python, Flask, SQLite">
+              </div>
+            </div>
+            <div>
+              <label for="fgDeliverableInput" class="form-label small fw-semibold">What You Built <span class="text-danger">*</span></label>
+              <input type="text" id="fgDeliverableInput" class="form-control form-control-sm" required placeholder="online appointment and reminder web portal">
+            </div>
+            <div>
+              <label for="fgOutcomeInput" class="form-label small fw-semibold">Verified Outcome / Metric</label>
+              <input type="text" id="fgOutcomeInput" class="form-control form-control-sm" placeholder="handling 180+ monthly bookings and saving 4 hrs/week">
+            </div>
+            <div class="d-flex gap-2 mt-1">
+              <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3">Format Resume Entry</button>
+              <button type="button" id="btnCopyFormattedBlock" class="btn btn-outline-secondary btn-sm rounded-pill px-3" disabled>Copy Result</button>
+            </div>
+          </form>
+          <div class="mt-3">
+            <label for="fgFormattedPreview" class="form-label small fw-semibold">Formatted Output</label>
+            <textarea id="fgFormattedPreview" rows="4" class="form-control form-control-sm font-monospace" readonly placeholder="Fill out the fields above to generate your resume block..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Safety Advice + Interactive Client Safety Checklist -->
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="scamSafetyHeading">
+        <div class="card-header bg-warning-subtle border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0 text-warning-emphasis" id="scamSafetyHeading">
+            <i class="fa-solid fa-shield-halved me-2" aria-hidden="true"></i>{{ guide.safety_advice.title }}
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div class="p-3 rounded-3 bg-light border small">
+            <strong>Unpaid Test Work Boundary:</strong> {{ guide.safety_advice.unpaid_test_work_policy }}
+          </div>
+          <div>
+            <h3 class="h6 fw-bold mb-2">Common Scam &amp; Exploitation Red Flags</h3>
+            <ul class="small mb-0 ps-3">
+              {% for flag in guide.safety_advice.red_flags %}
+              <li class="mb-2">{{ flag }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="safetyChecklistHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="safetyChecklistHeading">
+            <i class="fa-solid fa-list-check text-primary me-2" aria-hidden="true"></i>Client Work Safety Checklist
+          </h2>
+          <span class="badge bg-light text-dark border" id="safetyProgressBadge">
+            {{ state.completed_count }} / {{ state.total_count }} checked
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="d-flex flex-column gap-3">
+            {% for item in state.safety_checklist %}
+            <div class="form-check p-3 rounded-3 bg-light border">
+              <input
+                class="form-check-input ms-0 me-2 freelance-safety-cb"
+                type="checkbox"
+                id="chk_{{ item.id }}"
+                value="{{ item.id }}"
+                {% if item.checked %}checked{% endif %}
+              >
+              <label class="form-check-label small fw-semibold" for="chk_{{ item.id }}">
+                <span class="badge bg-secondary-subtle text-secondary me-1">{{ item.category }}</span>
+                {{ item.label }}
+              </label>
+              <div class="small text-muted mt-1">{{ item.detail }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          <p class="small text-muted mt-3 mb-0">{{ guide.disclaimer }}</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var previewBox = document.getElementById("fgFormattedPreview");
+  var copyBtn = document.getElementById("btnCopyFormattedBlock");
+
+  document.getElementById("freelanceBulletForm").addEventListener("submit", async function (evt) {
+    evt.preventDefault();
+    var resp = await fetch("/api/freelance-guide/format-bullet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({
+        role_title: document.getElementById("fgRoleInput").value,
+        client_context: document.getElementById("fgClientInput").value,
+        duration: document.getElementById("fgDurationInput").value,
+        tech_stack: document.getElementById("fgStackInput").value,
+        deliverable: document.getElementById("fgDeliverableInput").value,
+        outcome: document.getElementById("fgOutcomeInput").value
+      })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (resp.ok && data.formatted_block) {
+      previewBox.value = data.formatted_block;
+      copyBtn.disabled = false;
+    }
+  });
+
+  copyBtn.addEventListener("click", async function () {
+    if (!previewBox.value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(previewBox.value);
+    } else {
+      previewBox.select();
+      document.execCommand("copy");
+    }
+  });
+
+  document.querySelectorAll(".freelance-safety-cb").forEach(function (cb) {
+    cb.addEventListener("change", async function () {
+      var checked = [];
+      document.querySelectorAll(".freelance-safety-cb:checked").forEach(function (el) {
+        checked.push(el.value);
+      });
+      var resp = await fetch("/api/freelance-guide/safety-checklist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ checked_ids: checked })
+      });
+      var data = await resp.json().catch(function () { return {}; });
+      if (resp.ok) {
+        var badge = document.getElementById("safetyProgressBadge");
+        if (badge) {
+          badge.textContent = data.completed_count + " / " + data.total_count + " checked";
+        }
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

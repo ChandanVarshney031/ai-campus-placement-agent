@@ -831,3 +831,41 @@ jobs:
       - name: Run Template Audit Tests
         run: |
           python -m unittest tests/test_template_syntax_and_url_for_2308.py -v
+
+  mutation-testing:
+    name: Mutation Testing (Informational Scoring & Parsing) (#2440)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Run Scoring & Resume Parsing Mutation Suite (Informational)
+        env:
+          FLASK_SECRET_KEY: ci-mutation-testing-secret-key
+          RATE_LIMIT_ENABLED: "false"
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/run_mutation_testing.py \
+            --report mutation-report.json \
+            --markdown mutation-report.md \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Mutation Testing Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-testing-report
+          path: |
+            mutation-report.json
+            mutation-report.md
+          retention-days: 14

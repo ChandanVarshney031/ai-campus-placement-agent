@@ -490,6 +490,18 @@ def interview(analysis_id: str) -> str:
                 min_count=5
             )
 
+        # Deduplicate questions by normalized text so no question repeats within one session
+        seen_q_texts = set()
+        deduped_questions = []
+        for q in flat_questions_list:
+            norm_q = re.sub(r"\s+", " ", str(q.get("question", "")).strip().lower())
+            if norm_q and norm_q not in seen_q_texts:
+                seen_q_texts.add(norm_q)
+                q_copy = dict(q)
+                q_copy["index"] = len(deduped_questions)
+                deduped_questions.append(q_copy)
+        flat_questions_list = deduped_questions
+
         # Apply interviewer style formatting & metadata (#686)
         flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
 
@@ -561,10 +573,41 @@ def interview(analysis_id: str) -> str:
     if interview_session and interview_session.get("completed") and interview_session.get("answers"):
         session_summary = live_interview_agent.calculate_session_summary(interview_session["answers"])
 
+    from utils.voice_preferences_service import get_voice_preferences
+    voice_student_id = str(
+        flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or analysis_record.get("student_id")
+        or "default_student"
+    ).strip()
+    voice_prefs = get_voice_preferences(voice_student_id)
+    from utils.jd_mock_interview_service import MAX_JD_LENGTH
+    from utils.database import get_saved_job_descriptions
+
+    current_sid = _get_current_student_id()
+    try:
+        saved_jds = get_saved_job_descriptions(current_sid) if current_sid else []
+    except Exception:
+        saved_jds = []
+    is_jd_mode = bool(
+        interview_session
+        and any(
+            isinstance(q, dict) and (q.get("jd_mode") or q.get("target_requirement"))
+            for q in (interview_session.get("questions") or [])
+        )
+    )
+    from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+    confidence_timeline = build_confidence_clarity_timeline(
+        (interview_session or {}).get("answers") or []
+    )
+
     return render_template(
         "interview.html",
         interview=interview_session,
         session_summary=session_summary,
+        voice_prefs=voice_prefs,
+        voice_student_id=voice_student_id,
+        confidence_timeline=confidence_timeline,
         analysis_id=analysis_id,
         session_id=session_id,
         active_round=active_round,
@@ -581,7 +624,81 @@ def interview(analysis_id: str) -> str:
         data_ml_summary=data_ml_summary,
         selected_managerial_theme=selected_managerial_theme,
         managerial_summary=managerial_summary,
+        saved_job_descriptions=saved_jds,
+        jd_max_length=MAX_JD_LENGTH,
+        is_jd_mode=is_jd_mode,
     )
+
+
+@interview_bp.route("/interview/<analysis_id>/jd-mode", methods=["POST"])
+@interview_bp.route("/api/interview/<analysis_id>/jd-mode", methods=["POST"])
+def api_start_jd_mock_interview(analysis_id: str):
+    """
+    Creates a Job-Description-targeted mock interview session (8-10 mixed Technical
+    and Behavioral questions referencing JD requirements) after validating length
+    limits and stripping personal contact details before the AI call (#987).
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Parent analysis not found."}), 404
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    from utils.database import get_saved_job_description_by_id
+    from utils.interview_difficulty_service import normalize_difficulty
+    from utils.interviewer_style_service import apply_interviewer_style_to_questions, normalize_style_id
+    from utils.jd_mock_interview_service import JDInterviewError, generate_jd_interview_questions
+
+    student_id = _get_current_student_id() or analysis_record.get("student_id") or ""
+    saved_jd_id = str(payload.get("saved_jd_id") or "").strip()
+    raw_jd = str(payload.get("job_description") or "")
+    role_title = str(payload.get("role_title") or analysis_record.get("target_role") or "Target Role")
+    company_name = str(payload.get("company_name") or analysis_record.get("company_name") or "Target Company")
+
+    if saved_jd_id:
+        saved = get_saved_job_description_by_id(saved_jd_id, student_id)
+        if not saved:
+            return jsonify({"success": False, "error": "Saved job description not found."}), 404
+        raw_jd = str(saved.get("description") or "")
+        role_title = str(saved.get("role_title") or role_title)
+        company_name = str(saved.get("company_name") or company_name)
+
+    difficulty = normalize_difficulty(payload.get("difficulty"))
+    style = normalize_style_id(payload.get("interviewer_style") or flask_session.get("interviewer_style") or "friendly")
+
+    try:
+        generated = generate_jd_interview_questions(
+            job_description=raw_jd,
+            role_title=role_title,
+            company_name=company_name,
+            question_count=payload.get("question_count", 8),
+            difficulty=difficulty,
+        )
+    except JDInterviewError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+    styled_questions = apply_interviewer_style_to_questions(generated["questions"], style)
+    jd_session_id = f"{analysis_id}_jd_{uuid.uuid4().hex[:8]}"
+    create_interview_session(
+        interview_id=jd_session_id,
+        analysis_id=analysis_id,
+        questions_list=styled_questions,
+        interviewer_style=style,
+    )
+    redirect_url = f"/interview/{analysis_id}?session_id={jd_session_id}"
+    return jsonify(
+        {
+            "success": True,
+            "session_id": jd_session_id,
+            "redirect_url": redirect_url,
+            "questions": styled_questions,
+            "question_count": len(styled_questions),
+            "redaction_summary": generated["redaction_summary"],
+            "extracted_requirements": generated["extracted_requirements"],
+        }
+    ), 200
 
 
 @interview_bp.route("/api/interview/managerial-questions", methods=["GET"])
@@ -1002,6 +1119,8 @@ def submit_interview_answer(analysis_id: str):
         except Exception as e_fc:
             logger.warning(f"Could not record interview flashcard for low score: {e_fc}")
 
+        from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+
         result_payload = {
             "evaluation": evaluation_results,
             "bookmark_mastery": bookmark_mastery,
@@ -1020,6 +1139,7 @@ def submit_interview_answer(analysis_id: str):
             "time_display": time_display,
             "elapsed_seconds": elapsed_seconds,
             "word_count": word_count,
+            "confidence_timeline": build_confidence_clarity_timeline(answers_list),
         }
 
         if is_completed:
@@ -1220,6 +1340,36 @@ def api_get_interview_breakdown(session_id: str):
         return jsonify({"status": "error", "message": "Failed to compute performance breakdown."}), 500
 
 
+@interview_bp.route("/api/interview/<session_id>/confidence-timeline", methods=["GET"])
+def api_get_interview_confidence_timeline(session_id: str):
+    """
+    Returns per-answer tone, confidence, clarity, and delivery-energy timeline
+    data for an interview session (#2725).
+    Enforces a minimum of 3 answers before returning timeline chart points.
+    """
+    try:
+        session = get_interview_session(session_id)
+        if not session:
+            return jsonify({"status": "error", "message": "Interview session not found."}), 404
+
+        analysis_id = session.get("analysis_id")
+        if analysis_id:
+            analysis_record = get_analysis(analysis_id)
+            if analysis_record and not _is_student_authorized(analysis_record):
+                return jsonify({"status": "error", "message": "Interview session not found."}), 404
+
+        from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+        timeline = build_confidence_clarity_timeline(session.get("answers", []))
+        return jsonify({
+            "status": "success",
+            "session_id": session_id,
+            **timeline,
+        }), 200
+    except Exception as e:
+        logger.error(f"Error computing confidence timeline for {session_id}: {e}")
+        return jsonify({"status": "error", "message": "Failed to compute confidence timeline."}), 500
+
+
 @interview_bp.route("/api/interview/<session_id>/pause", methods=["POST"])
 def api_pause_interview_session(session_id: str):
     """
@@ -1360,6 +1510,24 @@ def api_evaluate_subject_interview_answer():
         "status": "success",
         "evaluation": eval_res
     }), 200
+
+
+@interview_bp.route("/api/interview/translate-transcript", methods=["POST"])
+def api_translate_interview_transcript():
+    """
+    Translates/normalizes a multi-language or code-mixed (e.g. Hinglish) interview
+    transcript and returns side-by-side 'said vs. meant' comparison with clarity-loss feedback.
+    """
+    from utils.multilingual_transcription_service import analyze_and_translate_transcript
+
+    payload = request.get_json(silent=True) or {}
+    transcript = (payload.get("transcript") or "").strip()
+    source_language = (payload.get("source_language") or "hi-IN").strip()
+    result = analyze_and_translate_transcript(
+        transcript=transcript,
+        source_language=source_language,
+    )
+    return jsonify({"success": True, **result}), 200
 
 
 @interview_bp.route("/api/interview/question/flag", methods=["POST"])
@@ -1708,15 +1876,64 @@ def interview_history_view():
     score progression trends, and directional interview readiness trend predictions.
     """
     from utils.interview_readiness_trend_service import predict_interview_readiness_trend
+    from utils.voice_preferences_service import get_voice_preferences
     student_id = (request.args.get("student_id") or flask_session.get("user_id") or "default_student").strip()
     analytics = get_student_interview_performance_analytics(student_id=student_id)
     readiness_trend = predict_interview_readiness_trend(student_id=student_id)
+    voice_prefs = get_voice_preferences(student_id)
     return render_template(
         "interview_history.html",
         analytics=analytics,
         student_id=student_id,
         readiness_trend=readiness_trend,
+        voice_prefs=voice_prefs,
     )
+
+
+@interview_bp.route("/api/interview/voice-preferences", methods=["GET", "POST", "DELETE"])
+def api_interview_voice_preferences():
+    """
+    Gets, saves, or resets per-student custom filler words and target speaking pace (#2717).
+    Only stores settings; audio and transcripts stay strictly local in the browser.
+    """
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    student_id = str(student_id).strip() or "default_student"
+
+    from utils.voice_preferences_service import (
+        get_voice_preferences,
+        reset_voice_preferences,
+        save_voice_preferences,
+    )
+
+    if request.method == "GET":
+        return jsonify({"success": True, "preferences": get_voice_preferences(student_id)}), 200
+
+    if request.method == "DELETE":
+        return jsonify({"success": True, "reset": True, "preferences": reset_voice_preferences(student_id)}), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    if any(k in payload for k in ("audio", "audio_blob", "audio_data", "transcript")):
+        return jsonify({
+            "success": False,
+            "error": "Audio and transcripts must stay local to the browser and are never accepted by preferences API.",
+        }), 400
+
+    if payload.get("reset") is True or str(payload.get("action") or "").lower() == "reset":
+        return jsonify({"success": True, "reset": True, "preferences": reset_voice_preferences(student_id)}), 200
+
+    saved = save_voice_preferences(
+        student_id=student_id,
+        custom_fillers=payload.get("custom_fillers") or payload.get("customFillers") or [],
+        pace_min_wpm=payload.get("pace_min_wpm") or payload.get("paceMinWpm"),
+        pace_max_wpm=payload.get("pace_max_wpm") or payload.get("paceMaxWpm"),
+    )
+    return jsonify({"success": True, "preferences": saved}), 200
 
 
 @interview_bp.route("/api/interview-history")
@@ -4387,3 +4604,361 @@ def api_placement_qa_report_post(target_type: str, target_id: str):
         return jsonify(ve.to_dict()), 400
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
+
+
+# ---------------------------------------------------------------------------
+# Searchable Interview Question Bank, Edit History & Admin Versioning (#759, #2722)
+# ---------------------------------------------------------------------------
+
+def _is_question_bank_admin() -> bool:
+    """Strict admin check for question editing, disabling, and restoration (#2722)."""
+    admin_key = request.headers.get("X-Admin-Key") or request.args.get("admin_key")
+    if admin_key and admin_key == config.ADMIN_SECRET_KEY:
+        return True
+    user_role = flask_session.get("role") or flask_session.get("user", {}).get("role")
+    return bool(user_role == "admin" or flask_session.get("is_admin"))
+
+
+def _resolve_question_bank_admin_actor(payload: Optional[Dict[str, Any]] = None) -> str:
+    data = payload if isinstance(payload, dict) else {}
+    return str(
+        request.headers.get("X-Admin-Actor")
+        or data.get("admin_id")
+        or flask_session.get("user_id")
+        or flask_session.get("username")
+        or flask_session.get("user", {}).get("email")
+        or "admin"
+    ).strip()
+
+
+@interview_bp.route("/interview/question-bank", methods=["GET"])
+@interview_bp.route("/question-bank", methods=["GET"])
+def view_question_bank():
+    """
+    Renders the searchable interview question bank with tag filters,
+    short answer outlines, session favorites, and admin edit/history links (#759, #2722).
+    Disabled questions are omitted from student practice unless an admin passes include_disabled=true.
+    """
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history_counts
+
+    is_admin = _is_question_bank_admin()
+    include_disabled = is_admin and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip() or None
+    difficulty = request.args.get("difficulty", "").strip() or None
+    role = request.args.get("role", "").strip() or None
+    tag = request.args.get("tag", "").strip() or None
+
+    filtered_questions = question_bank_service.search_and_filter(
+        query=query,
+        category=category,
+        difficulty=difficulty,
+        role=role,
+        tag=tag,
+        include_disabled=include_disabled,
+    )
+
+    filter_options = question_bank_service.get_filter_options()
+    session_favorites = flask_session.get("interview_question_favorites", [])
+    history_counts = get_question_history_counts()
+
+    return render_template(
+        "interview_question_bank.html",
+        questions=filtered_questions,
+        filter_options=filter_options,
+        current_query=query,
+        current_category=category or "all",
+        current_difficulty=difficulty or "all",
+        current_role=role or "all",
+        current_tag=tag or "all",
+        session_favorites=session_favorites,
+        session_favorites_json=json.dumps(session_favorites),
+        total_matching=len(filtered_questions),
+        is_admin=is_admin,
+        include_disabled=include_disabled,
+        history_counts=history_counts,
+    )
+
+
+@interview_bp.route("/interview/question-bank/<question_id>", methods=["GET"])
+def view_question_bank_detail(question_id: str):
+    """
+    Dedicated Question Detail & Edit History page (#2722).
+    Shows the latest question state and full edit/disable/restore history
+    (remaining accessible even when the question is disabled from practice).
+    Admin-only controls are shown only to verified admins.
+    """
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history
+
+    question = question_bank_service.get_question_by_id(question_id, include_disabled=True)
+    history = get_question_history(question_id)
+    if not question and not history:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    if not question and history:
+        question = history[0].get("after") or history[0].get("before") or {"id": question_id}
+
+    return render_template(
+        "question_detail.html",
+        question=question,
+        history=history,
+        is_admin=_is_question_bank_admin(),
+    )
+
+
+@interview_bp.route("/api/interview/question-bank", methods=["GET"])
+def api_get_question_bank():
+    """Returns filtered active questions (disabled questions excluded from practice)."""
+    from utils.question_bank_service import question_bank_service
+
+    is_admin = _is_question_bank_admin()
+    include_disabled = is_admin and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip() or None
+    difficulty = request.args.get("difficulty", "").strip() or None
+    role = request.args.get("role", "").strip() or None
+    tag = request.args.get("tag", "").strip() or None
+
+    filtered_questions = question_bank_service.search_and_filter(
+        query=query,
+        category=category,
+        difficulty=difficulty,
+        role=role,
+        tag=tag,
+        include_disabled=include_disabled,
+    )
+
+    favorites = flask_session.get("interview_question_favorites", [])
+    return jsonify({
+        "success": True,
+        "total": len(filtered_questions),
+        "questions": filtered_questions,
+        "favorites": favorites,
+        "active_filters": {
+            "query": query,
+            "category": category or "all",
+            "difficulty": difficulty or "all",
+            "role": role or "all",
+            "tag": tag or "all",
+        },
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/filters", methods=["GET"])
+def api_get_question_bank_filters():
+    """Returns dynamic filter options for active questions (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    return jsonify({
+        "success": True,
+        "filter_options": question_bank_service.get_filter_options(),
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/<question_id>", methods=["GET"])
+def api_get_question_bank_item(question_id: str):
+    """Retrieves an active practice question by ID (excludes disabled unless admin passes include_disabled=true)."""
+    from utils.question_bank_service import question_bank_service
+
+    include_disabled = (
+        _is_question_bank_admin()
+        and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+    )
+    q = question_bank_service.get_question_by_id(question_id, include_disabled=include_disabled)
+    if not q:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+    favorites = flask_session.get("interview_question_favorites", [])
+    return jsonify({
+        "success": True,
+        "question": q,
+        "is_favorite": q.get("id") in favorites,
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/<question_id>/history", methods=["GET"])
+def api_get_question_bank_history(question_id: str):
+    """Returns full edit/disable/restore history for a question, including disabled ones (#2722)."""
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history
+
+    question = question_bank_service.get_question_by_id(question_id, include_disabled=True)
+    history = get_question_history(question_id)
+    if not question and not history:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    return jsonify({
+        "success": True,
+        "question_id": question_id,
+        "is_enabled": bool(question.get("is_enabled", True)) if question else False,
+        "question": question,
+        "history": history,
+    }), 200
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/edit", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/edit", methods=["POST"])
+def api_admin_edit_question(question_id: str):
+    """Admin-only endpoint to edit a question and record before/after history (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+
+    from utils.question_edit_history_service import edit_question
+
+    try:
+        result = edit_question(
+            question_id=question_id,
+            updates=payload,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        msg = str(ve)
+        status_code = 404 if "not found" in msg.lower() else 400
+        return jsonify({"success": False, "error": msg}), status_code
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/disable", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/disable", methods=["POST"])
+def api_admin_disable_question(question_id: str):
+    """Admin-only endpoint to disable a question without deleting it or its history (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+
+    from utils.question_edit_history_service import disable_question
+
+    try:
+        result = disable_question(
+            question_id=question_id,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 404
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/restore", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/restore", methods=["POST"])
+def api_admin_restore_question(question_id: str):
+    """Admin-only endpoint to restore a disabled question or revert to a previous version (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+    raw_ver = payload.get("target_version")
+    target_version = int(raw_ver) if raw_ver is not None and str(raw_ver).strip() != "" else None
+
+    from utils.question_edit_history_service import restore_question
+
+    try:
+        result = restore_question(
+            question_id=question_id,
+            target_version=target_version,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        msg = str(ve)
+        status_code = 404 if "not found" in msg.lower() else 400
+        return jsonify({"success": False, "error": msg}), status_code
+
+
+@interview_bp.route("/api/interview/question-bank/favorites/toggle", methods=["POST"])
+def api_toggle_question_bank_favorite():
+    """Toggles a question as a session favorite (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    payload = request.get_json(silent=True) or request.form or {}
+    question_id = payload.get("question_id")
+    if not question_id:
+        return jsonify({"success": False, "error": "question_id is required"}), 400
+
+    q = question_bank_service.get_question_by_id(question_id)
+    if not q:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    target_fav = payload.get("favorite")
+    favorites = set(flask_session.get("interview_question_favorites", []))
+
+    if target_fav is None:
+        if question_id in favorites:
+            favorites.remove(question_id)
+            is_fav = False
+        else:
+            favorites.add(question_id)
+            is_fav = True
+    elif bool(target_fav):
+        favorites.add(question_id)
+        is_fav = True
+    else:
+        favorites.discard(question_id)
+        is_fav = False
+
+    flask_session["interview_question_favorites"] = list(favorites)
+    flask_session.modified = True
+
+    return jsonify({
+        "success": True,
+        "question_id": question_id,
+        "is_favorite": is_fav,
+        "total_favorites": len(favorites),
+        "favorites": list(favorites),
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/favorites", methods=["GET"])
+def api_get_question_bank_favorites():
+    """Retrieves active session favorite questions (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    fav_ids = flask_session.get("interview_question_favorites", [])
+    questions = question_bank_service.load_questions()
+    q_map = {q.get("id"): q for q in questions if q.get("id")}
+    fav_questions = [q_map[fid] for fid in fav_ids if fid in q_map]
+
+    return jsonify({
+        "success": True,
+        "count": len(fav_questions),
+        "favorite_ids": fav_ids,
+        "questions": fav_questions,
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/favorites/export", methods=["POST", "GET"])
+def api_export_question_bank_favorites():
+    """Formats favorite questions into Markdown/text for copying (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    payload = request.get_json(silent=True) or request.form or {}
+    custom_ids = payload.get("favorite_ids")
+    fav_ids = custom_ids if isinstance(custom_ids, list) else flask_session.get("interview_question_favorites", [])
+    include_outlines = payload.get("include_outlines", True)
+    if isinstance(include_outlines, str):
+        include_outlines = include_outlines.lower() not in ("false", "0", "no")
+
+    formatted_text = question_bank_service.format_favorites_as_text(
+        favorite_ids=fav_ids,
+        include_outlines=include_outlines,
+    )
+
+    return jsonify({
+        "success": True,
+        "count": len(fav_ids),
+        "formatted_text": formatted_text,
+    }), 200

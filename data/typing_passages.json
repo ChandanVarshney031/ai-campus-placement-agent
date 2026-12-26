@@ -1,0 +1,174 @@
+{
+  "title": "Campus Placement Typing Test Passages",
+  "last_reviewed": "2026-12-24",
+  "passages": [
+    {
+      "id": "short_01",
+      "title": "API Response Status Codes",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Clean REST APIs return clear HTTP status codes. Use 200 for successful reads, 201 when creating new records, 400 for validation failures, and 404 when a requested resource does not exist."
+    },
+    {
+      "id": "short_02",
+      "title": "Git Branch Hygiene",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Always pull the latest main branch before starting feature work. Keep commits small, write clear messages describing why the change exists, and review your diff carefully before opening a pull request."
+    },
+    {
+      "id": "short_03",
+      "title": "SQL Index Trade-Offs",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Database indexes accelerate read queries by avoiding full table scans. However, every extra index adds storage overhead and slows down inserts, updates, and deletes because index pages must stay synchronized."
+    },
+    {
+      "id": "short_04",
+      "title": "Standup Status Update",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Yesterday I resolved the login timeout bug and added unit tests for token expiry. Today I will review the schema migration with the backend team and verify staging deployment logs."
+    },
+    {
+      "id": "short_05",
+      "title": "Input Validation First",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Never trust unvalidated client input in server handlers. Check data types, enforce length limits, reject malformed payloads early, and return helpful error messages without exposing internal stack traces."
+    },
+    {
+      "id": "short_06",
+      "title": "Cache Invalidation Basics",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "In-memory caches cut database load dramatically for frequent read paths. Pair cached entries with conservative expiration times or explicit invalidation hooks so users never act on stale state."
+    },
+    {
+      "id": "short_07",
+      "title": "Keyboard Accessibility Check",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Every interactive button, link, and form control should be reachable using the Tab key alone. Visible focus outlines and clear labels help keyboard and screen-reader users navigate workflows smoothly."
+    },
+    {
+      "id": "short_08",
+      "title": "Time Complexity Comparison",
+      "length_category": "short",
+      "duration_seconds": 30,
+      "text": "Hash maps offer constant average lookup time for exact keys, whereas balanced binary search trees guarantee logarithmic lookups alongside sorted iteration over ranges of values."
+    },
+    {
+      "id": "medium_01",
+      "title": "Customer Incident Summary",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "During peak campus registration hours, payment webhook retries created duplicate ledger entries for four percent of orders. Adding a unique idempotency constraint in PostgreSQL and returning deterministic conflict responses stopped duplicate charges immediately. Afterwards, the engineering team added automated replay tests to ensure future webhook bursts remain safe and idempotent across retries."
+    },
+    {
+      "id": "medium_02",
+      "title": "Debugging Slow Queries",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "When dashboard load times rose above four seconds, profiling showed twelve sequential queries running inside a single loop. Consolidating them into one indexed join and batching student lookups reduced response latency from four thousand milliseconds to under sixty milliseconds. Profiling actual query plans proved far more reliable than guessing which endpoint slowed down."
+    },
+    {
+      "id": "medium_03",
+      "title": "Team Code Review Culture",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Thoughtful code reviews catch subtle edge cases early while spreading architectural context across junior and senior engineers. Reviewers should explain the reasoning behind requested changes, suggest concrete alternatives for tricky branches, and distinguish critical correctness issues from minor formatting preferences so authors feel supported rather than stalled."
+    },
+    {
+      "id": "medium_04",
+      "title": "Campus Drive Preparation Routine",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Consistent daily preparation outperforms cramming the night before an online assessment. Spend thirty minutes revising core data structures, twenty minutes explaining one past project aloud without reading slides, and ten minutes checking edge cases on recent practice problems. Steady weekly repetition builds calm recall under strict interview time limits."
+    },
+    {
+      "id": "medium_05",
+      "title": "Client Follow-Up Message",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Thank you for walking through the operations workflow with our team this afternoon. We have documented the three reporting filters you requested, confirmed the weekly CSV export schedule, and prioritized the permission fix for Friday's release. Please let us know if your finance reviewers need additional sample exports before sign-off."
+    },
+    {
+      "id": "medium_06",
+      "title": "Container Health Probes",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Readiness probes tell a load balancer when a newly started service instance can safely serve user traffic. Unlike liveness checks, which restart hung processes, readiness checks temporarily pause traffic during database migrations or cache warmups. Keeping both endpoints lightweight prevents cascading restarts during brief traffic spikes."
+    },
+    {
+      "id": "medium_07",
+      "title": "Log Hygiene and Privacy",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Application logs are essential for diagnosing production outages, yet dumping raw request headers or payloads risks exposing user tokens and personal phone numbers. Installing a centralized redaction filter across every logger ensures credentials, email addresses, and sensitive query parameters are masked automatically before records leave the application server."
+    },
+    {
+      "id": "medium_08",
+      "title": "Behavioral STAR Storytelling",
+      "length_category": "medium",
+      "duration_seconds": 60,
+      "text": "Recruiters evaluating behavioral answers listen closely for personal ownership and measurable outcomes. Open with one sentence explaining the situation, spend most of your time detailing the specific technical choices you made, and close with concrete numbers showing impact. Avoiding vague team generalizations makes your contribution easy to evaluate."
+    },
+    {
+      "id": "long_01",
+      "title": "Distributed Queue Reliability",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Asynchronous job queues decouple user-facing web requests from slow background tasks such as PDF generation, batch notifications, and archive cleanup. When a worker crashes halfway through a message, visibility timeouts return the job to the queue so another worker can retry it automatically. Because transient network glitches often cause duplicate deliveries, reliable consumers design handlers to be idempotent and move repeatedly failing payloads into a dead-letter queue for manual inspection. Monitoring queue depth alongside oldest message age alerts maintainers long before backlog delays impact end users."
+    },
+    {
+      "id": "long_02",
+      "title": "Designing Fault-Tolerant Assessments",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "High-stakes campus assessment portals must remain responsive when hundreds of students log in during the exact same minute. Serving static assets behind caching headers, keeping database transactions brief, and saving draft answers locally every few seconds protect candidates from losing progress if Wi-Fi flickers mid-test. Clear error banners, keyboard shortcuts that work without a mouse, and plain-language instructions before timers start reduce unnecessary candidate anxiety so results reflect actual skill rather than browser quirks."
+    },
+    {
+      "id": "long_03",
+      "title": "Post-Incident Engineering Review",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "After recovering from a production outage, teams conduct blameless postmortems focused on system weaknesses rather than individual mistakes. A clear timeline documents when alerts fired, what diagnostic commands ran first, and how mitigation restored normal service levels. Each action item assigns a single owner and a realistic due date for adding automated guardrails, tightening test coverage, or clarifying runbook steps. Sharing summaries openly across engineering helps newer teammates learn system boundaries without fear."
+    },
+    {
+      "id": "long_04",
+      "title": "SQLite Backup and Integrity Checks",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Copying a live SQLite database file directly while write-ahead logging is active can produce inconsistent snapshots missing recently committed pages stored in sidecar files. Using SQLite's online backup API copies pages safely alongside concurrent reads without corrupting active transactions. Before replacing a broken production database, operators should copy candidate backups into a temporary file and run an integrity check to verify every table and index page passes cleanly. Automating retention cleanup keeps disk consumption predictable week after week."
+    },
+    {
+      "id": "long_05",
+      "title": "Structured Communication in Operations",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Many campus recruiters include timed typing and written communication checks for analyst, support engineering, and associate product roles. Candidates are often evaluated not only on raw words per minute, but on low correction rates and clean punctuation across numbers, proper nouns, and technical abbreviations. Practicing with realistic workplace passages trains muscle memory for hyphens, colons, percentages, and CamelCase identifiers while keeping posture relaxed and gaze focused on upcoming words rather than individual keys."
+    },
+    {
+      "id": "long_06",
+      "title": "Zero-Trust Secret Management",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Hardcoding API keys or database passwords directly inside repository source files leaves credentials exposed in commit history forever, even if deleted in a later commit. Modern deployment pipelines inject secrets strictly through runtime environment variables, rotate keys regularly without downtime, and run pre-commit scanners to block accidental leaks before pushes reach shared remotes. Separating staging keys from production permissions further limits blast radius if any developer workstation is compromised."
+    },
+    {
+      "id": "long_07",
+      "title": "Evaluating Real System Bottlenecks",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Before rewriting an application module for performance, engineers measure CPU time, memory allocation, network round-trips, and disk latency under realistic load. Premature optimization often complicates readable business logic while leaving the dominant bottleneck completely untouched. Recording baseline p95 latency and verifying improvements against repeatable benchmarks ensures every architectural change delivers measurable gains without trading away maintainability or introducing subtle concurrency defects."
+    },
+    {
+      "id": "long_08",
+      "title": "Clear Technical Documentation Standards",
+      "length_category": "long",
+      "duration_seconds": 120,
+      "text": "Great technical documentation respects the reader's time by separating quickstart commands from deeper architectural explanations and operational runbooks. Every configuration flag should state its default behavior, valid bounds, and failure modes explicitly so new contributors can run verification suites locally on their first attempt. Keeping examples verified in continuous integration ensures setup instructions never silently drift out of date as code evolves."
+    }
+  ]
+}

@@ -106,9 +106,10 @@ class CoordinatorAgent:
         resume_text: str,
         selected_options: Dict[str, Any],
         simple_english: bool = False,
+        response_language: str = "en",
     ) -> Tuple[str, str]:
         """
-        Assemble separated `(system_instruction, user_prompt)` for coordinator calls (#2075).
+        Assemble separated `(system_instruction, user_prompt)` for coordinator calls (#2075, #2953).
         Fixed rules and output schemas stay exclusively in `system_instruction`, while
         resume and job description text are passed only inside delimited data blocks in `user_prompt`.
         """
@@ -117,6 +118,16 @@ class CoordinatorAgent:
         job_description = selected_options.get("job_description") or "Not provided"
         prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
         use_simple = bool(simple_english or selected_options.get("simple_english"))
+        target_lang = (
+            response_language
+            if response_language and response_language != "en"
+            else (
+                selected_options.get("output_language")
+                or selected_options.get("response_language")
+                or response_language
+                or "en"
+            )
+        )
 
         from utils.job_description_limits import (
             JOB_DESCRIPTION_MAX_CHARS,
@@ -141,17 +152,42 @@ class CoordinatorAgent:
             resume_text=encapsulated_resume,
         )
         system_instruction = f"[PromptVersion: {prompt_version}]\n{rendered.system_instruction}"
+        from utils.output_language_settings import apply_output_language_instruction
+        system_instruction = apply_output_language_instruction(system_instruction, target_lang)
         if use_simple:
             from utils.simple_english_settings import apply_simple_english_instruction
             system_instruction = apply_simple_english_instruction(system_instruction, True)
 
         return system_instruction, rendered.user_prompt
 
+    def build_analysis_prompts(
+        self,
+        resume_text: str,
+        company_name: str = "General",
+        job_description: str = "",
+        target_role: str = "Software Development Engineer",
+        response_language: str = "en",
+        simple_english: bool = False,
+    ) -> Tuple[str, str]:
+        """Build `(system_instruction, user_prompt)` with output language directive applied."""
+        return self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options={
+                "company_name": company_name,
+                "target_role": target_role,
+                "job_description": job_description,
+                "output_language": response_language,
+            },
+            simple_english=simple_english,
+            response_language=response_language,
+        )
+
     def _build_coordinator_prompt(
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
         simple_english: bool = False,
+        response_language: str = "en",
     ) -> str:
         """
         Returns the delimited data-only user prompt built by `_build_coordinator_prompt_parts()`.
@@ -160,6 +196,7 @@ class CoordinatorAgent:
             resume_text=resume_text,
             selected_options=selected_options,
             simple_english=simple_english,
+            response_language=response_language,
         )
         return user_prompt
 
@@ -171,6 +208,7 @@ class CoordinatorAgent:
         bypass_cache: bool = False,
         analysis_id: Optional[str] = None,
         simple_english: bool = False,
+        response_language: str = "en",
     ) -> Dict[str, Any]:
         """
         Executes the multi-agent evaluation:
@@ -206,10 +244,16 @@ class CoordinatorAgent:
         )
 
         use_simple = bool(simple_english or options.get("simple_english"))
+        target_lang = (
+            response_language
+            if response_language and response_language != "en"
+            else (options.get("output_language") or options.get("response_language") or "en")
+        )
         system_instruction, prompt = self._build_coordinator_prompt_parts(
             resume_text=resume_text,
             selected_options=options,
             simple_english=use_simple,
+            response_language=target_lang,
         )
         raw_result = generate_structured_json(
             prompt=prompt,
@@ -328,10 +372,10 @@ class CoordinatorAgent:
         prompt_template_name = rendered_prompt.name
         secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
         try:
-            from utils.i18n import get_ai_language_instruction
-            lang_directive = get_ai_language_instruction(response_language)
-            if lang_directive:
-                secure_system_instruction = secure_system_instruction + "\n" + lang_directive
+            from utils.output_language_settings import apply_output_language_instruction
+            secure_system_instruction = apply_output_language_instruction(
+                secure_system_instruction, response_language
+            )
         except Exception:
             pass
         if simple_english:
@@ -632,6 +676,7 @@ class CoordinatorAgent:
         selected_options: Optional[Dict[str, Any]] = None,
         bypass_cache: bool = False,
         analysis_id: Optional[str] = None,
+        response_language: str = "en",
     ) -> Dict[str, Any]:
         """
         Runs placement analysis using streaming Gemini AI responses (#764).
@@ -681,6 +726,22 @@ class CoordinatorAgent:
         prompt_version = rendered_prompt.version
         prompt_template_name = rendered_prompt.name
         secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
+        try:
+            stream_lang = (
+                response_language
+                if response_language and response_language != "en"
+                else (
+                    (selected_options or {}).get("output_language")
+                    or (selected_options or {}).get("response_language")
+                    or "en"
+                )
+            )
+            from utils.output_language_settings import apply_output_language_instruction
+            secure_system_instruction = apply_output_language_instruction(
+                secure_system_instruction, stream_lang
+            )
+        except Exception:
+            pass
 
         completed_sections: Dict[str, Any] = {}
         section_status: Dict[str, str] = {
@@ -724,10 +785,16 @@ class CoordinatorAgent:
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
         use_simple = bool(simple_english or options.get("simple_english"))
+        target_lang = (
+            response_language
+            if response_language and response_language != "en"
+            else (options.get("output_language") or options.get("response_language") or "en")
+        )
         system_instruction, prompt = self._build_coordinator_prompt_parts(
             resume_text=resume_text,
             selected_options=options,
             simple_english=use_simple,
+            response_language=target_lang,
         )
         raw_result = generate_structured_json(
             prompt=prompt,

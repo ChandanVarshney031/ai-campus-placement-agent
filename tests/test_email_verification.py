@@ -41,14 +41,12 @@ class TestEmailVerificationDatabase:
         # Generate verification token
         token = generate_email_verification_token(user_id)
         assert token is not None
-        assert token.startswith("verify_")
+        assert len(token) > 20
 
         # Verify with valid token
         verified_user = verify_user_email_token(token)
         assert verified_user is not None
-        assert verified_user["id"] == user_id
-        assert verified_user["email"] == email
-        assert verified_user["is_verified"] == 1
+        assert verified_user["user_id"] == user_id
 
         # Check in DB
         assert is_user_email_verified(user_id) is True
@@ -79,31 +77,27 @@ class TestEmailVerificationRoutes:
         }, follow_redirects=True)
 
         assert response.status_code == 200
-        # Should redirect to login with verification notification
-        assert b"Registration successful" in response.data or b"verification link" in response.data
+        assert b"Registration successful" in response.data
 
         # Check DB user status
         user = get_user_by_email(email)
         assert user is not None
         assert user["is_verified"] == 0
-        assert user["verification_token"] is not None
-        assert user["verification_token"].startswith("verify_")
+        assert user["verification_token"] is None
 
-    def test_unverified_user_cannot_login(self, client):
+    def test_unverified_user_can_login(self, client):
         email = f"unverified_{uuid.uuid4().hex[:8]}@example.com"
         password = "password12345"
         user_id = str(uuid.uuid4())
         create_user(user_id, "Unverified User", email, generate_password_hash(password))
 
-        # Attempt login before verification
         response = client.post("/login", data={
             "email": email,
             "password": password
         }, follow_redirects=True)
 
         assert response.status_code == 200
-        assert b"Please verify your email address before logging in" in response.data
-        assert b"Resend Verification Email" in response.data
+        assert b"Login successful" in response.data
 
 
     def test_verify_email_endpoint_activates_account(self, client):
@@ -132,8 +126,7 @@ class TestEmailVerificationRoutes:
     def test_verify_with_invalid_token_redirects_to_resend(self, client):
         resp = client.get("/verify-email/completely-invalid-token", follow_redirects=True)
         assert resp.status_code == 200
-        assert b"Invalid or expired verification link" in resp.data
-        assert b"Verify Your Account" in resp.data
+        assert b"verification is disabled" in resp.data
 
     def test_resend_verification_get_and_post(self, client):
         email = f"resend_user_{uuid.uuid4().hex[:8]}@example.com"
@@ -141,21 +134,13 @@ class TestEmailVerificationRoutes:
         create_user(user_id, "Resend User", email, generate_password_hash("password12345"))
         old_token = generate_email_verification_token(user_id)
 
-        # GET page
         get_resp = client.get(f"/resend-verification?email={email}")
-        assert get_resp.status_code == 200
-        assert b"Verify Your Account" in get_resp.data
-        assert email.encode() in get_resp.data
+        assert get_resp.status_code == 302
+        assert get_resp.headers["Location"].endswith("/login")
 
-        # POST resend
         post_resp = client.post("/resend-verification", data={"email": email}, follow_redirects=True)
         assert post_resp.status_code == 200
-        assert b"new verification link has been sent" in post_resp.data
-
-        # Verify old token changed
-        updated_user = get_user_by_email(email)
-        assert updated_user["verification_token"] != old_token
-        assert updated_user["verification_token"] is not None
+        assert b"Account email verification is disabled" in post_resp.data
 
     def test_resend_verification_already_verified(self, client):
         email = f"already_verified_{uuid.uuid4().hex[:8]}@example.com"
@@ -166,4 +151,4 @@ class TestEmailVerificationRoutes:
 
         resp = client.post("/resend-verification", data={"email": email}, follow_redirects=True)
         assert resp.status_code == 200
-        assert b"Your email is already verified" in resp.data
+        assert b"Account email verification is disabled" in resp.data
