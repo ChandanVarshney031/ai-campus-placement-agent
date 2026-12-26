@@ -811,7 +811,8 @@ def job_applications_tracker():
                     company_name=company,
                     role_title=role,
                     applied_date=app_date or "Today",
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Error sending application creation email: {mail_err}")
@@ -931,7 +932,8 @@ def api_update_application_status(app_id: str):
                     previous_status=previous_status or "Previous Stage",
                     new_status=new_status,
                     notes=payload.get("notes") or request.form.get("notes"),
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Failed to dispatch application status change email: {mail_err}")

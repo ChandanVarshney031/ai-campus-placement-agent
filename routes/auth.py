@@ -2274,6 +2274,38 @@ def api_update_notification_preferences():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@auth_bp.route("/api/notifications/quiet-hours", methods=["GET", "PUT", "POST"])
+def api_user_notification_quiet_hours():
+    """Retrieve or update per-user timezone-aware quiet hours and defer/drop rules (#2947)."""
+    from utils.notification_policy_service import (
+        get_quiet_hours_settings,
+        update_quiet_hours_settings,
+    )
+
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    if request.method == "GET":
+        return jsonify({"success": True, "quiet_hours": get_quiet_hours_settings(user_id)}), 200
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        updated = update_quiet_hours_settings(
+            user_id,
+            quiet_hours_enabled=payload.get("quiet_hours_enabled") if "quiet_hours_enabled" in payload else None,
+            quiet_start=payload.get("quiet_start") if "quiet_start" in payload else None,
+            quiet_end=payload.get("quiet_end") if "quiet_end" in payload else None,
+            timezone_id=payload.get("timezone_id") if "timezone_id" in payload else None,
+            deadlines_quiet_action=payload.get("deadlines_quiet_action") if "deadlines_quiet_action" in payload else None,
+            streak_quiet_action=payload.get("streak_quiet_action") if "streak_quiet_action" in payload else None,
+            system_quiet_action=payload.get("system_quiet_action") if "system_quiet_action" in payload else None,
+        )
+        return jsonify({"success": True, "quiet_hours": updated}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
 @auth_bp.route("/api/notifications/preferences/master-toggle", methods=["POST"])
 def api_toggle_master_notifications():
     """Turn all notifications on or off simultaneously for the student."""
@@ -2305,6 +2337,7 @@ def notification_preferences_view():
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
+    from utils.notification_policy_service import COMMON_TIMEZONES
     from utils.notification_preferences_manager import get_student_preferences
     from utils.web_push_service import (
         get_push_preferences,
@@ -2320,6 +2353,8 @@ def notification_preferences_view():
         "notification_preferences.html",
         preferences_data=prefs,
         push_prefs=push_prefs,
+        quiet_hours=prefs.get("quiet_hours", {}),
+        available_timezones=COMMON_TIMEZONES,
         vapid_public_key=vapid["public_key"],
         vapid_configured=vapid["configured"],
         push_device_count=len(subs),

@@ -33,22 +33,54 @@
             <div class="row g-3 align-items-end">
                 <div class="col-md-3">
                     <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="quietHoursToggle" {% if push_prefs is defined and push_prefs.quiet_hours_enabled %}checked{% endif %}>
+                        <input class="form-check-input" type="checkbox" id="quietHoursToggle" {% if (quiet_hours is defined and quiet_hours.quiet_hours_enabled) or (push_prefs is defined and push_prefs.quiet_hours_enabled) %}checked{% endif %}>
                         <label class="form-check-label fw-semibold" for="quietHoursToggle">Quiet Hours</label>
                     </div>
-                    <div class="small text-muted">Pause push alerts overnight.</div>
+                    <div class="small text-muted">Suppress alerts during sleep hours in your timezone.</div>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label for="quietStartInput" class="form-label small fw-semibold mb-1">Quiet Start</label>
-                    <input type="time" class="form-control form-control-sm" id="quietStartInput" value="{{ push_prefs.quiet_start if push_prefs is defined else '22:00' }}">
+                    <input type="time" class="form-control form-control-sm" id="quietStartInput" value="{{ quiet_hours.quiet_start if quiet_hours is defined and quiet_hours.quiet_start else (push_prefs.quiet_start if push_prefs is defined else '22:00') }}">
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label for="quietEndInput" class="form-label small fw-semibold mb-1">Quiet End</label>
-                    <input type="time" class="form-control form-control-sm" id="quietEndInput" value="{{ push_prefs.quiet_end if push_prefs is defined else '07:00' }}">
+                    <input type="time" class="form-control form-control-sm" id="quietEndInput" value="{{ quiet_hours.quiet_end if quiet_hours is defined and quiet_hours.quiet_end else (push_prefs.quiet_end if push_prefs is defined else '07:00') }}">
+                </div>
+                <div class="col-md-2">
+                    <label for="quietTimezoneSelect" class="form-label small fw-semibold mb-1">Timezone</label>
+                    <select class="form-select form-select-sm" id="quietTimezoneSelect">
+                        {% set active_qtz = quiet_hours.timezone_id if quiet_hours is defined and quiet_hours.timezone_id else 'UTC' %}
+                        {% for tz in (available_timezones if available_timezones is defined else [{'tz_id': 'UTC', 'label': 'UTC'}, {'tz_id': 'Asia/Kolkata', 'label': 'Asia/Kolkata'}]) %}
+                        <option value="{{ tz.tz_id }}" {% if tz.tz_id == active_qtz %}selected{% endif %}>{{ tz.label }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
                 <div class="col-md-3 d-flex gap-2">
                     <button type="button" class="btn btn-outline-primary btn-sm flex-grow-1" id="saveQuietHoursBtn">Save Quiet Hours</button>
                     <button type="button" class="btn btn-outline-danger btn-sm" id="unsubscribePushBtn" title="Unsubscribe all devices">Unsubscribe</button>
+                </div>
+            </div>
+            <div class="row g-2 mt-2 pt-2 border-top small text-muted">
+                <div class="col-md-4">
+                    <label for="deadlinesQuietAction" class="form-label mb-1 fw-semibold">Deadlines during quiet hours</label>
+                    <select class="form-select form-select-sm" id="deadlinesQuietAction">
+                        <option value="defer" {% if not quiet_hours is defined or quiet_hours.deadlines_quiet_action != 'drop' %}selected{% endif %}>Defer until quiet hours end (Default)</option>
+                        <option value="drop" {% if quiet_hours is defined and quiet_hours.deadlines_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="streakQuietAction" class="form-label mb-1 fw-semibold">Streak reminders during quiet hours</label>
+                    <select class="form-select form-select-sm" id="streakQuietAction">
+                        <option value="defer" {% if not quiet_hours is defined or quiet_hours.streak_quiet_action != 'drop' %}selected{% endif %}>Defer unless past midnight (Default)</option>
+                        <option value="drop" {% if quiet_hours is defined and quiet_hours.streak_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="systemQuietAction" class="form-label mb-1 fw-semibold">System messages during quiet hours</label>
+                    <select class="form-select form-select-sm" id="systemQuietAction">
+                        <option value="drop" {% if not quiet_hours is defined or quiet_hours.system_quiet_action != 'defer' %}selected{% endif %}>Drop routine notices (Default)</option>
+                        <option value="defer" {% if quiet_hours is defined and quiet_hours.system_quiet_action == 'defer' %}selected{% endif %}>Defer until quiet hours end</option>
+                    </select>
                 </div>
             </div>
             <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top small text-muted">
@@ -317,25 +349,49 @@ document.addEventListener("DOMContentLoaded", () => {
     saveQuietBtn?.addEventListener("click", async () => {
         try {
             const tzOffset = -(new Date().getTimezoneOffset());
-            const res = await fetch("/api/push/preferences", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
-                },
-                body: JSON.stringify({
-                    push_enabled: Boolean(pushToggle?.checked),
-                    quiet_hours_enabled: Boolean(quietToggle?.checked),
-                    quiet_start: quietStart?.value || "22:00",
-                    quiet_end: quietEnd?.value || "07:00",
-                    timezone_offset_minutes: tzOffset
+            const tzId = document.getElementById("quietTimezoneSelect")?.value || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+            const qEnabled = Boolean(quietToggle?.checked);
+            const qStart = quietStart?.value || "22:00";
+            const qEnd = quietEnd?.value || "07:00";
+
+            const [pushResp, policyResp] = await Promise.all([
+                fetch("/api/push/preferences", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+                    },
+                    body: JSON.stringify({
+                        push_enabled: Boolean(pushToggle?.checked),
+                        quiet_hours_enabled: qEnabled,
+                        quiet_start: qStart,
+                        quiet_end: qEnd,
+                        timezone_offset_minutes: tzOffset
+                    })
+                }),
+                fetch("/api/notifications/quiet-hours", {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+                    },
+                    body: JSON.stringify({
+                        quiet_hours_enabled: qEnabled,
+                        quiet_start: qStart,
+                        quiet_end: qEnd,
+                        timezone_id: tzId,
+                        deadlines_quiet_action: document.getElementById("deadlinesQuietAction")?.value || "defer",
+                        streak_quiet_action: document.getElementById("streakQuietAction")?.value || "defer",
+                        system_quiet_action: document.getElementById("systemQuietAction")?.value || "drop"
+                    })
                 })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                setPushFeedback("Quiet hours saved.");
+            ]);
+            const pushData = await pushResp.json();
+            const policyData = await policyResp.json();
+            if (pushResp.ok && policyResp.ok && pushData.success && policyData.success) {
+                setPushFeedback("Quiet hours & timezone policy saved.");
             } else {
-                setPushFeedback(data.error || "Failed to save quiet hours.", true);
+                setPushFeedback((policyData && policyData.error) || (pushData && pushData.error) || "Failed to save quiet hours.", true);
             }
         } catch (err) {
             setPushFeedback("Error saving quiet hours.", true);

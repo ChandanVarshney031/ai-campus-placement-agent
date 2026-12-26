@@ -1773,6 +1773,27 @@ def api_send_interview_reminder():
     if not prefs.get("email_enabled") or not prefs.get("notify_interview_reminder"):
         return jsonify({"success": False, "message": "Email notifications are disabled in user settings."}), 200
 
+    from utils.notification_policy_service import evaluate_notification_delivery
+
+    policy = evaluate_notification_delivery(
+        student_id,
+        category="interview_reminders",
+        channel="email",
+        defer_payload={
+            "company_name": company_name,
+            "round_type": round_type,
+            "scheduled_time": scheduled_time,
+        },
+    )
+    if not policy["allowed"]:
+        return jsonify({
+            "success": False,
+            "action": policy["action"],
+            "reason": policy["reason"],
+            "deliver_after_utc": policy.get("deliver_after_utc"),
+            "message": f"Notification {policy['action']} ({policy['reason']}).",
+        }), 200
+
     recipient_email = prefs.get("email") or payload.get("email") or f"{student_id}@student.campus.edu"
     sent = email_service.send_interview_reminder_email(
         recipient_email=recipient_email,

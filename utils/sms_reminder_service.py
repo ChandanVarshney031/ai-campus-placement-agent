@@ -603,6 +603,8 @@ def send_sms_reminder(
     student_id: str,
     reminder_type: str,
     message_text: str,
+    category: Optional[str] = None,
+    now_dt: Optional[Any] = None,
     db_path: Optional[str] = None,
     provider_sender: Optional[Callable[[str, str], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
@@ -611,7 +613,8 @@ def send_sms_reminder(
       1. A provider is configured (`is_sms_feature_enabled()`),
       2. The student's phone number is verified (`is_verified=True`),
       3. The student is currently opted in and not unsubscribed (`opted_in=True`),
-      4. The requested `reminder_type` ('deadline' | 'interview') is enabled.
+      4. The requested `reminder_type` ('deadline' | 'interview') and category preference
+         are enabled and the student is outside quiet hours in their timezone.
     Never logs the plaintext phone number.
     """
     if not is_sms_feature_enabled(provider_sender=provider_sender):
@@ -622,6 +625,30 @@ def send_sms_reminder(
         raise SmsReminderError("reminder_type must be 'deadline' or 'interview'.")
 
     owner = str(student_id or "").strip()
+    policy_category = category or ("deadlines" if rtype == "deadline" else "interview_reminders")
+
+    try:
+        from utils.notification_policy_service import evaluate_notification_delivery
+
+        decision = evaluate_notification_delivery(
+            owner,
+            category=policy_category,
+            channel="sms",
+            now_dt=now_dt,
+            defer_payload={"reminder_type": rtype, "message_text": str(message_text or "")},
+            db_path=db_path,
+        )
+        if not decision["allowed"]:
+            return {
+                "sent": False,
+                "reason": decision["reason"],
+                "action": decision["action"],
+                "deferred_id": decision.get("deferred_id"),
+                "deliver_after_utc": decision.get("deliver_after_utc"),
+            }
+    except Exception as policy_err:
+        logger.warning("SMS notification policy fallback warning for %s: %s", owner, policy_err)
+
     conn = _get_db_connection(db_path=db_path)
     try:
         row = conn.execute(

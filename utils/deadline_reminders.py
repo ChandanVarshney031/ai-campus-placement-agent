@@ -486,7 +486,7 @@ def send_upcoming_deadline_reminders(
             }
         )
 
-        # Check student notification preferences
+        # Check student notification preferences & per-user category / timezone quiet hours (#2947)
         deadline_pref = get_student_deadline_preferences(sid)
         email_pref = get_email_notification_preferences(sid)
 
@@ -499,6 +499,33 @@ def send_upcoming_deadline_reminders(
             logger.info(f"Skipping deadline email for student '{sid}': reminders turned off in preferences.")
             skipped_count += 1
             continue
+
+        try:
+            from utils.notification_policy_service import evaluate_notification_delivery
+
+            policy_decision = evaluate_notification_delivery(
+                sid,
+                category="deadlines",
+                channel="email",
+                now_dt=ref_now,
+                defer_payload={
+                    "reminder_id": rem_id,
+                    "title": title,
+                    "company_name": comp,
+                    "deadline_date": d_str,
+                    "days_remaining": days_remaining,
+                },
+            )
+            if not policy_decision["allowed"]:
+                logger.info(
+                    "Suppressing deadline email for student '%s' (%s).",
+                    sid,
+                    policy_decision["reason"],
+                )
+                skipped_count += 1
+                continue
+        except Exception as policy_err:
+            logger.warning(f"Policy check warning for deadline reminder {rem_id}: {policy_err}")
 
         # Resolve destination email address and candidate name
         user_info = get_user_by_id(sid)

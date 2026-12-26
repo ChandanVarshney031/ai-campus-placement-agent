@@ -13,12 +13,40 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from utils.database import get_db_connection
+from utils.notification_policy_service import (
+    ensure_notification_policy_tables,
+    get_quiet_hours_settings,
+    is_category_channel_enabled,
+    normalize_notification_category,
+    update_quiet_hours_settings,
+)
 from utils.utc_datetime import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
 # Canonical notification categories and descriptions
 NOTIFICATION_CATEGORIES = {
+    "deadlines": {
+        "title": "Application & Interview Deadlines",
+        "description": "Alerts for upcoming application cutoffs, drive registration closes, and interview deadlines.",
+        "default_enabled": True,
+        "default_email": True,
+        "default_in_app": True,
+    },
+    "streak_reminders": {
+        "title": "Daily Streak & Practice Reminders",
+        "description": "Gentle daily reminders when your preparation streak is at risk before local midnight.",
+        "default_enabled": True,
+        "default_email": True,
+        "default_in_app": True,
+    },
+    "system_messages": {
+        "title": "System Messages & Advisories",
+        "description": "Platform updates, parser notices, and general account messages (critical security alerts are always sent).",
+        "default_enabled": True,
+        "default_email": True,
+        "default_in_app": True,
+    },
     "application_status_updates": {
         "title": "Application Status Updates",
         "description": "Receive immediate alerts when your job application advances, changes stage, or is reviewed.",
@@ -82,6 +110,7 @@ def init_notification_preferences_table() -> None:
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_notif_pref_user ON student_notification_preferences(user_id)"
         )
+        ensure_notification_policy_tables(cursor)
         conn.commit()
     finally:
         conn.close()
@@ -157,6 +186,7 @@ def get_student_preferences(user_id: Any) -> Dict[str, Any]:
             "master_toggle_all": not has_any_disabled,
             "available_frequencies": sorted(list(VALID_FREQUENCIES)),
             "total_categories": len(NOTIFICATION_CATEGORIES),
+            "quiet_hours": get_quiet_hours_settings(user_str),
         }
     finally:
         conn.close()
@@ -216,6 +246,7 @@ def update_student_preferences(
                 ),
             )
 
+        ensure_notification_policy_tables(cursor)
         conn.commit()
     finally:
         conn.close()
@@ -248,6 +279,7 @@ def set_master_notification_toggle(user_id: Any, enabled: bool) -> Dict[str, Any
                 """,
                 (user_str, cat_id, flag, flag, flag, now_str),
             )
+        ensure_notification_policy_tables(cursor)
         conn.commit()
     finally:
         conn.close()
@@ -263,42 +295,9 @@ def is_notification_allowed(
     """
     Check if a notification of a given category and channel should be sent to the user.
     """
-    if category not in NOTIFICATION_CATEGORIES:
+    canonical = normalize_notification_category(category)
+    if canonical not in NOTIFICATION_CATEGORIES:
         return True
 
     init_notification_preferences_table()
-    user_str = str(user_id)
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT enabled, email_enabled, in_app_enabled
-            FROM student_notification_preferences
-            WHERE user_id = ? AND category = ?
-            """,
-            (user_str, category),
-        )
-        row = cursor.fetchone()
-        if not row:
-            # Fallback to category defaults
-            default_meta = NOTIFICATION_CATEGORIES[category]
-            if not default_meta["default_enabled"]:
-                return False
-            if channel == "email":
-                return default_meta["default_email"]
-            elif channel == "in_app":
-                return default_meta["default_in_app"]
-            return True
-
-        if not bool(row["enabled"]):
-            return False
-
-        if channel == "email":
-            return bool(row["email_enabled"])
-        elif channel == "in_app":
-            return bool(row["in_app_enabled"])
-
-        return True
-    finally:
-        conn.close()
+    return is_category_channel_enabled(str(user_id), canonical, channel=channel)

@@ -656,13 +656,25 @@ def dispatch_skill_refresh_reminders(
             student_name = str((user_info and user_info.get("name")) or sid)
             if recipient_email and "@" in recipient_email:
                 try:
-                    ok = email_svc.send_skill_refresh_reminder_email(
-                        recipient_email=recipient_email,
-                        student_name=student_name,
-                        due_skills=unreminded,
-                        reference_date=ref_iso,
-                        locale=email_prefs.get("output_language", "en"),
+                    from utils.notification_policy_service import evaluate_notification_delivery
+
+                    policy_res = evaluate_notification_delivery(
+                        sid,
+                        category="streak_reminders",
+                        channel="email",
+                        defer_payload={"due_skills_count": len(unreminded), "reference_date": ref_iso},
+                        db_path=db_path,
                     )
+                    if not policy_res["allowed"]:
+                        ok = False
+                    else:
+                        ok = email_svc.send_skill_refresh_reminder_email(
+                            recipient_email=recipient_email,
+                            student_name=student_name,
+                            due_skills=unreminded,
+                            reference_date=ref_iso,
+                            locale=email_prefs.get("output_language", "en"),
+                        )
                     if ok:
                         sent_email_count += 1
                         delivered_channels.append("email")

@@ -418,8 +418,15 @@ def is_within_quiet_hours(
     else:
         ref = ref.astimezone(timezone.utc)
 
-    offset_mins = int(prefs.get("timezone_offset_minutes") or 0)
-    local_time = (ref + timedelta(minutes=offset_mins)).time().replace(second=0, microsecond=0)
+    timezone_id = str(prefs.get("timezone_id") or "").strip()
+    if timezone_id:
+        from utils.utc_datetime import resolve_tzinfo
+
+        tz_obj, _ = resolve_tzinfo(timezone_id)
+        local_time = ref.astimezone(tz_obj).time().replace(second=0, microsecond=0)
+    else:
+        offset_mins = int(prefs.get("timezone_offset_minutes") or 0)
+        local_time = (ref + timedelta(minutes=offset_mins)).time().replace(second=0, microsecond=0)
 
     start_str = _validate_hhmm(prefs.get("quiet_start"), "quiet_start", DEFAULT_QUIET_START)
     end_str = _validate_hhmm(prefs.get("quiet_end"), "quiet_end", DEFAULT_QUIET_END)
@@ -575,6 +582,27 @@ def send_push_to_user(
         if is_within_quiet_hours(prefs, now_dt=now_dt):
             return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "quiet_hours"}
 
+        try:
+            from utils.notification_policy_service import evaluate_notification_delivery
+
+            policy_res = evaluate_notification_delivery(
+                uid,
+                category=category,
+                channel="push",
+                now_dt=now_dt,
+                defer_payload=payload,
+            )
+            if not policy_res["allowed"]:
+                return {
+                    "sent_count": 0,
+                    "removed_count": 0,
+                    "failed_count": 0,
+                    "skipped_reason": policy_res["reason"],
+                    "action": policy_res["action"],
+                }
+        except Exception:
+            pass
+
         subscriptions = list_user_push_subscriptions(uid, conn=conn)
         if not subscriptions:
             return {"sent_count": 0, "removed_count": 0, "failed_count": 0, "skipped_reason": "no_subscriptions"}
@@ -682,7 +710,7 @@ def dispatch_due_deadline_push_notifications(
             res = send_push_to_user(
                 user_id=uid,
                 payload=payload,
-                category="interview_reminders",
+                category="deadlines",
                 now_dt=now_dt,
                 push_sender=push_sender,
                 conn=conn,
