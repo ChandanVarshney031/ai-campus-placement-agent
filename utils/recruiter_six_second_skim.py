@@ -38,6 +38,7 @@ from utils.resume_info_extractor import (
 )
 from utils.resume_section_parser import parse_resume_sections
 from utils.utc_datetime import utc_now_iso
+from db.connection import open_sqlite_connection
 
 MAX_SKIM_RESUME_CHARS = 20000
 MIN_SKIM_RESUME_CHARS = 40
@@ -950,7 +951,7 @@ def get_skim_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     """Opens SQLite connection for opt-in saved skim snapshots only."""
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute(
@@ -1055,7 +1056,7 @@ def list_saved_skim_snapshots(
     if not target_db or not os.path.exists(target_db):
         return []
 
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     try:

@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Senior Placement Stories – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i>Real Campus Journeys &bull; Consent &amp; Admin Moderated
+      </span>
+      <h1 class="h2 fw-bold mb-1">Placed Senior Placement Stories</h1>
+      <p class="text-muted mb-0">
+        Learn directly from placed seniors' preparation timelines, mistakes, and honest advice. Only consented and admin-approved stories are published.
+      </p>
+    </div>
+  </div>
+
+  <div id="seniorStoriesAlert" class="alert d-none" role="alert"></div>
+
+  <!-- Filter Bar (Company, Branch, Year, Keyword) -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="filterStoriesHeading">
+    <div class="card-body">
+      <h2 class="visually-hidden" id="filterStoriesHeading">Filter senior stories</h2>
+      <form method="GET" action="/senior-stories" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label for="storyCompanyFilter" class="form-label small fw-semibold">Company</label>
+          <input type="text" id="storyCompanyFilter" name="company" class="form-control form-control-sm" value="{{ selected_company }}" placeholder="e.g., Google, TCS">
+        </div>
+        <div class="col-md-3">
+          <label for="storyBranchFilter" class="form-label small fw-semibold">Branch</label>
+          <select id="storyBranchFilter" name="branch" class="form-select form-select-sm">
+            <option value="">All Branches</option>
+            {% for br in data.filters.branches %}
+            <option value="{{ br }}" {% if selected_branch|lower == br|lower %}selected{% endif %}>{{ br }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="storyYearFilter" class="form-label small fw-semibold">Graduation Year</label>
+          <select id="storyYearFilter" name="year" class="form-select form-select-sm">
+            <option value="">All Years</option>
+            {% for yr in data.filters.years %}
+            <option value="{{ yr }}" {% if selected_year|string == yr|string %}selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="storyKeywordFilter" class="form-label small fw-semibold">Keyword</label>
+          <input type="search" id="storyKeywordFilter" name="q" class="form-control form-control-sm" value="{{ selected_query }}" placeholder="Role or topic">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill">Filter</button>
+          <a href="/senior-stories" class="btn btn-outline-secondary btn-sm rounded-pill">Reset</a>
+        </div>
+      </form>
+      <div class="small text-muted mt-2">
+        Showing <strong>{{ data.filtered_count }}</strong> of {{ data.total_published }} approved stories.
+      </div>
+    </div>
+  </section>
+
+  <!-- Published Stories -->
+  <section class="mb-5" aria-labelledby="publishedStoriesHeading">
+    <h2 class="h4 fw-bold mb-3" id="publishedStoriesHeading">Published Senior Journeys</h2>
+    <div class="row g-4">
+      {% for st in data.stories %}
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm rounded-4 h-100">
+          <div class="card-body d-flex flex-column gap-2">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <h3 class="h5 fw-bold mb-0">{{ st.company }} &mdash; {{ st.role }}</h3>
+                <div class="small text-muted">{{ st.branch }} &bull; Batch {{ st.graduation_year }}</div>
+              </div>
+              <span class="badge {% if st.is_anonymous %}bg-secondary-subtle text-secondary{% else %}bg-success-subtle text-success{% endif %}">
+                {% if st.is_anonymous %}Anonymous Senior{% else %}{{ st.display_author }}{% endif %}
+              </span>
+            </div>
+            <div class="small"><strong>Prep Timeline:</strong> {{ st.prep_timeline }}</div>
+            <div class="small text-danger-emphasis"><strong>Mistakes &amp; Turning Points:</strong> {{ st.mistakes_made }}</div>
+            <div class="small p-3 rounded-3 bg-light border mt-auto">
+              <strong>Advice to Juniors:</strong> {{ st.advice }}
+              {% if not st.is_anonymous and st.author_contact %}
+              <div class="text-muted mt-1">Contact: {{ st.author_contact }}</div>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+      {% else %}
+      <div class="col-12">
+        <div class="alert alert-light border">No approved stories match these filters yet.</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <!-- Submit / Edit Story Form -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="submitStoryHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="submitStoryHeading">
+            <i class="fa-solid fa-pen-to-square text-primary me-2" aria-hidden="true"></i><span id="storyFormModeTitle">Share Your Placement Journey</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          {% if not signed_in %}
+          <div class="alert alert-info small mb-3">
+            Sign in with your student account to submit, edit, or delete your placement story.
+          </div>
+          {% endif %}
+          <form id="seniorStoryForm" class="d-flex flex-column gap-2">
+            <input type="hidden" id="editingStoryId" value="">
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="storyCompanyInput" class="form-label small fw-semibold">Company <span class="text-danger">*</span></label>
+                <input type="text" id="storyCompanyInput" class="form-control form-control-sm" required placeholder="e.g., Flipkart">
+              </div>
+              <div class="col-6">
+                <label for="storyRoleInput" class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+                <input type="text" id="storyRoleInput" class="form-control form-control-sm" required placeholder="e.g., SDE-1">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="storyBranchInput" class="form-label small fw-semibold">Branch <span class="text-danger">*</span></label>
+                <input type="text" id="storyBranchInput" class="form-control form-control-sm" required placeholder="e.g., CSE">
+              </div>
+              <div class="col-6">
+                <label for="storyYearInput" class="form-label small fw-semibold">Graduation Year <span class="text-danger">*</span></label>
+                <input type="number" id="storyYearInput" min="2000" max="2035" class="form-control form-control-sm" required value="2026">
+              </div>
+            </div>
+            <div>
+              <label for="storyTimelineInput" class="form-label small fw-semibold">Preparation Timeline <span class="text-danger">*</span></label>
+              <textarea id="storyTimelineInput" class="form-control form-control-sm" rows="2" required placeholder="How you paced DSA, core CS, and projects across months"></textarea>
+            </div>
+            <div>
+              <label for="storyMistakesInput" class="form-label small fw-semibold">Mistakes &amp; What You Would Change <span class="text-danger">*</span></label>
+              <textarea id="storyMistakesInput" class="form-control form-control-sm" rows="2" required placeholder="What slowed you down or caused early rejections"></textarea>
+            </div>
+            <div>
+              <label for="storyAdviceInput" class="form-label small fw-semibold">Advice to Juniors <span class="text-danger">*</span></label>
+              <textarea id="storyAdviceInput" class="form-control form-control-sm" rows="2" required placeholder="One or two high-leverage habits for juniors"></textarea>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="storyAuthorNameInput" class="form-label small fw-semibold">Display Name (ignored if anonymous)</label>
+                <input type="text" id="storyAuthorNameInput" class="form-control form-control-sm" placeholder="Optional">
+              </div>
+              <div class="col-6">
+                <label for="storyAuthorContactInput" class="form-label small fw-semibold">Optional Contact (ignored if anonymous)</label>
+                <input type="text" id="storyAuthorContactInput" class="form-control form-control-sm" placeholder="LinkedIn URL or email">
+              </div>
+            </div>
+            <div class="form-check mt-1">
+              <input class="form-check-input" type="checkbox" id="storyAnonymousCheck">
+              <label class="form-check-label small" for="storyAnonymousCheck">Publish anonymously (hide my name and contact details)</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="storyConsentCheck" required>
+              <label class="form-check-label small fw-semibold" for="storyConsentCheck">
+                I explicitly consent to publish this story for campus juniors after admin review (I can edit or remove it at any time).
+              </label>
+            </div>
+            <div class="d-flex gap-2 mt-2">
+              <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3" {% if not signed_in %}disabled{% endif %}>
+                Submit Story
+              </button>
+              <button type="button" id="btnCancelStoryEdit" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-none">Cancel Edit</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Author's Own Stories & Admin Moderation Queue -->
+    <div class="col-lg-6 d-flex flex-column gap-4">
+      {% if signed_in %}
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="myStoriesHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="myStoriesHeading">My Submitted Stories</h2>
+          <span class="badge bg-light text-dark border">{{ my_stories|length }}</span>
+        </div>
+        <div class="card-body d-flex flex-column gap-2">
+          {% for mine in my_stories %}
+          <div class="p-3 rounded-3 bg-light border small">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <strong>{{ mine.company }} &mdash; {{ mine.role }} ({{ mine.graduation_year }})</strong>
+              <span class="badge bg-secondary-subtle text-secondary">{{ mine.moderation_status }}</span>
+            </div>
+            <div class="text-muted mb-2">{{ mine.advice }}</div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-own-story" data-story='{{ mine|tojson }}'>Edit</button>
+              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-own-story" data-story-id="{{ mine.id }}">Remove</button>
+            </div>
+          </div>
+          {% else %}
+          <div class="text-muted small">You have not submitted any placement stories yet.</div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if is_admin %}
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="adminModQueueHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="adminModQueueHeading">Admin Moderation Queue</h2>
+          <span class="badge bg-warning-subtle text-warning-emphasis border">{{ moderation_queue|length }} pending</span>
+        </div>
+        <div class="card-body d-flex flex-column gap-2">
+          {% for pending in moderation_queue %}
+          <div class="p-3 rounded-3 border bg-white small">
+            <div class="fw-bold">{{ pending.company }} &mdash; {{ pending.role }} ({{ pending.branch }}, {{ pending.graduation_year }})</div>
+            <div class="text-muted mb-1">Author display: {{ pending.display_author }} &bull; Consent: {{ 'Yes' if pending.consent_given else 'No' }}</div>
+            <div class="mb-2">{{ pending.advice }}</div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-success btn-sm py-0 px-2 btn-mod-story" data-story-id="{{ pending.id }}" data-action="approve">Approve</button>
+              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-mod-story" data-story-id="{{ pending.id }}" data-action="reject">Reject</button>
+            </div>
+          </div>
+          {% else %}
+          <div class="text-muted small">No pending stories awaiting approval.</div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var alertBox = document.getElementById("seniorStoriesAlert");
+
+  function showAlert(msg, kind) {
+    if (!alertBox) return;
+    alertBox.className = "alert alert-" + (kind || "info");
+    alertBox.textContent = msg;
+    alertBox.classList.remove("d-none");
+  }
+
+  var form = document.getElementById("seniorStoryForm");
+  if (form) {
+    form.addEventListener("submit", async function (evt) {
+      evt.preventDefault();
+      var editId = document.getElementById("editingStoryId").value;
+      var payload = {
+        company: document.getElementById("storyCompanyInput").value,
+        role: document.getElementById("storyRoleInput").value,
+        branch: document.getElementById("storyBranchInput").value,
+        graduation_year: Number(document.getElementById("storyYearInput").value),
+        prep_timeline: document.getElementById("storyTimelineInput").value,
+        mistakes_made: document.getElementById("storyMistakesInput").value,
+        advice: document.getElementById("storyAdviceInput").value,
+        author_name: document.getElementById("storyAuthorNameInput").value,
+        author_contact: document.getElementById("storyAuthorContactInput").value,
+        is_anonymous: document.getElementById("storyAnonymousCheck").checked,
+        consent_given: document.getElementById("storyConsentCheck").checked
+      };
+      var url = editId ? "/api/senior-stories/" + encodeURIComponent(editId) : "/api/senior-stories";
+      var method = editId ? "PUT" : "POST";
+      var resp = await fetch(url, {
+        method: method,
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify(payload)
+      });
+      var data = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) {
+        showAlert(data.error || "Unable to save story.", "danger");
+        return;
+      }
+      window.location.reload();
+    });
+  }
+
+  document.addEventListener("click", async function (evt) {
+    var editBtn = evt.target.closest(".btn-edit-own-story");
+    if (editBtn) {
+      var story = JSON.parse(editBtn.dataset.story || "{}");
+      document.getElementById("editingStoryId").value = story.id || "";
+      document.getElementById("storyFormModeTitle").textContent = "Edit Your Placement Story";
+      document.getElementById("storyCompanyInput").value = story.company || "";
+      document.getElementById("storyRoleInput").value = story.role || "";
+      document.getElementById("storyBranchInput").value = story.branch || "";
+      document.getElementById("storyYearInput").value = story.graduation_year || 2026;
+      document.getElementById("storyTimelineInput").value = story.prep_timeline || "";
+      document.getElementById("storyMistakesInput").value = story.mistakes_made || "";
+      document.getElementById("storyAdviceInput").value = story.advice || "";
+      document.getElementById("storyAuthorNameInput").value = story.author_name || "";
+      document.getElementById("storyAuthorContactInput").value = story.author_contact || "";
+      document.getElementById("storyAnonymousCheck").checked = Boolean(story.is_anonymous);
+      document.getElementById("storyConsentCheck").checked = Boolean(story.consent_given);
+      document.getElementById("btnCancelStoryEdit").classList.remove("d-none");
+      return;
+    }
+
+    var delBtn = evt.target.closest(".btn-delete-own-story");
+    if (delBtn) {
+      var delResp = await fetch("/api/senior-stories/" + encodeURIComponent(delBtn.dataset.storyId), {
+        method: "DELETE",
+        headers: { "X-CSRFToken": csrfToken }
+      });
+      if (delResp.ok) window.location.reload();
+      return;
+    }
+
+    var modBtn = evt.target.closest(".btn-mod-story");
+    if (modBtn) {
+      var mResp = await fetch("/api/admin/senior-stories/" + encodeURIComponent(modBtn.dataset.storyId) + "/moderate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ action: modBtn.dataset.action })
+      });
+      if (mResp.ok) window.location.reload();
+    }
+  });
+
+  var cancelBtn = document.getElementById("btnCancelStoryEdit");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", function () {
+      document.getElementById("editingStoryId").value = "";
+      document.getElementById("storyFormModeTitle").textContent = "Share Your Placement Journey";
+      form.reset();
+      cancelBtn.classList.add("d-none");
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+<script>
+  // Resolve saved or system theme synchronously before stylesheets apply (#2937).
+  (function () {
+    try {
+      var pref = null;
+      try { pref = sessionStorage.getItem("themePreference"); } catch (e) {}
+      if (pref !== "dark" && pref !== "light" && pref !== "system") {
+        try {
+          var stored = localStorage.getItem("theme");
+          if (stored === "dark" || stored === "light") pref = stored;
+        } catch (e) {}
+      }
+      if (pref !== "dark" && pref !== "light" && pref !== "system") {
+        pref = "system";
+      }
+      var theme = (pref === "dark" || pref === "light")
+        ? pref
+        : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      var root = document.documentElement;
+      root.setAttribute("data-bs-theme", theme);
+      root.setAttribute("data-theme-preference", pref);
+      root.style.colorScheme = theme;
+    } catch (e) {}
+  })();
+</script>

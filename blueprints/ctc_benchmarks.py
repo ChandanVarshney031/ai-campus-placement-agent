@@ -42,6 +42,8 @@ def ctc_benchmarks_page():
         role_filter=role,
         year_filter=year_filter,
         min_reports=DEFAULT_MIN_REPORTS,
+        is_admin=_check_admin_authorized(),
+        apply_privacy_counters=True,
     )
     return render_template(
         "ctc_benchmarks.html",
@@ -65,6 +67,8 @@ def api_list_ctc_benchmarks():
         role_filter=role,
         year_filter=year_filter,
         min_reports=DEFAULT_MIN_REPORTS,
+        is_admin=_check_admin_authorized(),
+        apply_privacy_counters=True,
     )
     return jsonify({"success": True, **summary}), 200
 

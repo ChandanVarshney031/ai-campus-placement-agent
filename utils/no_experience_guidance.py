@@ -101,4 +101,6 @@ def build_no_experience_guidance(
             else "No-Experience Guidance Mode is turned off."
         ),
         "categories": list(GUIDANCE_CATEGORIES) if active else [],
+        "freelance_guide_url": "/freelance-guide",
+        "freelance_guide_label": "Freelance & Side-Project Resume Guide",
     }

@@ -52,6 +52,7 @@ from utils.database import (
     bulk_delete_applications,
     bulk_export_applications_csv,
     bulk_update_application_status,
+    cancel_calendar_event,
     delete_calendar_event,
     delete_job_application,
     delete_skill_self_assessment,
@@ -105,6 +106,7 @@ from .common import (
     _find_application_import_duplicate,
     _application_import_student_id,
     _build_application_import_preview,
+    _summarize_application_import_preview,
     _ics_escape,
     _ics_fold_line,
     _read_application_import_csv,
@@ -114,6 +116,7 @@ from .common import (
     get_available_companies,
     get_db_connection,
 )
+from utils.application_csv_import_service import parse_csv_content as _parse_application_csv_content
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
@@ -185,11 +188,15 @@ def _current_streak_student_id():
 
 @tracker_bp.route("/streak", methods=["GET"])
 def streak_tracker_view():
+    from utils.user_timezone_service import COMMON_TIMEZONES, get_user_timezone_metadata
+
     student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
+    tz_info = get_user_timezone_metadata(student_id, browser_timezone=browser_tz)
     year = request.args.get("year", type=int)
     month = request.args.get("month", type=int)
-    streak = get_student_streak(student_id)
-    calendar = get_streak_calendar(student_id, year=year, month=month)
+    streak = get_student_streak(student_id, timezone_name=tz_info["timezone_id"])
+    calendar = get_streak_calendar(student_id, year=year, month=month, timezone_name=tz_info["timezone_id"])
     recent_activities = get_recent_preparation_activities(student_id, limit=15)
     milestones = [
         {"days": 3, "name": "3-Day Spark", "icon": "fa-bolt", "unlocked": streak["longest_streak"] >= 3},
@@ -211,12 +218,16 @@ def streak_tracker_view():
         student_id=student_id,
         informative_message=informative_message,
         milestones=milestones,
+        timezone_info=tz_info,
+        available_timezones=COMMON_TIMEZONES,
     )
 
 
 @tracker_bp.route("/api/streak", methods=["GET"])
 def api_get_student_streak():
-    streak = get_student_streak(_current_streak_student_id())
+    student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
+    streak = get_student_streak(student_id, browser_timezone=browser_tz)
     return jsonify({
         "success": True,
         "streak": streak,
@@ -226,10 +237,13 @@ def api_get_student_streak():
 
 @tracker_bp.route("/api/streak/calendar", methods=["GET"])
 def api_get_streak_calendar():
+    student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
     calendar = get_streak_calendar(
-        _current_streak_student_id(),
+        student_id,
         year=request.args.get("year", type=int),
         month=request.args.get("month", type=int),
+        browser_timezone=browser_tz,
     )
     return jsonify({"success": True, "calendar": calendar}), 200
 
@@ -238,12 +252,19 @@ def api_get_streak_calendar():
 def api_calculate_preparation_streak():
     """Calculates a preparation streak with the configured grace period."""
     from utils.streak_grace_service import calculate_streak_with_grace
+    from utils.user_timezone_service import get_user_timezone
 
     data = request.get_json(silent=True) or {}
+    student_id = _current_streak_student_id()
+    tz_name = (
+        data.get("timezone_name")
+        or get_user_timezone(student_id, browser_timezone=flask_session.get("user_timezone"))
+    )
     streak = calculate_streak_with_grace(
         data.get("activity_dates", []),
         data.get("current_date"),
         grace_days_allowed=int(data.get("grace_days", 1)),
+        timezone_name=tz_name,
     )
     return jsonify({"status": "success", "streak": streak}), 200
 
@@ -262,12 +283,18 @@ def leaderboard():
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 10, type=int)
 
+    is_admin = bool(
+        flask_session.get("is_admin")
+        or (flask_session.get("user", {}) or {}).get("role") == "admin"
+        or flask_session.get("user_role") == "admin"
+    )
     cohort_service = CohortAnalyticsService()
     view_data = cohort_service.get_leaderboard_view(
         department=branch if branch != "all" else None,
         grad_year=int(year) if year.isdigit() else None,
         search=search,
-        current_analysis_id=current_analysis_id
+        current_analysis_id=current_analysis_id,
+        is_admin=is_admin,
     )
 
     all_leaderboard_rows = view_data.get("leaderboard", [])
@@ -374,12 +401,18 @@ def api_leaderboard():
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 10, type=int)
 
+    is_admin = bool(
+        flask_session.get("is_admin")
+        or (flask_session.get("user", {}) or {}).get("role") == "admin"
+        or flask_session.get("user_role") == "admin"
+    )
     cohort_service = CohortAnalyticsService()
     view_data = cohort_service.get_leaderboard_view(
         department=branch if branch != "all" else None,
         grad_year=int(year) if year.isdigit() else None,
         search=search,
-        current_analysis_id=current_analysis_id
+        current_analysis_id=current_analysis_id,
+        is_admin=is_admin,
     )
 
     all_leaderboard_rows = view_data.get("leaderboard", [])
@@ -682,6 +715,21 @@ def job_applications_tracker():
     exp_filter = request.args.get("experience_level", "All").strip()
     sort_by = (request.args.get("sort_by") or request.args.get("sort") or "recent").strip()
     sort_dir = (request.args.get("sort_dir") or "asc").strip().lower()
+    start_date = (request.args.get("start_date") or "").strip()
+    end_date = (request.args.get("end_date") or "").strip()
+
+    if start_date:
+        try:
+            datetime.strptime(start_date, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "error": "Invalid start_date format. Use YYYY-MM-DD."}), 400
+    if end_date:
+        try:
+            datetime.strptime(end_date, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "error": "Invalid end_date format. Use YYYY-MM-DD."}), 400
+    if start_date and end_date and start_date > end_date:
+        return jsonify({"success": False, "error": "Start date must be on or before end date."}), 400
 
     is_api_request = (
         request.path == "/api/applications"
@@ -811,7 +859,8 @@ def job_applications_tracker():
                     company_name=company,
                     role_title=role,
                     applied_date=app_date or "Today",
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Error sending application creation email: {mail_err}")
@@ -836,7 +885,9 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         experience_level_filter=exp_filter,
         sort_by=sort_by,
-        sort_dir=sort_dir
+        sort_dir=sort_dir,
+        start_date=start_date or None,
+        end_date=end_date or None,
     )
 
     all_user_apps = get_job_applications(student_id=student_id)
@@ -931,7 +982,8 @@ def api_update_application_status(app_id: str):
                     previous_status=previous_status or "Previous Stage",
                     new_status=new_status,
                     notes=payload.get("notes") or request.form.get("notes"),
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Failed to dispatch application status change email: {mail_err}")
@@ -1429,14 +1481,14 @@ def api_acknowledge_schedule_conflict():
 
 @tracker_bp.route("/calendar/export.ics", methods=["GET"])
 def export_calendar_ics():
-    """Exports selected or all owned preparation events as floating local-time ICS."""
+    """Exports selected or all owned preparation events as floating local-time ICS (#2945)."""
     student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
     requested_ids = {
         event_id.strip()
         for event_id in request.args.get("event_ids", "").split(",")
         if event_id.strip()
     }
-    all_events = get_calendar_events(student_id=student_id)
+    all_events = get_calendar_events(student_id=student_id, include_cancelled=True)
     if requested_ids:
         events = [event for event in all_events if event.get("id") in requested_ids]
     elif request.args.get("all") == "1":
@@ -1451,53 +1503,18 @@ def export_calendar_ics():
             mimetype="text/plain"
         )
 
+    from utils.calendar_feed_service import build_preparation_events_ics
+    from utils.database import get_db_connection
     from utils.utc_datetime import utc_now
 
-    now_utc = utc_now().strftime("%Y%m%dT%H%M%SZ")
-    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//AI Campus Placement Agent//Preparation Calendar//EN",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        "X-WR-CALNAME:Placement Preparation",
-        "X-WR-CALDESC:Times are floating local times as stored; no timezone conversion is applied.",
-    ]
-    for event in events:
-        event_date = (event.get("event_date") or "").replace("-", "")
-        event_time = (event.get("event_time") or "").replace(":", "")
-        if len(event_date) != 8:
-            continue
-        description_parts = []
-        if event.get("description"):
-            description_parts.append(event["description"])
-        if event.get("company_name"):
-            description_parts.append(f"Company: {event['company_name']}")
-        if event.get("priority"):
-            description_parts.append(f"Priority: {event['priority']}")
-        description_parts.append("Timezone: floating local time as stored; no timezone conversion.")
-        lines.extend([
-            "BEGIN:VEVENT",
-            f"UID:{_ics_escape(event.get('id'))}@ai-campus-placement-agent",
-            f"DTSTAMP:{now_utc}",
-            f"SUMMARY:{_ics_escape(event.get('title'))}",
-            f"DESCRIPTION:{_ics_escape(' '.join(description_parts))}",
-        ])
-        if event_time:
-            lines.append(f"DTSTART:{event_date}T{event_time}00")
-        else:
-            lines.append(f"DTSTART;VALUE=DATE:{event_date}")
-        lines.extend([
-            f"CATEGORIES:{_ics_escape(event.get('event_type', 'preparation'))}",
-            "END:VEVENT",
-        ])
-    lines.append("END:VCALENDAR")
-    ics_content = "\r\n".join(
-        folded_line
-        for line in lines
-        for folded_line in _ics_fold_line(line)
-    ) + "\r\n"
+    now_utc_dt = utc_now()
+    with get_db_connection() as conn:
+        ics_content = build_preparation_events_ics(
+            events=events,
+            student_id=str(student_id),
+            now_dt=now_utc_dt,
+            conn=conn,
+        )
     response = Response(ics_content, mimetype="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = "attachment; filename=preparation_calendar.ics"
     return response
@@ -1624,6 +1641,14 @@ def api_enable_calendar_feed():
     return jsonify(_format_feed_settings_response(status)), 200
 
 
+@tracker_bp.route("/api/calendar/<event_id>/cancel", methods=["POST"])
+def api_cancel_calendar_event(event_id: str):
+    """Marks a preparation calendar event as cancelled so ICS exports emit STATUS:CANCELLED (#2945)."""
+    student_id = request.args.get("student_id") or flask_session.get("user_id") or "default_student"
+    cancelled = cancel_calendar_event(event_id=event_id, student_id=student_id)
+    return jsonify({"success": cancelled, "status": "cancelled" if cancelled else None}), (200 if cancelled else 404)
+
+
 @tracker_bp.route("/api/calendar/<event_id>", methods=["PUT", "POST", "DELETE"])
 def api_manage_calendar_event(event_id: str):
     """
@@ -1632,6 +1657,9 @@ def api_manage_calendar_event(event_id: str):
     student_id = request.args.get("student_id") or flask_session.get("user_id") or "default_student"
 
     if request.method == "DELETE":
+        if request.args.get("mode", "").strip().lower() == "cancel":
+            cancelled = cancel_calendar_event(event_id=event_id, student_id=student_id)
+            return jsonify({"success": cancelled, "status": "cancelled" if cancelled else None}), (200 if cancelled else 404)
         deleted = delete_calendar_event(event_id=event_id, student_id=student_id)
         return jsonify({"success": deleted}), (200 if deleted else 404)
 
@@ -1644,6 +1672,8 @@ def api_manage_calendar_event(event_id: str):
     description = payload.get("description") or request.form.get("description", "")
     priority = payload.get("priority") or request.form.get("priority", "Medium")
     completed = bool(payload.get("completed", False))
+    status = payload.get("status") or request.form.get("status")
+    is_cancelled = payload.get("is_cancelled") if "is_cancelled" in payload else None
 
     if not title or not event_date:
         return jsonify({"success": False, "error": "Title and date are required."}), 400
@@ -1658,7 +1688,9 @@ def api_manage_calendar_event(event_id: str):
         company_name=company_name or None,
         description=description or None,
         priority=priority,
-        completed=completed
+        completed=completed,
+        status=status,
+        is_cancelled=is_cancelled,
     )
     return jsonify({"success": updated}), (200 if updated else 404)
 
@@ -2114,20 +2146,39 @@ def api_reset_document_checklist():
 def preview_application_import():
     student_id = _application_import_student_id()
     try:
-        headers, rows = _read_application_import_csv(request.files.get("csv_file"))
-        mapping = _suggest_application_import_mapping(headers)
+        repreview_token = request.form.get("token", "").strip()
+        existing_preview = _APPLICATION_IMPORT_PREVIEWS.get(repreview_token) if repreview_token else None
+        if (
+            not request.files.get("csv_file")
+            and existing_preview
+            and existing_preview.get("student_id") == student_id
+            and time.time() - existing_preview.get("created_at", 0) <= 1800
+        ):
+            headers = existing_preview["headers"]
+            rows = existing_preview["rows"]
+            mapping = {
+                field: request.form.get(f"mapping_{field}", "").strip()
+                for field in APPLICATION_IMPORT_FIELDS
+            }
+            token = repreview_token
+            existing_preview["created_at"] = time.time()
+        else:
+            headers, rows = _read_application_import_csv(request.files.get("csv_file"))
+            mapping = _suggest_application_import_mapping(headers)
+            now = time.time()
+            for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
+                if now - stale_preview.get("created_at", now) > 1800:
+                    _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
+            token = uuid.uuid4().hex
+            _APPLICATION_IMPORT_PREVIEWS[token] = {
+                "student_id": student_id,
+                "headers": headers,
+                "rows": rows,
+                "created_at": now,
+            }
+
         preview_rows = _build_application_import_preview(student_id, headers, rows, mapping)
-        now = time.time()
-        for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
-            if now - stale_preview.get("created_at", now) > 1800:
-                _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
-        token = uuid.uuid4().hex
-        _APPLICATION_IMPORT_PREVIEWS[token] = {
-            "student_id": student_id,
-            "headers": headers,
-            "rows": rows,
-            "created_at": now,
-        }
+        summary = _summarize_application_import_preview(preview_rows)
         return render_template(
             "application_import.html",
             token=token,
@@ -2136,12 +2187,157 @@ def preview_application_import():
             mapping=mapping,
             preview_rows=preview_rows,
             import_fields=APPLICATION_IMPORT_FIELDS,
-            valid_rows=sum(1 for row in preview_rows if not row["errors"]),
-            invalid_rows=sum(1 for row in preview_rows if row["errors"]),
+            valid_rows=summary["valid_rows"],
+            invalid_rows=summary["invalid_rows"],
+            duplicate_rows=summary["duplicate_rows"],
+            ready_to_import_rows=summary["ready_to_import_rows"],
+            summary=summary,
         )
     except ValueError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("job_applications_tracker", student_id=student_id))
+
+
+@tracker_bp.route("/api/applications/import/preview", methods=["POST"])
+def api_preview_application_import():
+    """JSON preview endpoint supporting multipart CSV upload or raw CSV string."""
+    student_id = _application_import_student_id()
+    try:
+        if request.files.get("csv_file"):
+            headers, rows = _read_application_import_csv(request.files.get("csv_file"))
+            mapping = _suggest_application_import_mapping(headers)
+        else:
+            payload = request.get_json(silent=True) or {}
+            token_in = (payload.get("token") or "").strip()
+            if token_in and token_in in _APPLICATION_IMPORT_PREVIEWS and not payload.get("csv_content"):
+                cached = _APPLICATION_IMPORT_PREVIEWS[token_in]
+                if cached.get("student_id") != student_id or time.time() - cached.get("created_at", 0) > 1800:
+                    return jsonify({"success": False, "error": "Import preview token expired."}), 400
+                headers = cached["headers"]
+                rows = cached["rows"]
+                mapping = payload.get("mapping") or _suggest_application_import_mapping(headers)
+            else:
+                headers, rows = _parse_application_csv_content(payload.get("csv_content", ""))
+                mapping = payload.get("mapping") or _suggest_application_import_mapping(headers)
+
+        now = time.time()
+        for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
+            if now - stale_preview.get("created_at", now) > 1800:
+                _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
+
+        token = uuid.uuid4().hex
+        _APPLICATION_IMPORT_PREVIEWS[token] = {
+            "student_id": student_id,
+            "headers": headers,
+            "rows": rows,
+            "created_at": now,
+        }
+        preview_rows = _build_application_import_preview(student_id, headers, rows, mapping)
+        summary = _summarize_application_import_preview(preview_rows)
+        return jsonify({
+            "success": True,
+            "token": token,
+            "headers": headers,
+            "mapping": mapping,
+            "preview_rows": preview_rows,
+            "summary": summary,
+        }), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/applications/import/confirm", methods=["POST"])
+def api_confirm_application_import():
+    """Confirm CSV import from JSON payload, skipping duplicates by default."""
+    student_id = _application_import_student_id()
+    payload = request.get_json(silent=True) or {}
+    token = (payload.get("token") or "").strip()
+    preview = _APPLICATION_IMPORT_PREVIEWS.pop(token, None)
+    if (
+        not preview
+        or preview.get("student_id") != student_id
+        or time.time() - preview.get("created_at", 0) > 1800
+    ):
+        return jsonify({"success": False, "error": "Import preview expired. Upload CSV again."}), 400
+
+    mapping = payload.get("mapping") or _suggest_application_import_mapping(preview["headers"])
+    duplicate_actions = payload.get("duplicate_actions") or {}
+    preview_rows = _build_application_import_preview(
+        student_id,
+        preview["headers"],
+        preview["rows"],
+        mapping,
+    )
+
+    imported = 0
+    updated = 0
+    merged = 0
+    skipped = []
+    skipped_duplicates = 0
+    skipped_invalid = 0
+
+    for row in preview_rows:
+        row_number = row["row_number"]
+        values = row["values"]
+        if row["errors"]:
+            skipped_invalid += 1
+            skipped.append({"row_number": row_number, "errors": row["errors"]})
+            continue
+        if row["duplicate"]:
+            action = str(duplicate_actions.get(str(row_number)) or duplicate_actions.get(row_number) or "skip")
+            if row["duplicate_source"] == "csv":
+                if action != "keep_both":
+                    skipped_duplicates += 1
+                    skipped.append({"row_number": row_number, "errors": ["Skipped duplicate CSV row."]})
+                    continue
+            elif row["duplicate_source"] == "existing":
+                target_id = str(row["duplicate"].get("application_id") or "")
+                try:
+                    if action == "skip":
+                        skipped_duplicates += 1
+                        skipped.append({"row_number": row_number, "errors": ["Skipped duplicate existing application."]})
+                        continue
+                    if action == "update":
+                        update_imported_application(target_id, student_id, values)
+                        updated += 1
+                        continue
+                    if action == "merge":
+                        merge_imported_application_into_existing(target_id, student_id, values)
+                        merged += 1
+                        continue
+                    if action != "keep_both":
+                        skipped_duplicates += 1
+                        skipped.append({"row_number": row_number, "errors": ["Invalid duplicate action."]})
+                        continue
+                except (ValueError, RuntimeError) as exc:
+                    skipped.append({"row_number": row_number, "errors": [str(exc)]})
+                    continue
+
+        save_job_application(
+            app_id=f"app-{uuid.uuid4().hex[:12]}",
+            student_id=student_id,
+            company_name=values["company_name"],
+            role_title=values["role_title"],
+            status=values["status"] or "Applied",
+            application_date=values["application_date"] or None,
+            job_url=values["job_url"],
+            job_description=values["job_description"],
+            notes=values["notes"],
+            location=values["location"] or "Remote",
+            job_type=values["job_type"] or "Full-Time",
+            experience_level=values["experience_level"] or "Entry-Level",
+        )
+        imported += 1
+
+    return jsonify({
+        "success": True,
+        "imported": imported,
+        "updated": updated,
+        "merged": merged,
+        "skipped_duplicates": skipped_duplicates,
+        "skipped_invalid": skipped_invalid,
+        "skipped": skipped,
+    }), 200
 
 
 @tracker_bp.route("/applications/import/confirm", methods=["POST"])
@@ -4198,6 +4394,88 @@ def api_hackathons_collection():
         return jsonify(ve.to_dict()), 400
 
 
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4266,8 +4544,88 @@ def api_generate_interview_reply():
         return jsonify({"success": True, "entry": entry}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
-    except KeyError as ke:
-        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
 
 
 @tracker_bp.route("/api/hackathons/<entry_id>/toggle-resume", methods=["POST"])
@@ -4290,36 +4648,5 @@ def api_hackathon_toggle_resume(entry_id: str):
             added_to_resume=bool(added_val) if added_val is not None else None,
         )
         return jsonify({"success": True, "entry": entry}), 200
-    except ValidationError as ve:
-        return jsonify(ve.to_dict()), 400
-    except KeyError as ke:
-        return jsonify({"success": False, "error": str(ke)}), 404
-    student_id = (
-        flask_session.get("user", {}).get("id")
-        or flask_session.get("user_id")
-        or _application_import_student_id()
-        or "default_student"
-    )
-    candidate_name = payload.get("candidate_name") or payload.get("student_name") or ""
-    if not str(candidate_name).strip():
-        try:
-            profile = get_student_profile(str(student_id))
-            candidate_name = (profile or {}).get("full_name") or flask_session.get("user_name") or ""
-        except Exception:
-            candidate_name = flask_session.get("user_name") or ""
-
-    try:
-        draft = generate_interview_reply(
-            reply_type=payload.get("reply_type", "accept"),
-            company=payload.get("company", ""),
-            role=payload.get("role", ""),
-            date=payload.get("date") or payload.get("invited_date") or "",
-            alternative_time=payload.get("alternative_time") or payload.get("alt_time") or "",
-            candidate_name=candidate_name,
-            recruiter_name=payload.get("recruiter_name", ""),
-            reason=payload.get("reason", ""),
-            time_zone=payload.get("time_zone", ""),
-        )
-        return jsonify({"success": True, **draft}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400

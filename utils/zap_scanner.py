@@ -27,6 +27,7 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional
 import urllib.parse
+from db.connection import open_sqlite_connection
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -730,7 +731,7 @@ def execute_scan(
         init_db(temp_db_path)
 
         # Seed test student user
-        conn = sqlite3.connect(temp_db_path)
+        conn = open_sqlite_connection(temp_db_path)
         conn.execute("PRAGMA foreign_keys = ON")
         cur = conn.cursor()
         pw_hash = generate_password_hash(DEFAULT_TEST_PASSWORD)

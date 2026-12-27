@@ -18,6 +18,14 @@ export function getThemePreference() {
   } catch (e) {
     // Graceful fallback
   }
+  try {
+    const savedLocal = localStorage.getItem("theme");
+    if (savedLocal === "dark" || savedLocal === "light") {
+      return savedLocal;
+    }
+  } catch (e) {
+    // Graceful fallback
+  }
   return "system";
 }
 
@@ -57,6 +65,7 @@ export function getPreferredTheme() {
 export function setTheme(theme, preference = getThemePreference()) {
   document.documentElement.setAttribute("data-bs-theme", theme);
   document.documentElement.setAttribute("data-theme-preference", preference);
+  document.documentElement.style.colorScheme = theme;
 
   document.querySelectorAll(".theme-toggle-btn").forEach((btn) => updateThemeIcon(btn, theme, preference));
   document.querySelectorAll(".theme-mode-select").forEach((sel) => {
@@ -78,6 +87,15 @@ export function setThemePreference(preference) {
   const pref = VALID_PREFS.has(preference) ? preference : "system";
   try {
     sessionStorage.setItem(SESSION_KEY, pref);
+  } catch (e) {
+    // Ignore storage error
+  }
+  try {
+    if (pref === "dark" || pref === "light") {
+      localStorage.setItem("theme", pref);
+    } else {
+      localStorage.removeItem("theme");
+    }
   } catch (e) {
     // Ignore storage error
   }

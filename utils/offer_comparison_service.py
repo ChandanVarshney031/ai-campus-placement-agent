@@ -26,6 +26,34 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
+PAY_PERIOD_MULTIPLIERS: Dict[str, float] = {
+    "annual": 1.0,
+    "yearly": 1.0,
+    "monthly": 12.0,
+    "weekly": 52.0,
+    "hourly": 2080.0,
+}
+
+
+def normalize_to_annual(amount: Any, pay_period: str = "annual") -> Dict[str, Any]:
+    """
+    Normalizes a compensation component to an annual basis for consistent comparison,
+    while preserving the original amount and explicit pay period for display.
+    """
+    raw_val = _safe_non_negative_float(amount, 0.0)
+    period = (pay_period or "annual").strip().lower()
+    if period not in PAY_PERIOD_MULTIPLIERS:
+        period = "annual"
+    canonical_period = "annual" if period == "yearly" else period
+    annual_val = round(raw_val * PAY_PERIOD_MULTIPLIERS[period], 2)
+    return {
+        "original_amount": raw_val,
+        "original_period": canonical_period,
+        "annual_amount": annual_val,
+        "normalized_period": "annual",
+        "period_note": f"{canonical_period} (normalized to annual: {annual_val:,.2f})" if canonical_period != "annual" else "annual",
+    }
+
 
 def get_db_connection():
     from utils.database import get_db_connection as _get_db_connection

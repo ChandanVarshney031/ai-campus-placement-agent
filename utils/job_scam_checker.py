@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 import config
+from db.connection import open_sqlite_connection
 
 
 FREE_MAIL_DOMAINS = frozenset(
@@ -316,7 +317,7 @@ def analyze_job_scam_risk(
 def _open_scam_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     target = str(db_path or getattr(config, "DATABASE_PATH", "placement_agent.db"))
     os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
-    conn = sqlite3.connect(target)
+    conn = open_sqlite_connection(target)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute(

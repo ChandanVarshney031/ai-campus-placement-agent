@@ -16,6 +16,7 @@ import sqlite3
 import datetime
 import logging
 from typing import Dict, Any, List, Optional
+from db.connection import open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "
 
 def _get_db_connection() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_sqlite_connection(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn

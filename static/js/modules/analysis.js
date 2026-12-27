@@ -556,6 +556,16 @@ export function initFormUpload() {
     });
   }
 
+  function rotateAnalysisSubmissionToken() {
+    const tokenEl = document.getElementById("analysisSubmissionToken");
+    if (!tokenEl) return;
+    const nextToken =
+      window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `sub_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    tokenEl.value = nextToken;
+  }
+
   function enableSubmitButton() {
     activeRun?.finish();
     stopAnalysisWatching();
@@ -565,6 +575,7 @@ export function initFormUpload() {
       btnSubmitAnalysis.disabled = false;
       btnSubmitAnalysis.classList.remove("disabled");
       btnSubmitAnalysis.removeAttribute("aria-disabled");
+      btnSubmitAnalysis.removeAttribute("aria-busy");
     }
     if (btnCancelAnalysis) {
       btnCancelAnalysis.disabled = true;
@@ -572,6 +583,7 @@ export function initFormUpload() {
     }
     if (submitBtnSpan) submitBtnSpan.textContent = "Analyze Readiness";
     if (submitBtnIcon) submitBtnIcon.className = "fa-solid fa-wand-magic-sparkles me-2";
+    rotateAnalysisSubmissionToken();
   }
 
   function disableSubmitButton() {
@@ -581,6 +593,7 @@ export function initFormUpload() {
       btnSubmitAnalysis.disabled = true;
       btnSubmitAnalysis.classList.add("disabled");
       btnSubmitAnalysis.setAttribute("aria-disabled", "true");
+      btnSubmitAnalysis.setAttribute("aria-busy", "true");
     }
     if (submitBtnSpan) submitBtnSpan.textContent = "Analyzing...";
     if (submitBtnIcon) submitBtnIcon.className = "spinner-border spinner-border-sm me-2";
@@ -788,21 +801,26 @@ export function initFormUpload() {
     if (progressTitle) progressTitle.textContent = "Coordinating AI Agents";
     if (progressSubtitle) progressSubtitle.textContent = "Orchestrating multi-agent analysis in progress...";
     const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-    if (progressAnnouncer) progressAnnouncer.textContent = "Multi-agent placement analysis started. Please stand by.";
+    const stagesBar = document.getElementById("analysisStagesBar");
+    if (window.StagedProgress) {
+      window.StagedProgress.updateStageBar(stagesBar, "reading_file", "in_progress");
+      if (progressAnnouncer) {
+        window.StagedProgress.announceStatus(progressAnnouncer, {
+          status: "in_progress",
+          stageKey: "reading_file",
+          stepName: "Reading resume",
+          lastAnnouncementKey: "",
+        });
+      }
+    } else if (progressAnnouncer) {
+      progressAnnouncer.setAttribute("aria-live", "polite");
+      progressAnnouncer.textContent = "Stage 1 of 4: Reading file. Multi-agent placement analysis started.";
+    }
     if (analysisProgressBar) {
       analysisProgressBar.style.width = "5%";
       analysisProgressBar.setAttribute("aria-valuenow", "5");
       analysisProgressBar.className = "progress-bar progress-bar-striped progress-bar-animated bg-primary";
     }
-
-    const stageOrder = ["extracting", "analysing", "building report"];
-    stageOrder.forEach((stageName) => {
-      const pill = document.querySelector(`[data-stage-pill="${stageName}"]`);
-      if (!pill) return;
-      pill.className = stageName === "extracting"
-        ? "badge rounded-pill bg-primary text-white px-3 py-1"
-        : "badge rounded-pill bg-light text-secondary border px-3 py-1";
-    });
 
     stepOrder.forEach((stepId, idx) => {
       const el = document.getElementById(stepId);
@@ -1315,6 +1333,7 @@ export function initFormUpload() {
       }
 
       clearFormDraft();
+      rotateAnalysisSubmissionToken();
     });
   }
 
@@ -1492,8 +1511,13 @@ export function initFormUpload() {
   });
 
   reviewConfirm.addEventListener("click", () => {
-    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting) return;
+    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting || isAnalysisRunning) return;
+    reviewConfirm.disabled = true;
+    reviewConfirm.setAttribute("aria-busy", "true");
+    reviewConfirm.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Starting...';
     reviewDialog.close();
+    reviewConfirm.innerHTML = "Confirm and continue";
+    reviewConfirm.removeAttribute("aria-busy");
     if (uploadForm.reportValidity()) startConfirmedAnalysis();
   });
 
@@ -1582,6 +1606,8 @@ export function initFormUpload() {
 
     resetProgressPanel();
     if (progressOverlay) progressOverlay.classList.remove("d-none");
+    let currentOrderedStageKey = "reading_file";
+    let lastAnnouncementKey = "";
 
     function handleMilestone(milestone) {
       if (run.stopped) return;
@@ -1643,31 +1669,29 @@ export function initFormUpload() {
       }
 
       const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-      if (progressAnnouncer) {
-        if (status === "completed" || step === "completed") {
-          progressAnnouncer.textContent = "Analysis complete! Redirecting to your dashboard...";
-        } else if (status === "error" || step === "error") {
-          const failedStepName = milestone.failed_step || stepName;
-          progressAnnouncer.textContent = `Analysis error during ${failedStepName}: ${message}`;
-        } else if (stepName) {
-          progressAnnouncer.textContent = `Current step: ${stepName} (${progress}%). ${message}`;
+      const stagesBar = document.getElementById("analysisStagesBar");
+      const sp = window.StagedProgress;
+
+      if (status !== "error" && step !== "error" && status !== "cancelled" && step !== "cancelled") {
+        const nextStageKey = sp
+          ? sp.resolveStageKey(step, status, milestone.ordered_stage)
+          : currentOrderedStageKey;
+        currentOrderedStageKey = nextStageKey;
+        if (sp) {
+          sp.updateStageBar(stagesBar, nextStageKey, status === "completed" ? "completed" : "in_progress");
+          lastAnnouncementKey = sp.announceStatus(progressAnnouncer, {
+            status: status === "completed" || step === "completed" ? "completed" : "in_progress",
+            stageKey: nextStageKey,
+            stepName: stepNamesMap[step] || stepName,
+            lastAnnouncementKey,
+          });
+        } else if (progressAnnouncer) {
+          progressAnnouncer.textContent =
+            status === "completed" || step === "completed"
+              ? "Analysis complete! Redirecting to your dashboard..."
+              : `Current step: ${stepName} (${progress}%). ${message}`;
         }
       }
-
-      const stageOrder = ["extracting", "analysing", "building report"];
-      const activeStage = milestone.stage || (step === "step1" || step === "step2" ? "extracting" : (step === "step5" || step === "step6" ? "building report" : (status === "completed" ? "completed" : "analysing")));
-      const activeStageIdx = stageOrder.indexOf(activeStage);
-      stageOrder.forEach((stageName, sIdx) => {
-        const pill = document.querySelector(`[data-stage-pill="${stageName}"]`);
-        if (!pill) return;
-        if (activeStage === "completed" || (activeStageIdx > -1 && sIdx < activeStageIdx)) {
-          pill.className = "badge rounded-pill bg-success text-white px-3 py-1";
-        } else if (sIdx === activeStageIdx) {
-          pill.className = "badge rounded-pill bg-primary text-white px-3 py-1";
-        } else {
-          pill.className = "badge rounded-pill bg-light text-secondary border px-3 py-1";
-        }
-      });
 
       if (step && step.startsWith("step")) {
         const currentIdx = stepOrder.indexOf(step);
@@ -1747,25 +1771,62 @@ export function initFormUpload() {
           eventSource = null;
         }
         const failedStepName = milestone.failed_step || milestone.current_step_name || stepNamesMap[step];
+        const failedStageName = milestone.failed_stage || (
+          window.StagedProgress
+            ? window.StagedProgress.STAGE_LABELS[
+                window.StagedProgress.resolveStageKey(step, "error", milestone.failed_stage_key || currentOrderedStageKey)
+              ]
+            : undefined
+        );
         showPipelineError(
           milestone.message || "An unexpected error occurred during multi-agent analysis.",
           failedStepName,
-          step
+          step,
+          failedStageName
         );
       }
     }
 
-    function showPipelineError(errMsg, failedStepName, failedStepKey) {
+    function showPipelineError(errMsg, failedStepName, failedStepKey, explicitFailedStage) {
       if (run.stopped) return;
       enableSubmitButton();
       if (progressOverlay) progressOverlay.setAttribute("data-state", "error");
       if (progressSpinner) progressSpinner.classList.add("d-none");
       if (progressErrorIcon) progressErrorIcon.classList.remove("d-none");
       const stepLabel = failedStepName || "Resume Analysis";
+      const sp = window.StagedProgress;
+      const stagesBar = document.getElementById("analysisStagesBar");
+
+      const matchedStageKey = sp
+        ? (explicitFailedStage ? sp.resolveStageFromLabel(explicitFailedStage) : "") ||
+          (failedStepKey && failedStepKey.startsWith("step") ? sp.resolveStageKey(failedStepKey, "error") : "") ||
+          sp.resolveStageFromLabel(stepLabel)
+        : "";
+      const resolvedStageKey = matchedStageKey || currentOrderedStageKey;
+      const failedStageLabel = explicitFailedStage || (sp && matchedStageKey ? sp.STAGE_LABELS[matchedStageKey] : "") || stepLabel;
+
+      if (sp) {
+        sp.updateStageBar(stagesBar, resolvedStageKey, "failed");
+      }
+
+      const formattedErrMsg = sp
+        ? sp.formatFailureMessage(failedStageLabel, stepLabel, errMsg)
+        : `Failed during stage "${failedStageLabel}": ${errMsg}`;
 
       const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-      if (progressAnnouncer) {
-        progressAnnouncer.textContent = `Analysis error during ${stepLabel}: ${errMsg}`;
+      if (sp && progressAnnouncer) {
+        lastAnnouncementKey = sp.announceStatus(progressAnnouncer, {
+          status: "error",
+          stageKey: resolvedStageKey,
+          failedStageLabel,
+          stepName: stepLabel,
+          message: errMsg,
+          lastAnnouncementKey,
+        });
+      } else if (progressAnnouncer) {
+        progressAnnouncer.setAttribute("aria-live", "assertive");
+        progressAnnouncer.setAttribute("role", "alert");
+        progressAnnouncer.textContent = formattedErrMsg;
       }
 
       if (failedStepKey && stepOrder.includes(failedStepKey)) {
@@ -1795,13 +1856,16 @@ export function initFormUpload() {
       }
 
       if (progressErrorStepName) {
-        progressErrorStepName.textContent = stepLabel;
+        progressErrorStepName.textContent =
+          failedStageLabel && failedStageLabel.toLowerCase() !== stepLabel.toLowerCase()
+            ? `${failedStageLabel} — ${stepLabel}`
+            : failedStageLabel;
       }
 
       // Errors never discard content that was already shown (#764)
-      let displayMsg = errMsg;
+      let displayMsg = formattedErrMsg;
       if (receivedSections.size > 0) {
-        displayMsg = `${errMsg} (${receivedSections.size} section(s) generated before this issue are kept below).`;
+        displayMsg = `${formattedErrMsg} (${receivedSections.size} section(s) generated before this issue are kept below).`;
         if (progressSubtitle) {
           progressSubtitle.textContent = `Interrupted, but ${receivedSections.size} completed section(s) are preserved below.`;
         }

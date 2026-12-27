@@ -2,6 +2,7 @@ import sqlite3
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from db.connection import open_sqlite_connection
 
 
 class SqliteSnapshotClonerError(Exception):
@@ -189,7 +190,7 @@ class SqliteSnapshotCloner:
                 }
 
         t0 = time.perf_counter()
-        template_conn = sqlite3.connect(":memory:", check_same_thread=False)
+        template_conn = open_sqlite_connection(":memory:", check_same_thread=False, track_request=False)
         template_conn.execute("PRAGMA foreign_keys = ON")
         template_conn.row_factory = sqlite3.Row
         try:
@@ -257,7 +258,7 @@ class SqliteSnapshotCloner:
                 )
 
             source_conn: sqlite3.Connection = entry["conn"]
-            target_conn = sqlite3.connect(":memory:")
+            target_conn = open_sqlite_connection(":memory:")
             target_conn.execute("PRAGMA foreign_keys = ON")
             target_conn.row_factory = sqlite3.Row
 

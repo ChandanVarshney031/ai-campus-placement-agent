@@ -1,0 +1,152 @@
+{
+  "title": "Campus Founder Path vs. Placements Guide",
+  "last_reviewed": "2026-12-24",
+  "outcomes_disclaimer": "Outcomes vary widely between founding a startup and taking a campus placement offer. Success in entrepreneurship depends on problem timing, customer demand, team execution, financial runway, and campus deferral policies, while placement offers vary by company and cycle. This guide provides structured preparation notes rather than financial, legal, or career guarantees.",
+  "overview_sections": [
+    {
+      "id": "idea_validation",
+      "title": "Idea Validation Before Building",
+      "icon": "fa-magnifying-glass-chart",
+      "summary": "Test whether a real group of users faces the problem urgently enough to pay or commit time before leaving placements or spending months coding.",
+      "steps": [
+        "Run 15–20 structured discovery interviews with target users focusing on past behavior ('Tell me about the last time you struggled with X') instead of pitching your solution.",
+        "Build the smallest testable proof-of-value (a manual concierge workflow, clickable prototype, or weekend MVP) and measure repeat usage or pre-orders.",
+        "Define a kill/pivot threshold before investing full-time effort (for example, minimum active users, pilot letters of intent, or willingness-to-pay signals)."
+      ],
+      "watchout": "Compliments from friends or hackathon judges are not validation; look for unpaid time saved, recurring usage, or paid pilots."
+    },
+    {
+      "id": "campus_incubators",
+      "title": "Campus Incubators & E-Cell Support",
+      "icon": "fa-building-columns",
+      "summary": "University incubators, Technology Business Incubators (TBIs), and Entrepreneurship Cells reduce early risk while keeping academic standing intact.",
+      "steps": [
+        "Check your institute's Deferred Placement Policy early — many colleges let approved student founders sit for placements one year later if their venture does not raise or sustain.",
+        "Apply to on-campus Technology Business Incubators (TBIs / AIC / E-Cells) for zero-equity coworking space, cloud credits, faculty mentorship, and legal incorporation clinics.",
+        "Clarify Intellectual Property (IP) ownership rules with the campus incubator if your product builds directly on funded college lab research."
+      ],
+      "watchout": "Confirm placement cell registration deadlines and deferral rules in writing before opting out of campus drives."
+    },
+    {
+      "id": "early_funding",
+      "title": "Early-Stage Funding Options",
+      "icon": "fa-seedling",
+      "summary": "Understand non-dilutive student grants, bootstrapping, and pre-seed equity options before raising institutional capital.",
+      "steps": [
+        "Start with non-dilutive capital: customer revenue (bootstrapping), student innovation competitions, DST NIDHI-EIR stipends, and NIDHI-PRAYAS prototype grants requiring zero equity.",
+        "Only seek angel checks or accelerators after demonstrating real user traction, unit economics clarity, and co-founder commitment.",
+        "Budget personal living runway conservatively (6–12 months of basic expenses) alongside emergency health/family obligations before declining salaried offers."
+      ],
+      "watchout": "Giving up large equity stakes before product-market validation makes later institutional rounds difficult."
+    }
+  ],
+  "path_comparison": [
+    {
+      "factor": "Monthly Income & Runway",
+      "placement_path": "Predictable starting salary and benefits from day one of joining.",
+      "founder_path": "Uncertain or zero personal pay initially; relies on savings, grants, or early customer revenue."
+    },
+    {
+      "factor": "Learning Curve & Scope",
+      "placement_path": "Structured onboarding, mentorship, and deep exposure to production scale inside an existing business.",
+      "founder_path": "Broad ownership across customer discovery, building, pricing, and sales with less formal structure."
+    },
+    {
+      "factor": "Risk & Optionality",
+      "placement_path": "Lower financial risk; you can still validate side projects evenings/weekends and leave once traction is proven.",
+      "founder_path": "Higher financial and execution risk unless backed by campus deferred placement or a non-dilutive grant; outcomes vary substantially."
+    },
+    {
+      "factor": "Hybrid Campus Option",
+      "placement_path": "Accept a full-time offer while keeping a side venture lean and revenue-tested until graduation.",
+      "founder_path": "Apply for campus incubator incubation + deferred placement window to test full-time for 12 months with a fallback."
+    }
+  ],
+  "decision_checklist": [
+    {
+      "id": "val_interviews",
+      "category": "Idea Validation",
+      "label": "Completed at least 15 problem-discovery conversations with target users outside friends/family",
+      "hint": "Confirmed real frequency and urgency of the problem before writing large codebases."
+    },
+    {
+      "id": "val_mvp_evidence",
+      "category": "Idea Validation",
+      "label": "Shipped a minimal prototype or pilot with measurable repeat usage or paying intent",
+      "hint": "Tracked concrete usage metrics or written pilot commitments."
+    },
+    {
+      "id": "campus_policy_checked",
+      "category": "Campus Incubators",
+      "label": "Reviewed campus placement deferral, attendance waiver, and E-Cell/incubator eligibility policies",
+      "hint": "Verify in writing whether deferred placement applies if you opt out this cycle."
+    },
+    {
+      "id": "campus_ip_terms",
+      "category": "Campus Incubators",
+      "label": "Clarified university IP ownership and equity terms (if using campus labs or TBI facilities)",
+      "hint": "Standard student ideas built independently outside lab grants typically stay student-owned, but always verify."
+    },
+    {
+      "id": "funding_runway",
+      "category": "Funding & Runway",
+      "label": "Calculated personal 9–12 month living runway vs. expected placement salary and family obligations",
+      "hint": "Compare downside risk honestly, including education loans or dependent commitments."
+    },
+    {
+      "id": "funding_nondilutive",
+      "category": "Funding & Runway",
+      "label": "Shortlisted relevant non-dilutive campus grants (e.g. NIDHI-EIR, TBI grants, MSME/student challenges)",
+      "hint": "Non-dilutive grants extend runway without prematurely selling equity."
+    },
+    {
+      "id": "cofounder_alignment",
+      "category": "Team & Timing",
+      "label": "Aligned with co-founders on roles, commitment hours after graduation, and equity vesting expectations",
+      "hint": "Avoid proceeding without clear agreement on full-time vs. part-time status."
+    },
+    {
+      "id": "path_decision_note",
+      "category": "Placements Comparison",
+      "label": "Compared staying in placements vs. full-time founding vs. launching post-offer as a side venture",
+      "hint": "Outcomes vary; keeping fallback options open reduces avoidable financial pressure."
+    }
+  ],
+  "campus_resources": [
+    {
+      "id": "campus_funding_directory",
+      "title": "Campus Funding & Mentorship Directory (Internal)",
+      "category": "Internal Tool",
+      "url": "/funding-programmes",
+      "description": "Browse curated student fellowships, startup grants, and mentorship deadlines inside this app."
+    },
+    {
+      "id": "startup_india_seed",
+      "title": "Startup India Seed Fund & Student Schemes",
+      "category": "Early-Stage Funding",
+      "url": "https://seedfund.startupindia.gov.in/",
+      "description": "Official Government of India portal listing approved incubators offering proof-of-concept grants and seed funding."
+    },
+    {
+      "id": "dst_nidhi_eir",
+      "title": "DST NIDHI-EIR & PRAYAS Incubator Network",
+      "category": "Campus Incubators",
+      "url": "https://www.nidhi-eir.in/",
+      "description": "Entrepreneur-in-Residence monthly fellowship and prototype grant support administered through campus TBIs."
+    },
+    {
+      "id": "startup_india_hub",
+      "title": "Startup India Incubator & Accelerator Directory",
+      "category": "Campus Incubators",
+      "url": "https://www.startupindia.gov.in/content/sih/en/search.html?roles=Incubator",
+      "description": "Searchable directory of recognized academic and regional incubators across India."
+    },
+    {
+      "id": "yc_startup_school",
+      "title": "Y Combinator Startup School (Free Founder Curriculum)",
+      "category": "Idea Validation",
+      "url": "https://www.startupschool.org/",
+      "description": "Free structured modules on talking to users, MVP scoping, co-founder matching, and early metrics."
+    }
+  ]
+}

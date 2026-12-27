@@ -17,6 +17,11 @@ from zoneinfo import ZoneInfo
 
 import config
 from db.connection import get_connection, transaction
+from utils.user_timezone_service import (
+    ensure_user_timezone_schema,
+    get_user_timezone,
+    migrate_existing_streak_data,
+)
 from utils.utc_datetime import reference_date_for_timezone, resolve_tzinfo, utc_now
 
 logger = logging.getLogger(__name__)
@@ -25,12 +30,29 @@ logger = logging.getLogger(__name__)
 def get_streak_reference_date(
     now_utc: Optional[datetime.datetime] = None,
     timezone_name: Optional[str] = None,
+    student_id: Optional[str] = None,
+    db_path: Optional[str] = None,
+    browser_timezone: Optional[str] = None,
 ) -> Tuple[str, str]:
     """
     Resolves the canonical calendar date (YYYY-MM-DD) for streak calculations
-    using a single explicit IANA timezone rule, safely handling midnight and DST transitions.
+    using the student's configured IANA timezone (defaulting to browser or config
+    fallback), safely handling midnight and DST transitions.
     """
-    raw_tz = (timezone_name or getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC").strip()
+    fallback_tz = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC"
+    if timezone_name:
+        raw_tz = str(timezone_name).strip()
+    elif student_id:
+        raw_tz = get_user_timezone(
+            student_id,
+            browser_timezone=browser_timezone,
+            fallback_timezone=fallback_tz,
+            db_path=db_path,
+        )
+    elif browser_timezone:
+        raw_tz = str(browser_timezone).strip()
+    else:
+        raw_tz = fallback_tz
     _, resolved_name = resolve_tzinfo(raw_tz)
     ref_date = reference_date_for_timezone(
         now_utc=now_utc if now_utc is not None else utc_now(),
@@ -46,46 +68,92 @@ def record_preparation_activity(
     activity_date: Optional[str] = None,
     db_path: Optional[str] = None,
     timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime.datetime] = None,
+    browser_timezone: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Logs a meaningful placement preparation activity for the student on a specific date (#236).
-    Enforces that multiple activities on the same day do not falsely inflate the daily streak count.
-    Updates the candidate's current streak, longest streak, and total active days atomically.
+    Logs a meaningful placement preparation activity for the student on a specific date (#236, #2949).
+    Enforces that multiple activities on the same day in the student's timezone do not
+    falsely inflate the daily streak count, and stores the UTC instant alongside the
+    resolved calendar date.
     """
     effective_student_id = (student_id or "default_student").strip()
     act_type = (activity_type or "general_practice").strip().lower()
-    computed_date, tz_name = get_streak_reference_date(timezone_name=timezone_name)
+    instant_utc = now_utc if now_utc is not None else utc_now()
+    computed_date, tz_name = get_streak_reference_date(
+        now_utc=instant_utc,
+        timezone_name=timezone_name,
+        student_id=effective_student_id,
+        db_path=db_path,
+        browser_timezone=browser_timezone,
+    )
     target_date = (activity_date or computed_date).strip()
     meta_json = json.dumps(metadata or {})
     rec_id = f"act-{uuid.uuid4().hex[:12]}"
+    created_iso = instant_utc.isoformat()
 
     try:
         with transaction(db_path) as cursor:
-            cursor.execute(
-                """
-                INSERT INTO preparation_activity_log (
-                    id, student_id, activity_date, activity_type, metadata_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT (student_id, activity_date, activity_type) DO NOTHING
-                """,
-                (rec_id, effective_student_id, target_date, act_type, meta_json),
+            migrate_existing_streak_data(cursor, default_timezone=tz_name)
+            act_cols = {
+                row[1]
+                for row in cursor.execute("PRAGMA table_info(preparation_activity_log)").fetchall()
+            }
+            if "recorded_timezone" in act_cols:
+                cursor.execute(
+                    """
+                    INSERT INTO preparation_activity_log (
+                        id, student_id, activity_date, activity_type, metadata_json, created_at, recorded_timezone
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (student_id, activity_date, activity_type) DO NOTHING
+                    """,
+                    (rec_id, effective_student_id, target_date, act_type, meta_json, created_iso, tz_name),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO preparation_activity_log (
+                        id, student_id, activity_date, activity_type, metadata_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (student_id, activity_date, activity_type) DO NOTHING
+                    """,
+                    (rec_id, effective_student_id, target_date, act_type, meta_json, created_iso),
+                )
+            streak_data = _recalculate_student_streak(
+                cursor,
+                effective_student_id,
+                timezone_name=tz_name,
+                now_utc=instant_utc,
+                db_path=db_path,
             )
-            streak_data = _recalculate_student_streak(cursor, effective_student_id, timezone_name=tz_name)
             return streak_data
     except Exception as e:
         logger.error(f"Error recording preparation activity for {student_id}: {e}")
-        return get_student_streak(student_id, db_path=db_path, timezone_name=timezone_name)
+        return get_student_streak(
+            student_id,
+            db_path=db_path,
+            timezone_name=timezone_name,
+            now_utc=instant_utc,
+        )
 
 
 def _recalculate_student_streak(
     cursor: sqlite3.Cursor,
     student_id: str,
     timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime.datetime] = None,
+    db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Internal calculation helper that computes current and longest streak across unique active days.
     Guarantees that multiple activities on the same day only count as 1 active day.
     """
+    today_iso, tz_name = get_streak_reference_date(
+        now_utc=now_utc,
+        timezone_name=timezone_name,
+        student_id=student_id,
+        db_path=db_path,
+    )
     cursor.execute(
         """
         SELECT DISTINCT activity_date
@@ -121,6 +189,7 @@ def _recalculate_student_streak(
             "total_active_days": 0,
             "active_today": False,
             "has_started": False,
+            "timezone": tz_name,
         }
 
     date_objs = []
@@ -143,7 +212,6 @@ def _recalculate_student_streak(
         longest = max(longest, cur_run)
         prev_d = d
 
-    today_iso, tz_name = get_streak_reference_date(timezone_name=timezone_name)
     today = datetime.date.fromisoformat(today_iso)
     yesterday = today - datetime.timedelta(days=1)
     active_today = today in dates_set
@@ -191,6 +259,7 @@ def _recalculate_student_streak(
         "total_active_days": total_days,
         "active_today": active_today,
         "has_started": total_days > 0,
+        "timezone": tz_name,
     }
 
 
@@ -198,12 +267,27 @@ def get_student_streak(
     student_id: str,
     db_path: Optional[str] = None,
     timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime.datetime] = None,
+    browser_timezone: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Retrieves current streak stats for a student, dynamically evaluating if streak broke."""
+    effective_student_id = (student_id or "default_student").strip()
+    _, resolved_tz = get_streak_reference_date(
+        now_utc=now_utc,
+        timezone_name=timezone_name,
+        student_id=effective_student_id,
+        db_path=db_path,
+        browser_timezone=browser_timezone,
+    )
     try:
         with transaction(db_path) as cursor:
-            effective_student_id = (student_id or "default_student").strip()
-            return _recalculate_student_streak(cursor, effective_student_id, timezone_name=timezone_name)
+            return _recalculate_student_streak(
+                cursor,
+                effective_student_id,
+                timezone_name=resolved_tz,
+                now_utc=now_utc,
+                db_path=db_path,
+            )
     except Exception as e:
         logger.error(f"Error fetching student streak for {student_id}: {e}")
         return {
@@ -214,6 +298,7 @@ def get_student_streak(
             "total_active_days": 0,
             "active_today": False,
             "has_started": False,
+            "timezone": resolved_tz,
         }
 
 
@@ -223,10 +308,18 @@ def get_streak_calendar(
     month: Optional[int] = None,
     db_path: Optional[str] = None,
     timezone_name: Optional[str] = None,
+    now_utc: Optional[datetime.datetime] = None,
+    browser_timezone: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Returns monthly calendar matrix indicating active preparation days for tracker (#236)."""
     effective_student_id = (student_id or "default_student").strip()
-    today_iso, tz_name = get_streak_reference_date(timezone_name=timezone_name)
+    today_iso, tz_name = get_streak_reference_date(
+        now_utc=now_utc,
+        timezone_name=timezone_name,
+        student_id=effective_student_id,
+        db_path=db_path,
+        browser_timezone=browser_timezone,
+    )
     today = datetime.date.fromisoformat(today_iso)
     target_year = year if year and 2020 <= year <= 2035 else today.year
     target_month = month if month and 1 <= month <= 12 else today.month
@@ -281,6 +374,7 @@ def get_streak_calendar(
         "year": target_year,
         "month": target_month,
         "month_name": month_name,
+        "timezone": tz_name,
         "active_days_in_month": len(date_activities),
         "calendar_weeks": calendar_weeks,
         "active_dates": list(date_activities.keys()),

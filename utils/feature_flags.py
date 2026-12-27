@@ -423,6 +423,21 @@ class FeatureFlagService:
             )
             conn.commit()
 
+            try:
+                from utils.admin_audit_log_service import record_admin_audit_event
+
+                record_admin_audit_event(
+                    actor_id=admin_id or "admin",
+                    action=action,
+                    record_type="feature_flag",
+                    record_id=clean_key,
+                    summary=f"Flag '{clean_key}' {action.lower()} (rollout {rollout_pct}%)",
+                    metadata={"previous_state": prev_state, "new_state": new_state},
+                    ip_address=ip_address or "",
+                )
+            except Exception:
+                pass
+
             status_text = "enabled" if is_enabled else "disabled"
             return True, f"Flag '{clean_key}' {status_text} with {rollout_pct}% rollout."
         except Exception as exc:
@@ -515,3 +530,22 @@ def log_feature_flags_startup_status() -> Dict[str, bool]:
         summary_parts.append(f"{key}={'ON' if enabled else 'OFF'}")
     logger.info("Feature flags active: %s", ", ".join(summary_parts))
     return states
+
+
+def is_flag_enabled(
+    flag_name: str,
+    enabled: bool,
+    rollout_pct: int = 100,
+    user_id: str = "",
+) -> bool:
+    """Evaluate whether a feature flag is enabled for a given user."""
+    if not enabled:
+        return False
+    pct = max(0, min(100, int(rollout_pct)))
+    if pct >= 100:
+        return True
+    if pct <= 0:
+        return False
+    bucket_raw = f"{flag_name.strip().lower()}:{user_id.strip()}"
+    bucket = int(hashlib.sha256(bucket_raw.encode("utf-8")).hexdigest()[:8], 16) % 100
+    return bucket < pct

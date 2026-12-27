@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Careers Page Watcher &amp; Role Alerts – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-solid fa-radar text-primary me-2" aria-hidden="true"></i>Target Company Careers Page Watcher
+      </h1>
+      <p class="text-muted mb-0">
+        Monitor official company career pages for newly posted fresher roles, respecting <code>robots.txt</code>, per-host hourly rate limits, and bot-block protections.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span id="cwCountBadge" class="badge bg-light text-dark border py-2 px-3">
+        {{ state.watch_count }} / {{ state.max_watches }} watched pages
+      </span>
+      <a href="/watchlist" class="btn btn-outline-secondary btn-sm">Company Watchlist</a>
+      <a href="/applications" class="btn btn-outline-primary btn-sm">Application Tracker</a>
+    </div>
+  </div>
+
+  <div id="cwAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left: Add Watch + Watched Pages List -->
+    <div class="col-lg-7 vstack gap-4">
+      <form id="careersWatchForm" class="card shadow-sm">
+        <div class="card-header">
+          <h2 class="h5 mb-0">1. Add Target Careers Page</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div class="row g-2">
+            <div class="col-md-5">
+              <label for="cwCompanyName" class="form-label small fw-semibold">Company Name <span class="text-danger">*</span></label>
+              <input type="text" id="cwCompanyName" name="company_name" class="form-control form-control-sm"
+                placeholder="e.g., Acme Cloud" required>
+            </div>
+            <div class="col-md-7">
+              <label for="cwCareersUrl" class="form-label small fw-semibold">Official Careers URL <span class="text-danger">*</span></label>
+              <input type="url" id="cwCareersUrl" name="careers_url" class="form-control form-control-sm"
+                placeholder="https://careers.example.com/university" required>
+            </div>
+          </div>
+
+          <div>
+            <label for="cwRoleKeywords" class="form-label small fw-semibold">Optional Role Keywords (comma-separated)</label>
+            <input type="text" id="cwRoleKeywords" name="role_keywords" class="form-control form-control-sm"
+              placeholder="e.g., fresher, graduate, intern, software engineer (leave blank for any new title)">
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-muted">
+              Max {{ state.max_watches }} pages · Respects <code>robots.txt</code> &amp; max 1 fetch/host/hour.
+            </span>
+            <button type="submit" id="btnAddCareersWatch" class="btn btn-primary btn-sm">
+              <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Add Watch
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <section class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 class="h5 mb-0">2. Watched Careers Pages</h2>
+          <button type="button" id="btnRunCareersCheckNow" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Check Active Watches Now
+          </button>
+        </div>
+        <div class="card-body">
+          <div id="cwWatchesList" class="vstack gap-2">
+            {% if not state.watches %}
+            <p class="small text-muted mb-0">You are not watching any company careers pages yet.</p>
+            {% else %}
+            {% for w in state.watches %}
+            <div class="border rounded p-3">
+              <strong>{{ w.company_name }}</strong>
+              <span class="badge bg-secondary ms-2">{{ w.status if w.status == 'paused' else w.last_check_status }}</span>
+              <div class="small mt-1"><a href="{{ w.careers_url }}" target="_blank" rel="noopener noreferrer">{{ w.careers_url }}</a></div>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: Change Notifications -->
+    <div class="col-lg-5">
+      <section class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 class="h5 mb-0">3. New Opening Alerts</h2>
+          <button type="button" id="btnMarkCareersNotifsRead" class="btn btn-outline-secondary btn-sm py-0 px-2">
+            Mark All Read
+          </button>
+        </div>
+        <div class="card-body">
+          <div id="cwNotificationsList" class="vstack gap-2">
+            {% if not state.notifications %}
+            <p class="small text-muted mb-0">
+              No new role notifications yet. Add a careers page and run a check to establish baselines.
+            </p>
+            {% else %}
+            {% for n in state.notifications %}
+            <div class="border rounded p-3 vstack gap-1">
+              <strong class="small">{{ n.company_name }}</strong>
+              <div class="small">{{ n.message }}</div>
+              <a href="{{ n.careers_url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold">Open {{ n.company_name }} Careers Page</a>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/modules/careers_watcher_ui.js') }}"></script>
+{% endblock %}

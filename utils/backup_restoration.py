@@ -21,6 +21,7 @@ from typing import Dict, Any, List, Optional
 from pathlib import Path
 
 import config
+from db.connection import open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +128,7 @@ def validate_backup_file(
     # Connect to backup candidate in read-only URI mode to prevent any mutations
     uri = f"file:{Path(resolved_path).as_posix()}?mode=ro"
     try:
-        conn = sqlite3.connect(uri, uri=True)
+        conn = open_sqlite_connection(uri, uri=True)
         conn.execute("PRAGMA foreign_keys = ON")
         cursor = conn.cursor()
 
@@ -227,11 +228,11 @@ def create_sqlite_online_backup(
     src_conn: Optional[sqlite3.Connection] = None
     dest_conn: Optional[sqlite3.Connection] = None
     try:
-        src_conn = sqlite3.connect(source_db, timeout=15.0)
+        src_conn = open_sqlite_connection(source_db, timeout=15.0)
         src_conn.execute("PRAGMA busy_timeout = 10000")
         src_conn.execute("PRAGMA foreign_keys = ON")
 
-        dest_conn = sqlite3.connect(staging_path)
+        dest_conn = open_sqlite_connection(staging_path)
         dest_conn.execute("PRAGMA foreign_keys = ON")
         with dest_conn:
             src_conn.backup(dest_conn, pages=20, sleep=0.01)
@@ -302,21 +303,27 @@ def create_pre_restoration_safety_snapshot(
     if not os.path.exists(active_db_path):
         logger.warning(f"Active database not found at {active_db_path}; creating empty safety baseline.")
         # Create minimal database file
-        conn = sqlite3.connect(safety_path)
+        conn = open_sqlite_connection(safety_path)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.close()
         return safety_path
 
     try:
         # Use SQLite backup API for zero-lock online hot snapshot
-        src_conn = sqlite3.connect(active_db_path, timeout=15.0)
-        src_conn.execute("PRAGMA foreign_keys = ON")
-        dest_conn = sqlite3.connect(safety_path)
-        dest_conn.execute("PRAGMA foreign_keys = ON")
-        with dest_conn:
-            src_conn.backup(dest_conn)
-        dest_conn.close()
-        src_conn.close()
+        src_conn = None
+        dest_conn = None
+        try:
+            src_conn = open_sqlite_connection(active_db_path, timeout=15.0)
+            src_conn.execute("PRAGMA foreign_keys = ON")
+            dest_conn = open_sqlite_connection(safety_path)
+            dest_conn.execute("PRAGMA foreign_keys = ON")
+            with dest_conn:
+                src_conn.backup(dest_conn)
+        finally:
+            if dest_conn is not None:
+                dest_conn.close()
+            if src_conn is not None:
+                src_conn.close()
         logger.info(f"Created pre-restoration safety snapshot at: {safety_path}")
         return safety_path
     except Exception as exc:
@@ -381,23 +388,28 @@ def restore_database_from_backup(
 
     # Step 3: Transactional replacement via SQLite backup API
     try:
-        # Connect to candidate backup source
-        backup_conn = sqlite3.connect(target_path)
-        backup_conn.execute("PRAGMA foreign_keys = ON")
+        backup_conn = None
+        active_conn = None
+        try:
+            # Connect to candidate backup source
+            backup_conn = open_sqlite_connection(target_path)
+            backup_conn.execute("PRAGMA foreign_keys = ON")
 
-        # Ensure parent dir of active database exists
-        os.makedirs(os.path.dirname(active_db_path), exist_ok=True)
+            # Ensure parent dir of active database exists
+            os.makedirs(os.path.dirname(active_db_path), exist_ok=True)
 
-        # Target active database connection
-        active_conn = sqlite3.connect(active_db_path, timeout=15.0)
-        active_conn.execute("PRAGMA foreign_keys = ON")
+            # Target active database connection
+            active_conn = open_sqlite_connection(active_db_path, timeout=15.0)
+            active_conn.execute("PRAGMA foreign_keys = ON")
 
-        # Copy pages transactionally
-        with active_conn:
-            backup_conn.backup(active_conn, pages=20, sleep=0.01)
-
-        active_conn.close()
-        backup_conn.close()
+            # Copy pages transactionally
+            with active_conn:
+                backup_conn.backup(active_conn, pages=20, sleep=0.01)
+        finally:
+            if active_conn is not None:
+                active_conn.close()
+            if backup_conn is not None:
+                backup_conn.close()
 
         # Step 4: Post-restoration verification
         post_val = validate_backup_file(
@@ -426,14 +438,20 @@ def restore_database_from_backup(
         try:
             if os.path.exists(safety_snapshot_path):
                 # Rollback from safety snapshot
-                rollback_src = sqlite3.connect(safety_snapshot_path)
-                rollback_src.execute("PRAGMA foreign_keys = ON")
-                rollback_dst = sqlite3.connect(active_db_path)
-                rollback_dst.execute("PRAGMA foreign_keys = ON")
-                with rollback_dst:
-                    rollback_src.backup(rollback_dst)
-                rollback_dst.close()
-                rollback_src.close()
+                rollback_src = None
+                rollback_dst = None
+                try:
+                    rollback_src = open_sqlite_connection(safety_snapshot_path)
+                    rollback_src.execute("PRAGMA foreign_keys = ON")
+                    rollback_dst = open_sqlite_connection(active_db_path)
+                    rollback_dst.execute("PRAGMA foreign_keys = ON")
+                    with rollback_dst:
+                        rollback_src.backup(rollback_dst)
+                finally:
+                    if rollback_dst is not None:
+                        rollback_dst.close()
+                    if rollback_src is not None:
+                        rollback_src.close()
                 logger.info("Safety snapshot successfully rolled back to active database.")
         except Exception as rollback_exc:
             logger.critical(f"FATAL: Safety rollback also failed: {rollback_exc}")

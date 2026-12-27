@@ -15,6 +15,9 @@
       </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+      <a href="/rejection-feedback" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-regular fa-envelope-open me-1"></i> Ask for Rejection Feedback
+      </a>
       <a href="/api/interview-journal/export?format=markdown{% if summary.month %}&amp;month={{ summary.month|urlencode }}{% endif %}" id="btnExportJournalMd" class="btn btn-outline-primary btn-sm rounded-pill px-3">
         <i class="fa-brands fa-markdown me-1"></i> Export Markdown
       </a>

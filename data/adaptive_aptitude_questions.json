@@ -1,0 +1,423 @@
+[
+  {
+    "id": "adapt_q_01",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Percentages",
+    "difficulty": "easy",
+    "question": "If 25% of a number is 45, what is 40% of that same number?",
+    "options": ["64", "72", "80", "90"],
+    "answer": "72",
+    "explanation": "25% of the number is 45, so the number is 45 * 4 = 180. 40% of 180 = 0.40 * 180 = 72."
+  },
+  {
+    "id": "adapt_q_02",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Time and Work",
+    "difficulty": "easy",
+    "question": "A can finish a task in 12 days and B can finish it in 24 days. Working together, in how many days will they complete the task?",
+    "options": ["6 days", "8 days", "9 days", "10 days"],
+    "answer": "8 days",
+    "explanation": "Combined 1-day rate = 1/12 + 1/24 = 3/24 = 1/8. Together they finish the task in 8 days."
+  },
+  {
+    "id": "adapt_q_03",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Averages",
+    "difficulty": "easy",
+    "question": "The average of 5 test scores is 76. When a 6th score of 88 is added, what is the new average?",
+    "options": ["77", "78", "79", "80"],
+    "answer": "78",
+    "explanation": "Sum of 5 scores = 5 * 76 = 380. New sum = 380 + 88 = 468. New average = 468 / 6 = 78."
+  },
+  {
+    "id": "adapt_q_04",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Percentages",
+    "difficulty": "medium",
+    "question": "A laptop price is marked up 40% above cost price and then discounted by 20%. What is the net profit percentage?",
+    "options": ["10%", "12%", "16%", "20%"],
+    "answer": "12%",
+    "explanation": "With CP = 100, MP = 140. After a 20% discount, SP = 140 * 0.80 = 112. Net profit = 12%."
+  },
+  {
+    "id": "adapt_q_05",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Time, Speed & Distance",
+    "difficulty": "medium",
+    "question": "A 150 m train crosses a pole in 6 seconds. How long will it take to cross a 350 m bridge at the same speed?",
+    "options": ["14 seconds", "18 seconds", "20 seconds", "22 seconds"],
+    "answer": "20 seconds",
+    "explanation": "Speed = 150 / 6 = 25 m/s. Total distance across bridge = 150 + 350 = 500 m. Time = 500 / 25 = 20 seconds."
+  },
+  {
+    "id": "adapt_q_06",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Time and Work",
+    "difficulty": "medium",
+    "question": "A and B together can finish a job in 10 days. A works alone for 4 days, then both finish the remainder in 8 days. How many days would A take alone?",
+    "options": ["16 days", "20 days", "25 days", "30 days"],
+    "answer": "20 days",
+    "explanation": "Together in 8 days they finish 8/10 = 4/5 of the work. So A completed 1/5 in 4 days, meaning A alone needs 4 * 5 = 20 days."
+  },
+  {
+    "id": "adapt_q_07",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Probability",
+    "difficulty": "hard",
+    "question": "Two fair six-sided dice are rolled simultaneously. What is the probability that the sum of the numbers is strictly greater than 9?",
+    "options": ["1/6", "5/36", "7/36", "1/4"],
+    "answer": "1/6",
+    "explanation": "Sums > 9 are 10 (3 ways: 4+6, 5+5, 6+4), 11 (2 ways), and 12 (1 way) = 6 favorable outcomes out of 36 = 1/6."
+  },
+  {
+    "id": "adapt_q_08",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Permutations & Combinations",
+    "difficulty": "hard",
+    "question": "In how many distinct ways can a committee of 4 members be selected from 5 engineers and 3 designers if at least 2 designers must be included?",
+    "options": ["30", "35", "45", "55"],
+    "answer": "35",
+    "explanation": "Valid cases: (2 designers, 2 engineers) = C(3,2)*C(5,2) = 3*10 = 30, plus (3 designers, 1 engineer) = C(3,3)*C(5,1) = 1*5 = 5. Total = 35."
+  },
+  {
+    "id": "adapt_q_09",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Time, Speed & Distance",
+    "difficulty": "hard",
+    "question": "A car covers half a trip at 40 km/h and the remaining half at 60 km/h. What is its average speed for the entire journey?",
+    "options": ["46 km/h", "48 km/h", "50 km/h", "52 km/h"],
+    "answer": "48 km/h",
+    "explanation": "Harmonic mean for equal distances: 2 * 40 * 60 / (40 + 60) = 4800 / 100 = 48 km/h."
+  },
+  {
+    "id": "adapt_l_01",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Number Series",
+    "difficulty": "easy",
+    "question": "Find the next number in the sequence: 4, 9, 16, 25, 36, ?",
+    "options": ["45", "47", "49", "52"],
+    "answer": "49",
+    "explanation": "These are consecutive squares: 2^2, 3^2, 4^2, 5^2, 6^2, so the next term is 7^2 = 49."
+  },
+  {
+    "id": "adapt_l_02",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Blood Relations",
+    "difficulty": "easy",
+    "question": "Riya is the sister of Aman. Meera is Aman's mother. How is Meera related to Riya?",
+    "options": ["Aunt", "Mother", "Sister", "Grandmother"],
+    "answer": "Mother",
+    "explanation": "Riya and Aman are siblings, so Aman's mother Meera is also Riya's mother."
+  },
+  {
+    "id": "adapt_l_03",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Direction Sense",
+    "difficulty": "easy",
+    "question": "A student walks 6 km East, turns North, and walks 8 km. What is the shortest straight-line distance from the starting point?",
+    "options": ["10 km", "12 km", "14 km", "16 km"],
+    "answer": "10 km",
+    "explanation": "By Pythagoras' theorem, distance = sqrt(6^2 + 8^2) = sqrt(36 + 64) = 10 km."
+  },
+  {
+    "id": "adapt_l_04",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Number Series",
+    "difficulty": "medium",
+    "question": "What comes next in the series: 3, 7, 15, 31, 63, ?",
+    "options": ["95", "125", "127", "129"],
+    "answer": "127",
+    "explanation": "Each term follows (previous * 2) + 1: 63 * 2 + 1 = 127."
+  },
+  {
+    "id": "adapt_l_05",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Syllogisms",
+    "difficulty": "medium",
+    "question": "Statements: All APIs are endpoints. No endpoint is unauthenticated. Which conclusion follows logically?",
+    "options": [
+      "No API is unauthenticated",
+      "Some endpoints are unauthenticated",
+      "All endpoints are APIs",
+      "Some APIs are unauthenticated"
+    ],
+    "answer": "No API is unauthenticated",
+    "explanation": "Since all APIs belong to endpoints and endpoints are disjoint from unauthenticated items, no API can be unauthenticated."
+  },
+  {
+    "id": "adapt_l_06",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Coding-Decoding",
+    "difficulty": "medium",
+    "question": "If 'DATA' is coded as 'FCVC' (each letter shifted forward by +2), how is 'CODE' coded?",
+    "options": ["EQFG", "DQFG", "EPFG", "ERFG"],
+    "answer": "EQFG",
+    "explanation": "Shifting each letter by +2: C->E, O->Q, D->F, E->G gives EQFG."
+  },
+  {
+    "id": "adapt_l_07",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Seating Arrangement",
+    "difficulty": "hard",
+    "question": "Six candidates A, B, C, D, E, F sit in a row facing North. C sits between A and E. D is immediately right of E. B sits at an extreme end and is adjacent to F, who is to the immediate left of A. Who sits fourth from the left?",
+    "options": ["A", "C", "E", "D"],
+    "answer": "C",
+    "explanation": "Left-to-right order matching all clues: B, F, A, C, E, D. The candidate fourth from the left is C."
+  },
+  {
+    "id": "adapt_l_08",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Logical Deduction",
+    "difficulty": "hard",
+    "question": "In a batch of 60 students, 35 code in Python, 30 code in Java, and 10 code in neither language. How many students code in both Python and Java?",
+    "options": ["10", "15", "20", "25"],
+    "answer": "15",
+    "explanation": "Students coding in at least one = 60 - 10 = 50. Both = 35 + 30 - 50 = 15."
+  },
+  {
+    "id": "adapt_l_09",
+    "category": "logical_reasoning",
+    "category_label": "Logical Reasoning",
+    "topic": "Number Series",
+    "difficulty": "hard",
+    "question": "Find the missing term: 2, 6, 12, 20, 30, 42, ?",
+    "options": ["52", "54", "56", "60"],
+    "answer": "56",
+    "explanation": "Differences increase by 2 each step (+4, +6, +8, +10, +12, +14), or n*(n+1): 7 * 8 = 56."
+  },
+  {
+    "id": "adapt_v_01",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Synonyms",
+    "difficulty": "easy",
+    "question": "Choose the word closest in meaning to 'CONCISE':",
+    "options": ["Lengthy", "Brief", "Vague", "Complex"],
+    "answer": "Brief",
+    "explanation": "'Concise' means expressing much in few words; 'Brief' is the closest synonym."
+  },
+  {
+    "id": "adapt_v_02",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Antonyms",
+    "difficulty": "easy",
+    "question": "Choose the word opposite in meaning to 'OPTIMISTIC':",
+    "options": ["Hopeful", "Pessimistic", "Cheerful", "Confident"],
+    "answer": "Pessimistic",
+    "explanation": "'Optimistic' means expecting positive outcomes; its antonym is 'Pessimistic'."
+  },
+  {
+    "id": "adapt_v_03",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Grammar & Usage",
+    "difficulty": "easy",
+    "question": "Select the grammatically correct sentence:",
+    "options": [
+      "Neither of the candidates were late.",
+      "Neither of the candidates was late.",
+      "Neither of the candidates are late.",
+      "Neither of the candidate were late."
+    ],
+    "answer": "Neither of the candidates was late.",
+    "explanation": "'Neither' takes a singular verb ('was'), even when followed by a plural noun phrase ('of the candidates')."
+  },
+  {
+    "id": "adapt_v_04",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Sentence Completion",
+    "difficulty": "medium",
+    "question": "Fill in the blank: Because the deployment guide was written _____, even new interns followed every step smoothly.",
+    "options": ["ambiguously", "lucidly", "hastily", "cryptically"],
+    "answer": "lucidly",
+    "explanation": "'Lucidly' means clearly and intelligibly, matching the smooth execution by interns."
+  },
+  {
+    "id": "adapt_v_05",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Synonyms",
+    "difficulty": "medium",
+    "question": "Choose the word closest in meaning to 'MITIGATE':",
+    "options": ["Aggravate", "Alleviate", "Amplify", "Postpone"],
+    "answer": "Alleviate",
+    "explanation": "Both 'mitigate' and 'alleviate' mean to reduce the severity or impact of a problem."
+  },
+  {
+    "id": "adapt_v_06",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Grammar & Usage",
+    "difficulty": "medium",
+    "question": "Select the best correction for: 'Hardly had the server restarted than the traffic spiked.'",
+    "options": [
+      "No correction needed",
+      "Replace 'than' with 'when'",
+      "Replace 'had' with 'did'",
+      "Replace 'restarted' with 'restart'"
+    ],
+    "answer": "Replace 'than' with 'when'",
+    "explanation": "The correlative pair is 'Hardly ... when' (or 'No sooner ... than'), so 'than' must be replaced with 'when'."
+  },
+  {
+    "id": "adapt_v_07",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Vocabulary in Context",
+    "difficulty": "hard",
+    "question": "Choose the word that best fits: 'Her _____ attention to edge cases prevented three regressions before release.'",
+    "options": ["perfunctory", "scrupulous", "erratic", "cursory"],
+    "answer": "scrupulous",
+    "explanation": "'Scrupulous' means extremely thorough and attentive to detail; the other options imply carelessness."
+  },
+  {
+    "id": "adapt_v_08",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Antonyms",
+    "difficulty": "hard",
+    "question": "Choose the word most nearly opposite in meaning to 'EPHEMERAL':",
+    "options": ["Fleeting", "Perpetual", "Fragile", "Spontaneous"],
+    "answer": "Perpetual",
+    "explanation": "'Ephemeral' means short-lived, whereas 'Perpetual' means lasting indefinitely."
+  },
+  {
+    "id": "adapt_v_09",
+    "category": "verbal_ability",
+    "category_label": "Verbal Ability",
+    "topic": "Critical Reasoning",
+    "difficulty": "hard",
+    "question": "If an engineering team logs all incidents only after automated alerts fire, which weakness most undermines relying on logs alone to measure reliability?",
+    "options": [
+      "Silent failures without alert rules go unrecorded",
+      "Logs take up disk space over time",
+      "Automated alerts use UTC timestamps",
+      "Engineers prefer dashboards to log files"
+    ],
+    "answer": "Silent failures without alert rules go unrecorded",
+    "explanation": "Logging solely when alerts trigger misses unmonitored failures, skewing perceived reliability."
+  },
+  {
+    "id": "adapt_d_01",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Arrays & Complexity",
+    "difficulty": "easy",
+    "question": "What is the time complexity to access the k-th element in an array by index?",
+    "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+    "answer": "O(1)",
+    "explanation": "Arrays reside in contiguous memory, enabling direct offset calculation in O(1) time."
+  },
+  {
+    "id": "adapt_d_02",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Stacks & Queues",
+    "difficulty": "easy",
+    "question": "Which data structure follows the First-In, First-Out (FIFO) ordering principle?",
+    "options": ["Stack", "Queue", "Binary Search Tree", "Min-Heap"],
+    "answer": "Queue",
+    "explanation": "A Queue removes elements in the same order they were inserted (First-In, First-Out)."
+  },
+  {
+    "id": "adapt_d_03",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Trees & Graphs",
+    "difficulty": "easy",
+    "question": "In a binary tree, what is the maximum number of children a single node can have?",
+    "options": ["1", "2", "3", "Unlimited"],
+    "answer": "2",
+    "explanation": "By definition, each node in a binary tree has at most two children (left and right)."
+  },
+  {
+    "id": "adapt_d_04",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Arrays & Complexity",
+    "difficulty": "medium",
+    "question": "What is the worst-case time complexity of binary search on a sorted array of n elements?",
+    "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+    "answer": "O(log n)",
+    "explanation": "Binary search halves the remaining search space at every step, giving O(log n) worst-case time."
+  },
+  {
+    "id": "adapt_d_05",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Hashing",
+    "difficulty": "medium",
+    "question": "What is the average-case lookup time complexity for a well-sized hash table?",
+    "options": ["O(1)", "O(log n)", "O(sqrt(n))", "O(n)"],
+    "answer": "O(1)",
+    "explanation": "With a uniform hash function and bounded load factor, expected lookup time is O(1)."
+  },
+  {
+    "id": "adapt_d_06",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Trees & Graphs",
+    "difficulty": "medium",
+    "question": "Which traversal of a Binary Search Tree yields its keys in ascending sorted order?",
+    "options": ["Preorder", "Inorder", "Postorder", "Level-order"],
+    "answer": "Inorder",
+    "explanation": "Inorder traversal visits Left -> Root -> Right, producing keys in sorted ascending order for a BST."
+  },
+  {
+    "id": "adapt_d_07",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Trees & Graphs",
+    "difficulty": "hard",
+    "question": "What is the time complexity of Breadth-First Search (BFS) on a graph stored as adjacency lists with V vertices and E edges?",
+    "options": ["O(V)", "O(E)", "O(V + E)", "O(V * E)"],
+    "answer": "O(V + E)",
+    "explanation": "BFS enqueues each vertex at most once and scans each edge list once, totaling O(V + E)."
+  },
+  {
+    "id": "adapt_d_08",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Stacks & Queues",
+    "difficulty": "hard",
+    "question": "When implementing a queue using two stacks with amortized optimal complexity, what is the amortized time complexity per dequeue?",
+    "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+    "answer": "O(1)",
+    "explanation": "Each element moves from the input stack to the output stack at most once, yielding O(1) amortized dequeue."
+  },
+  {
+    "id": "adapt_d_09",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Arrays & Complexity",
+    "difficulty": "hard",
+    "question": "Which algorithm finds the length of the longest subarray with a given target sum in an array containing both positive and negative integers in O(n) average time?",
+    "options": [
+      "Sliding window only",
+      "Prefix sum with a hash map",
+      "Binary search on index pairs",
+      "Bubble sort followed by two pointers"
+    ],
+    "answer": "Prefix sum with a hash map",
+    "explanation": "Negative numbers break sliding-window monotonicity; storing earliest prefix sums in a hash map solves it in O(n) expected time."
+  }
+]

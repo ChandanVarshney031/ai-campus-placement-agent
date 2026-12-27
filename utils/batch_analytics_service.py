@@ -18,6 +18,7 @@ import json
 import sqlite3
 import logging
 from typing import Dict, Any, List, Optional
+from db.connection import open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "
 
 def _get_db_connection() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_sqlite_connection(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
@@ -92,11 +93,22 @@ class BatchAnalyticsService:
     def get_batch_metrics(
         cls,
         graduation_year: Optional[int] = None,
-        department: Optional[str] = None
+        department: Optional[str] = None,
+        is_admin: bool = True,
+        counter_threshold: Optional[int] = None,
+        counter_granularity: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Calculates anonymized batch analytics for coordinators.
+        When `is_admin=False`, counters below threshold show `"fewer than N"` and
+        larger values are rounded to documented granularity (#2942).
         """
+        from utils.privacy_counter_service import (
+            anonymize_group_counters,
+            format_privacy_counter,
+            get_privacy_counter_policy,
+        )
+
         conn = _get_db_connection()
         try:
             # Base query
@@ -112,18 +124,38 @@ class BatchAnalyticsService:
             students = conn.execute(query, tuple(params)).fetchall()
             total_students = len(students)
 
+            policy = get_privacy_counter_policy(
+                threshold=counter_threshold,
+                granularity=counter_granularity,
+            )
+
             if total_students == 0:
-                # Provide baseline synthetic representation if no students are assigned to the batch yet
+                total_fc = format_privacy_counter(
+                    0, threshold=counter_threshold, granularity=counter_granularity, is_admin=is_admin
+                )
+                placed_fc = format_privacy_counter(
+                    0, threshold=counter_threshold, granularity=counter_granularity, is_admin=is_admin
+                )
+                apps_fc = format_privacy_counter(
+                    0, threshold=counter_threshold, granularity=counter_granularity, is_admin=is_admin
+                )
                 return {
-                    "total_students": 0,
-                    "placed_count": 0,
+                    "total_students": 0 if is_admin else total_fc["display"],
+                    "placed_count": 0 if is_admin else placed_fc["display"],
                     "placement_rate_pct": 0.0,
                     "average_cgpa": 0.0,
                     "average_ats_score": 0.0,
-                    "total_applications_submitted": 0,
+                    "total_applications_submitted": 0 if is_admin else apps_fc["display"],
                     "interview_participation_pct": 0.0,
                     "common_skill_gaps": ["Docker", "Kubernetes", "AWS", "Microservices", "System Design"],
-                    "department_breakdown": {}
+                    "department_breakdown": {},
+                    "privacy_counters": {
+                        "total_students": total_fc,
+                        "placed_count": placed_fc,
+                        "total_applications_submitted": apps_fc,
+                        "department_breakdown": {},
+                    },
+                    "counter_policy": policy,
                 }
 
             placed_count = sum(1 for s in students if s["placement_status"] == "placed")
@@ -167,16 +199,57 @@ class BatchAnalyticsService:
                 {"skill": "CI/CD Pipelines", "frequency": 24}
             ]
 
+            total_fc = format_privacy_counter(
+                total_students,
+                threshold=counter_threshold,
+                granularity=counter_granularity,
+                is_admin=is_admin,
+            )
+            placed_fc = format_privacy_counter(
+                placed_count,
+                threshold=counter_threshold,
+                granularity=counter_granularity,
+                is_admin=is_admin,
+            )
+            apps_fc = format_privacy_counter(
+                app_count,
+                threshold=counter_threshold,
+                granularity=counter_granularity,
+                is_admin=is_admin,
+            )
+            dept_fc = anonymize_group_counters(
+                dept_counts,
+                threshold=counter_threshold,
+                granularity=counter_granularity,
+                is_admin=is_admin,
+            )
+
             return {
-                "total_students": total_students,
-                "placed_count": placed_count,
+                "total_students": total_students if is_admin else (
+                    total_fc["display"] if total_fc["is_suppressed"] else total_fc["value"]
+                ),
+                "placed_count": placed_count if is_admin else (
+                    placed_fc["display"] if placed_fc["is_suppressed"] else placed_fc["value"]
+                ),
                 "placement_rate_pct": placement_rate,
                 "average_cgpa": avg_cgpa,
                 "average_ats_score": avg_ats,
-                "total_applications_submitted": app_count,
+                "total_applications_submitted": app_count if is_admin else (
+                    apps_fc["display"] if apps_fc["is_suppressed"] else apps_fc["value"]
+                ),
                 "interview_participation_pct": int_participation,
                 "common_skill_gaps": common_gaps,
-                "department_breakdown": dept_counts
+                "department_breakdown": dept_counts if is_admin else {
+                    k: (v["display"] if v["is_suppressed"] else v["value"])
+                    for k, v in dept_fc.items()
+                },
+                "privacy_counters": {
+                    "total_students": total_fc,
+                    "placed_count": placed_fc,
+                    "total_applications_submitted": apps_fc,
+                    "department_breakdown": dept_fc,
+                },
+                "counter_policy": policy,
             }
         finally:
             conn.close()

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Timed Typing Test Practice – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Main navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="/aptitude" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-stopwatch me-1" aria-hidden="true"></i> Aptitude Practice
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1" aria-hidden="true"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
+    <!-- Hero -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            <i class="fa-solid fa-keyboard me-1" aria-hidden="true"></i> Assessment Typing Drill (#2715)
+          </span>
+          <h1 class="h2 fw-bold mb-1">Timed Placement Typing Test</h1>
+          <p class="text-secondary small mb-0">
+            Practice short, medium, and long workplace passages with keyboard-only navigation, live speed &amp; accuracy tracking, backspace corrections, and paste protection.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 text-center">
+          <div class="px-3 py-2 rounded-3 bg-light border">
+            <div class="small text-muted">Attempts</div>
+            <div class="h5 fw-bold mb-0" id="typingAttemptsCount">{{ progress.total_attempts }}</div>
+          </div>
+          <div class="px-3 py-2 rounded-3 bg-light border">
+            <div class="small text-muted">Best Speed</div>
+            <div class="h5 fw-bold text-primary mb-0" id="typingBestWpm">{{ progress.best_wpm }} WPM</div>
+          </div>
+          <div class="px-3 py-2 rounded-3 bg-light border">
+            <div class="small text-muted">Improvement</div>
+            <div class="h5 fw-bold text-success mb-0" id="typingWpmImprovement">{% if progress.wpm_improvement >= 0 %}+{% endif %}{{ progress.wpm_improvement }} WPM</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pre-start screen-reader summary & live announcer -->
+    <p id="typingPreStartSrText" class="visually-hidden">
+      Select a passage length or title, then activate Start Test or begin typing in the answer box. Backspace edits your typed text; pasting is disabled. Press Escape to reset at any time.
+    </p>
+    <div id="typingLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Controls & Live Stats -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="row g-3 align-items-end mb-4">
+        <div class="col-md-3">
+          <label for="typingLengthFilter" class="form-label small fw-semibold">Passage Length</label>
+          <select id="typingLengthFilter" class="form-select form-select-sm">
+            <option value="all" {% if selected_length == 'all' %}selected{% endif %}>All Lengths ({{ passages|length }})</option>
+            <option value="short" {% if selected_length == 'short' %}selected{% endif %}>Short (30s)</option>
+            <option value="medium" {% if selected_length == 'medium' %}selected{% endif %}>Medium (60s)</option>
+            <option value="long" {% if selected_length == 'long' %}selected{% endif %}>Long (120s)</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label for="typingPassageSelect" class="form-label small fw-semibold">Passage Topic</label>
+          <select id="typingPassageSelect" class="form-select form-select-sm">
+            {% for p in passages %}
+              <option value="{{ p.id }}">{{ p.title }} ({{ p.length_category }} &bull; {{ p.word_count }}w)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4 d-flex flex-wrap gap-2 justify-content-md-end">
+          <button type="button" id="btnStartTypingTest" class="btn btn-primary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Start Test
+          </button>
+          <button type="button" id="btnFinishTypingTest" class="btn btn-success btn-sm rounded-pill px-3" disabled>
+            <i class="fa-solid fa-flag-checkered me-1" aria-hidden="true"></i> Finish
+          </button>
+          <button type="button" id="btnResetTypingTest" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Row -->
+      <div class="row g-2 text-center mb-3">
+        <div class="col-6 col-md-3">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Time Left</div>
+            <div class="h5 fw-bold font-monospace mb-0 text-danger" id="typingTimerDisplay">00:30</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Speed</div>
+            <div class="h5 fw-bold mb-0 text-primary" id="typingLiveWpm">0.0 WPM</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Accuracy</div>
+            <div class="h5 fw-bold mb-0 text-success" id="typingLiveAccuracy">100%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="small text-muted">Errors</div>
+            <div class="h5 fw-bold mb-0 text-warning-emphasis" id="typingLiveErrors">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reference Passage Box -->
+      <div id="typingPassageDisplay" class="p-3 rounded-3 border bg-light font-monospace mb-3 typing-passage-box" tabindex="0" role="region" aria-label="Reference passage to type" aria-describedby="typingPreStartSrText"></div>
+
+      <!-- Paste Blocked Warning -->
+      <div id="typingPasteBlockedNotice" class="alert alert-warning py-2 px-3 small mb-3 d-none" role="alert"></div>
+
+      <!-- Keyboard-Only Typing Area -->
+      <label for="typingTestInput" class="form-label small fw-semibold">
+        Type the passage here (keyboard-only friendly; Escape resets; paste disabled)
+      </label>
+      <textarea id="typingTestInput"
+                class="form-control font-monospace"
+                rows="4"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-describedby="typingPreStartSrText"
+                placeholder="Start typing here to begin the timer automatically..."></textarea>
+
+      <!-- Result Card -->
+      <div id="typingResultSummaryCard" class="card border-success bg-success-subtle rounded-4 p-4 mt-4 d-none" role="region" aria-label="Completed typing test results">
+        <h2 class="h5 fw-bold text-success mb-3"><i class="fa-solid fa-award me-2" aria-hidden="true"></i>Result Saved</h2>
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-white border">
+              <div class="small text-muted">Speed</div>
+              <div class="h4 fw-bold text-primary mb-0" id="resultSpeedWpm">-- WPM</div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-white border">
+              <div class="small text-muted">Accuracy</div>
+              <div class="h4 fw-bold text-success mb-0" id="resultAccuracyPct">--%</div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded-3 bg-white border">
+              <div class="small text-muted">Most Common Errors</div>
+              <ul class="small text-secondary mb-0 ps-3" id="resultCommonErrorsList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Saved Progress & History -->
+    <section class="card border-0 shadow-sm rounded-4 p-4 bg-white" id="typingProgressHistoryCard" aria-labelledby="typingHistoryHeading">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 fw-bold mb-0" id="typingHistoryHeading">
+          <i class="fa-solid fa-chart-line text-primary me-2" aria-hidden="true"></i>Progress Over Time
+        </h2>
+        {% if progress.top_recurring_errors %}
+          <span class="small text-muted">
+            Common mistakes:
+            {% for err in progress.top_recurring_errors[:3] %}
+              <span class="badge bg-warning-subtle text-dark border rounded-pill">{{ err.label }}</span>
+            {% endfor %}
+          </span>
+        {% endif %}
+      </div>
+
+      {% if progress.attempts %}
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0" id="typingHistoryTable">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Passage</th>
+                <th scope="col">Length</th>
+                <th scope="col">Speed (WPM)</th>
+                <th scope="col">Accuracy</th>
+                <th scope="col">Errors</th>
+                <th scope="col">Backspaces</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for att in progress.attempts %}
+                <tr>
+                  <td class="fw-semibold">{{ att.passage_title }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ att.length_category }}</span></td>
+                  <td class="fw-bold text-primary">{{ att.wpm }} WPM</td>
+                  <td class="fw-bold text-success">{{ att.accuracy }}%</td>
+                  <td>{{ att.error_count }}</td>
+                  <td>{{ att.backspace_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">Complete your first timed typing passage above to track speed and accuracy improvement.</p>
+      {% endif %}
+    </section>
+
+    <script id="typingPassagesData" type="application/json">{{ passages|tojson }}</script>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/typing_test.js') }}"></script>
+</body>
+</html>

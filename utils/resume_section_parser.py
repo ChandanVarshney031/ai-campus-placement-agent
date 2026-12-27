@@ -6,6 +6,7 @@ from utils.resume_heading_normalizer import (
     SECTION_SYNONYMS,
     match_section_heading,
 )
+from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
 
 MAX_PASTED_RESUME_CHARS = int(getattr(Config, "MAX_PASTED_RESUME_CHARS", 15000))
 MIN_PASTED_RESUME_CHARS = int(getattr(Config, "MIN_PASTED_RESUME_CHARS", 100))
@@ -190,6 +191,7 @@ def parse_resume_sections(raw_text: str) -> Dict[str, Any]:
         "detected_sections": detected_names,
         "sections": sections,
         "warnings": warnings,
+        "unassigned_blocks": extract_unassigned_resume_blocks(raw_text),
     }
 
 

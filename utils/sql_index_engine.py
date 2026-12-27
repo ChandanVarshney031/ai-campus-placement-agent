@@ -4,6 +4,7 @@ import re
 import sqlite3
 import time
 from typing import Any, Dict, List, Optional
+from db.connection import open_sqlite_connection
 
 
 class SqlIndexLabError(Exception):
@@ -90,7 +91,7 @@ def validate_create_index_ddl(raw_ddl: str) -> List[str]:
 
 
 def _build_seeded_memory_db(scenario: Dict[str, Any]) -> sqlite3.Connection:
-    conn = sqlite3.connect(":memory:")
+    conn = open_sqlite_connection(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(scenario["schema_sql"])
 

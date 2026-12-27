@@ -122,9 +122,12 @@ def get_random_extempore_topic(
     *,
     category: Optional[str] = None,
     exclude_id: Optional[str] = None,
+    student_id: Optional[str] = None,
+    exclude_recent_sessions: Optional[int] = None,
+    db_path: Optional[str] = None,
     data_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Picks a random extempore topic optionally filtered by category and excluding `exclude_id`."""
+    """Picks an extempore topic optionally filtered by category and avoiding recent per-student repeats."""
     catalog = get_topics_catalog_summary(category=category, data_path=data_path)
     pool = catalog["topics"]
     if not pool:
@@ -133,6 +136,19 @@ def get_random_extempore_topic(
         narrowed = [t for t in pool if t["id"] != str(exclude_id).strip()]
         if narrowed:
             pool = narrowed
+    if student_id:
+        from utils.practice_question_history_service import select_non_repeating_questions
+
+        return dict(
+            select_non_repeating_questions(
+                student_id=student_id,
+                practice_scope="extempore",
+                candidates=pool,
+                count=1,
+                exclude_recent_sessions=exclude_recent_sessions,
+                db_path=db_path,
+            )[0]
+        )
     return dict(random.choice(pool))
 
 

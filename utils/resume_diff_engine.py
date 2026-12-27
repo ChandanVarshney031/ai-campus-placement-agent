@@ -13,6 +13,7 @@ except Exception:
         DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
         MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
 
+from db.connection import open_sqlite_connection
 DEFAULT_MAX_RESUME_VERSIONS = 10
 
 SECTION_DEFINITIONS: List[Dict[str, Any]] = [
@@ -123,7 +124,7 @@ class ResumeDiffError(Exception):
 def get_resume_versions_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 

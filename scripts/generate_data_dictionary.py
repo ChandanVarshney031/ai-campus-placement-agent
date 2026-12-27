@@ -27,6 +27,7 @@ import tempfile
 import types
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from db.connection import open_sqlite_connection
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -374,7 +375,7 @@ def introspect_schema(project_root: Optional[Path] = None) -> Dict[str, Dict[str
             config.DATABASE_PATH = db_file
             run_migrations(db_file)
 
-            conn = sqlite3.connect(db_file)
+            conn = open_sqlite_connection(db_file)
             conn.execute("PRAGMA foreign_keys = ON")
             try:
                 existing_tables = {

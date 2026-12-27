@@ -24,6 +24,7 @@ except Exception:  # pragma: no cover - standalone fallback
         DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
 
 from utils.utc_datetime import utc_now, utc_now_iso
+from db.connection import open_sqlite_connection
 
 DEFAULT_MIN_REPORTS = 3
 MAX_COMPANY_LEN = 80
@@ -93,7 +94,7 @@ def get_ctc_benchmarks_db_connection(db_path: Optional[str] = None) -> sqlite3.C
     """
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute(
@@ -286,15 +287,31 @@ def list_aggregated_ctc_benchmarks(
     role_filter: str = "",
     year_filter: Optional[int] = None,
     min_reports: int = DEFAULT_MIN_REPORTS,
+    is_admin: bool = False,
+    apply_privacy_counters: bool = False,
+    counter_threshold: Optional[int] = None,
+    counter_granularity: Optional[int] = None,
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Aggregates anonymous approved CTC reports by `(company, role, year)`.
     Ranges are ONLY disclosed when a bucket has at least `min_reports` reports;
     otherwise individual numbers and ranges remain hidden behind an anonymity threshold.
-    Output contains zero individual report IDs, timestamps, or user identifiers.
+    When `apply_privacy_counters=True`, small counts show `"fewer than N"`, larger counts
+    are rounded to `counter_granularity`, and raw exact counts are exposed only to admins.
     """
+    from utils.privacy_counter_service import (
+        format_privacy_counter,
+        get_counter_threshold,
+        get_privacy_counter_policy,
+    )
+
     threshold = max(1, int(min_reports))
+    effective_counter_threshold = (
+        get_counter_threshold(counter_threshold)
+        if apply_privacy_counters
+        else threshold
+    )
     conn = get_ctc_benchmarks_db_connection(db_path=db_path)
     try:
         rows = conn.execute(
@@ -342,40 +359,78 @@ def list_aggregated_ctc_benchmarks(
     for b in buckets.values():
         count = len(b["total_vals"])
         if count >= threshold:
-            published_ranges.append(
-                {
-                    "company": b["company"],
-                    "role": b["role"],
-                    "year": b["year"],
-                    "report_count": count,
-                    "threshold_met": True,
-                    "fixed_lpa": _summarize_numbers(b["fixed_vals"]),
-                    "variable_lpa": _summarize_numbers(b["variable_vals"]),
-                    "total_ctc_lpa": _summarize_numbers(b["total_vals"]),
-                }
-            )
+            entry: Dict[str, Any] = {
+                "company": b["company"],
+                "role": b["role"],
+                "year": b["year"],
+                "threshold_met": True,
+                "fixed_lpa": _summarize_numbers(b["fixed_vals"]),
+                "variable_lpa": _summarize_numbers(b["variable_vals"]),
+                "total_ctc_lpa": _summarize_numbers(b["total_vals"]),
+            }
+            if apply_privacy_counters:
+                fc = format_privacy_counter(
+                    count,
+                    threshold=effective_counter_threshold,
+                    granularity=counter_granularity,
+                    is_admin=is_admin,
+                )
+                entry["report_count"] = fc["value"]
+                entry["report_count_display"] = fc["display"]
+                entry["is_suppressed"] = fc["is_suppressed"]
+                if is_admin:
+                    entry["report_count_raw"] = fc["raw_value"]
+                entry["_sort_count"] = fc["raw_value"] if is_admin else (fc["value"] or 0)
+            else:
+                entry["report_count"] = count
+                entry["_sort_count"] = count
+            published_ranges.append(entry)
         else:
-            pending_buckets.append(
-                {
-                    "company": b["company"],
-                    "role": b["role"],
-                    "year": b["year"],
-                    "report_count": count,
-                    "reports_needed": threshold - count,
-                    "threshold_met": False,
-                }
-            )
+            p_entry: Dict[str, Any] = {
+                "company": b["company"],
+                "role": b["role"],
+                "year": b["year"],
+                "threshold_met": False,
+            }
+            if apply_privacy_counters:
+                fc = format_privacy_counter(
+                    count,
+                    threshold=effective_counter_threshold,
+                    granularity=counter_granularity,
+                    is_admin=is_admin,
+                )
+                p_entry["report_count_display"] = fc["display"]
+                p_entry["is_suppressed"] = fc["is_suppressed"]
+                if is_admin:
+                    p_entry["report_count"] = fc["raw_value"]
+                    p_entry["report_count_raw"] = fc["raw_value"]
+                    p_entry["reports_needed"] = threshold - count
+                else:
+                    p_entry["report_count"] = None
+                    p_entry["reports_needed"] = None
+            else:
+                p_entry["report_count"] = count
+                p_entry["reports_needed"] = threshold - count
+            pending_buckets.append(p_entry)
 
-    published_ranges.sort(key=lambda r: (-r["report_count"], r["company"].lower(), r["role"].lower(), -r["year"]))
-    pending_buckets.sort(key=lambda r: (r["reports_needed"], r["company"].lower(), r["role"].lower(), -r["year"]))
+    published_ranges.sort(key=lambda r: (-r["_sort_count"], r["company"].lower(), r["role"].lower(), -r["year"]))
+    for entry in published_ranges:
+        entry.pop("_sort_count", None)
+    pending_buckets.sort(key=lambda r: (r["company"].lower(), r["role"].lower(), -r["year"]))
 
-    return {
+    result: Dict[str, Any] = {
         "min_reports_required": threshold,
         "published_count": len(published_ranges),
         "pending_count": len(pending_buckets),
         "benchmarks": published_ranges,
         "pending_buckets": pending_buckets,
     }
+    if apply_privacy_counters:
+        result["counter_policy"] = get_privacy_counter_policy(
+            threshold=effective_counter_threshold,
+            granularity=counter_granularity,
+        )
+    return result
 
 
 def list_ctc_moderation_queue(

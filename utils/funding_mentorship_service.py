@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 from config import Config
 from utils.application_tracker import create_application
 from utils.utc_datetime import utc_now_iso, utc_today
+from db.connection import open_sqlite_connection
 
 _DATA_PATH = (
     Path(__file__).resolve().parents[1] / "data" / "funding_mentorship_programmes.json"
@@ -47,7 +48,7 @@ def load_programmes_catalog(data_path: Optional[Path] = None) -> Dict[str, Any]:
 def _open_directory_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     ensure_directory_tables(conn)

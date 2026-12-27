@@ -17,6 +17,7 @@ import secrets
 import sqlite3
 import time
 from typing import Any, Dict, Optional, Tuple
+from db.connection import open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ def _get_db_connection() -> sqlite3.Connection:
     """Resolve active SQLite database connection cleanly."""
     if DB_PATH != _DEFAULT_DB_PATH:
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        conn = sqlite3.connect(DB_PATH)
+        conn = open_sqlite_connection(DB_PATH)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
         return conn
@@ -41,7 +42,7 @@ def _get_db_connection() -> sqlite3.Connection:
         return get_db_connection()
     except Exception:
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        conn = sqlite3.connect(DB_PATH)
+        conn = open_sqlite_connection(DB_PATH)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
         return conn

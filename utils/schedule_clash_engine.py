@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 TIGHT_TRANSITION_BUFFER_MINUTES = 30
 
@@ -84,7 +85,7 @@ def load_readonly_application_drives(
 
     abs_path = os.path.abspath(target_db)
     uri = f"file:{quote(abs_path)}?mode=ro"
-    conn = sqlite3.connect(uri, uri=True)
+    conn = open_sqlite_connection(uri, uri=True)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 

@@ -2,24 +2,83 @@
 Shared pytest fixtures and Gemini API client mocking utilities for agent test suite.
 """
 
+import atexit
+import json
 import os
+import tempfile
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from utils.test_storage_guard import (
+    ProjectStorageLeakError,
+    apply_temp_storage_paths,
+    assert_no_directory_mutations,
+    capture_directory_snapshot,
+    seed_session_temp_env,
+)
+
+# Seed isolated session temp directories BEFORE importing config or app so
+# module-level writable path resolution never creates files inside the repo.
+_SESSION_STORAGE_DIR = Path(tempfile.mkdtemp(prefix="agy_pytest_session_"))
+atexit.register(shutil.rmtree, _SESSION_STORAGE_DIR, ignore_errors=True)
+seed_session_temp_env(_SESSION_STORAGE_DIR)
+
 os.environ.setdefault("FLASK_SECRET_KEY", "test-secret-key-12345")
 os.environ.setdefault("GEMINI_API_KEY", "")
 os.environ.setdefault("GEMINI_RETRY_INITIAL_DELAY", "0.001")
 os.environ.setdefault("GEMINI_RETRY_MAX_DELAY", "10.0")
+
+# Isolate SQLite default DB path per pytest-xdist worker so parallel tests do not contend (#2941).
+_XDIST_WORKER = (os.environ.get("PYTEST_XDIST_WORKER") or "").strip()
+_DB_URL = (os.environ.get("DATABASE_URL") or "").strip().lower()
+if _XDIST_WORKER and not _DB_URL.startswith(("postgresql://", "postgres://")):
+    _worker_dir = os.path.join(tempfile.gettempdir(), f"aicpa_{_XDIST_WORKER}_{os.getpid()}")
+    os.makedirs(_worker_dir, exist_ok=True)
+    os.environ.setdefault("DATABASE_PATH", os.path.join(_worker_dir, "placement_agent.db"))
 
 import json
 import pytest
 from google.genai.errors import APIError
 
 
+@pytest.fixture(scope="session", autouse=True)
+def guard_project_data_folders():
+    """Fail the test session if any test creates or modifies files in data/uploads/reports/backups (#2940)."""
+    before_snapshot = capture_directory_snapshot(_PROJECT_ROOT)
+    yield
+    try:
+        assert_no_directory_mutations(_PROJECT_ROOT, before_snapshot)
+    except ProjectStorageLeakError as exc:
+        pytest.fail(str(exc), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def isolated_storage_paths(tmp_path):
+    """Redirect all configurable storage paths to an isolated temp directory per test (#2940)."""
+    import config
+
+    app_mod = sys.modules.get("app")
+    app_obj = getattr(app_mod, "app", None) if app_mod is not None else None
+    with apply_temp_storage_paths(tmp_path, config_module=config, app=app_obj) as paths:
+        yield paths
+
+
 @pytest.fixture(autouse=True)
 def reset_rate_limiter_fixture():
     """Reset rate limiter state before each test to prevent 429 rate limit leakage across tests."""
     from utils.rate_limiter import limiter
+    from utils.submission_guard import clear_submission_tokens
     limiter.reset()
+    clear_submission_tokens()
     yield
     limiter.reset()
+    clear_submission_tokens()
 
 
 @pytest.fixture(autouse=True)

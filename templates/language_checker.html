@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Language &amp; English Test Proficiency Checker – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-language me-1" aria-hidden="true"></i>Rule-Based Resume Hygiene &bull; CEFR &amp; Test Scores
+      </span>
+      <h1 class="h2 fw-bold mb-1">Language &amp; English Test Proficiency Checker</h1>
+      <p class="text-muted mb-0">
+        Replace vague claims like &ldquo;fluent&rdquo; or &ldquo;good&rdquo; with verifiable CEFR levels or standardized test scores and dates.
+      </p>
+    </div>
+  </div>
+
+  <div class="alert alert-info border-info-subtle rounded-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="small">
+      <strong>Recommended format:</strong> <code>{{ recommended_format }}</code>
+    </div>
+    <button
+      type="button"
+      id="btnCopyRecommendedTemplate"
+      class="btn btn-outline-primary btn-sm rounded-pill px-3 copy-suggestion-btn"
+      data-copy-text="{{ result.recommended_section_template }}"
+    >
+      <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Section Template
+    </button>
+  </div>
+
+  <div class="row g-4">
+    <!-- Input Column -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="languageInputHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="languageInputHeading">
+            <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Paste Resume or Languages Section
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="languageCheckForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="langResumeInput" class="form-label small fw-semibold">Resume Text</label>
+              <textarea
+                id="langResumeInput"
+                class="form-control form-control-sm font-monospace"
+                rows="12"
+                required
+              >{{ sample_resume }}</textarea>
+            </div>
+            <button type="submit" id="btnCheckLanguages" class="btn btn-primary rounded-pill">
+              <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Check Language Claims
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Results Column -->
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="languageResultsHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="languageResultsHeading">
+            <i class="fa-solid fa-list-check text-primary me-2" aria-hidden="true"></i>Findings &amp; Copyable Rewrites
+          </h2>
+          <span
+            id="langStatusBadge"
+            class="badge {% if result.passed %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning-emphasis{% endif %}"
+          >
+            {% if result.passed %}All Clear{% else %}{{ result.flag_count }} flag{{ '' if result.flag_count == 1 else 's' }}{% endif %}
+          </span>
+        </div>
+        <div class="card-body" id="langFlagsContainer">
+          {% if result.flags %}
+          <div class="d-flex flex-column gap-3">
+            {% for flag in result.flags %}
+            <div class="p-3 rounded-3 border bg-light small">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ flag.kind }}</span>
+                <code class="text-dark">{{ flag.matched_text }}</code>
+              </div>
+              <p class="mb-2">{{ flag.message }}</p>
+              <div class="p-2 rounded bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="text-muted">Suggested rewrite:</span>
+                  <strong class="ms-1">{{ flag.example_rewrite }}</strong>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill copy-suggestion-btn"
+                  data-copy-text="{{ flag.example_rewrite }}"
+                >
+                  <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy
+                </button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="alert alert-success mb-0">
+            All detected language and English test entries use a clear, verifiable format!
+          </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var container = document.getElementById("langFlagsContainer");
+  var badge = document.getElementById("langStatusBadge");
+
+  async function copyText(text, btn) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      var tmp = document.createElement("textarea");
+      tmp.value = text;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+    }
+    if (btn) {
+      var orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(function () { btn.textContent = orig; }, 1400);
+    }
+  }
+
+  document.addEventListener("click", function (evt) {
+    var btn = evt.target.closest(".copy-suggestion-btn");
+    if (!btn) return;
+    copyText(btn.dataset.copyText || "", btn);
+  });
+
+  function renderResult(data) {
+    if (badge) {
+      if (data.passed) {
+        badge.className = "badge bg-success-subtle text-success";
+        badge.textContent = "All Clear";
+      } else {
+        badge.className = "badge bg-warning-subtle text-warning-emphasis";
+        badge.textContent = data.flag_count + " flag" + (data.flag_count === 1 ? "" : "s");
+      }
+    }
+    container.innerHTML = "";
+    var flags = data.flags || [];
+    if (!flags.length) {
+      container.innerHTML = '<div class="alert alert-success mb-0">All detected language and English test entries use a clear, verifiable format!</div>';
+      return;
+    }
+
+    var list = document.createElement("div");
+    list.className = "d-flex flex-column gap-3";
+    flags.forEach(function (f) {
+      var card = document.createElement("div");
+      card.className = "p-3 rounded-3 border bg-light small";
+
+      var top = document.createElement("div");
+      top.className = "d-flex justify-content-between align-items-start gap-2 mb-1";
+      var kBadge = document.createElement("span");
+      kBadge.className = "badge bg-warning-subtle text-warning-emphasis border border-warning-subtle";
+      kBadge.textContent = f.kind;
+      var code = document.createElement("code");
+      code.className = "text-dark";
+      code.textContent = f.matched_text;
+      top.appendChild(kBadge);
+      top.appendChild(code);
+
+      var msg = document.createElement("p");
+      msg.className = "mb-2";
+      msg.textContent = f.message;
+
+      var sugBox = document.createElement("div");
+      sugBox.className = "p-2 rounded bg-white border d-flex flex-wrap justify-content-between align-items-center gap-2";
+      var txtWrap = document.createElement("div");
+      var lbl = document.createElement("span");
+      lbl.className = "text-muted";
+      lbl.textContent = "Suggested rewrite:";
+      var rw = document.createElement("strong");
+      rw.className = "ms-1";
+      rw.textContent = f.example_rewrite;
+      txtWrap.appendChild(lbl);
+      txtWrap.appendChild(rw);
+
+      var copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn btn-outline-primary btn-sm py-0 px-2 rounded-pill copy-suggestion-btn";
+      copyBtn.dataset.copyText = f.example_rewrite;
+      copyBtn.textContent = "Copy";
+
+      sugBox.appendChild(txtWrap);
+      sugBox.appendChild(copyBtn);
+
+      card.appendChild(top);
+      card.appendChild(msg);
+      card.appendChild(sugBox);
+      list.appendChild(card);
+    });
+    container.appendChild(list);
+  }
+
+  document.getElementById("languageCheckForm").addEventListener("submit", async function (evt) {
+    evt.preventDefault();
+    var resp = await fetch("/api/language-check/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ resume_text: document.getElementById("langResumeInput").value })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (resp.ok) renderResult(data);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{
+  "title": "LinkedIn Photo & Banner Visual Guidelines",
+  "last_reviewed": "2026-12-24",
+  "requires_image_upload": false,
+  "privacy_note": "Self-review guide only — no photo or image upload is required.",
+  "sections": [
+    {
+      "id": "framing",
+      "title": "Photo Framing & Lighting",
+      "icon": "fa-crop-simple",
+      "summary": "Keep your face clearly visible even at small recruiter-search thumbnail sizes.",
+      "guidelines": [
+        "Crop from mid-chest or shoulders up so your head and shoulders fill ~60% of the circular frame.",
+        "Keep eyes in the upper third looking directly toward the lens with a natural, approachable expression.",
+        "Face a soft natural light source (such as a window in front of you) so harsh shadows do not obscure your face.",
+        "Export a sharp, uncropped square image (at least 400 x 400 px) rather than a zoomed-in group photo."
+      ],
+      "good_example": "Head-and-shoulders portrait centered vertically in bright window light, sharp focus, authentic smile, and even exposure across your face.",
+      "poor_example": "Distant full-body vacation shot cropped around the edges, heavy backlighting leaving your face in shadow, or a blurry mirror selfie."
+    },
+    {
+      "id": "background",
+      "title": "Background & Environment",
+      "icon": "fa-image",
+      "summary": "Eliminate visual clutter behind you so recruiters focus immediately on you.",
+      "guidelines": [
+        "Use a plain painted wall, subtle bokeh campus corridor, or neat bookshelf that stays softly out of focus.",
+        "Avoid busy street signs, messy bedroom furniture, open closet doors, or bright overhead glare directly behind your head.",
+        "Ensure strong contrast between your hair/attire and the background so you do not blend into a dark wall."
+      ],
+      "good_example": "Neutral off-white interior wall or softly blurred daylight courtyard with zero distracting text or objects behind the head.",
+      "poor_example": "Crowded cafe tables, visible laundry or unmade bed behind you, or a cropped arm from someone next to you in a group snapshot."
+    },
+    {
+      "id": "attire",
+      "title": "Attire & Appearance",
+      "icon": "fa-user-tie",
+      "summary": "Match the typical dress expectations of the roles and companies you target.",
+      "guidelines": [
+        "Choose solid, low-pattern clothing (e.g., button-down shirt, crisp polo, blazer, or formal kurti/blouse) in navy, charcoal, white, or muted tones.",
+        "Avoid neon colors, large brand logos, graphic T-shirts, or moire-prone tight pinstripes.",
+        "Keep accessories minimal and check collar alignment and glasses glare before taking the shot."
+      ],
+      "good_example": "Plain navy blazer over a crisp light-blue collared shirt (smart business casual matching software and consulting recruiter expectations).",
+      "poor_example": "Oversized graphic hoodie, heavy sunglasses hiding your eyes, or bright party wear with distracting patterns."
+    },
+    {
+      "id": "banner",
+      "title": "Banner Content & Safe Layout",
+      "icon": "fa-panorama",
+      "summary": "Turn the 1584 x 396 px cover banner into clear role context without crowding mobile views.",
+      "guidelines": [
+        "State your target role focus plus 2-3 core pillars (e.g., 'B.Tech CSE 2026 | Backend Systems, Python & Cloud') or show clean workspace/code geometry.",
+        "Keep text and key graphics on the upper-center or right side — LinkedIn's profile avatar overlaps the bottom-left corner on desktop and center-left on mobile.",
+        "Maintain generous whitespace and high-contrast typography so nothing becomes illegible on 360px phone screens."
+      ],
+      "good_example": "Minimal slate gradient banner with right-aligned text 'Full-Stack & Cloud Engineering • Open to 2026 Grad SDE Roles • github.com/handle' cleanly clearing the bottom-left avatar overlap zone.",
+      "poor_example": "Default blank grey LinkedIn banner, busy collage clipped behind your profile circle, or tiny paragraphs stretched from edge to edge."
+    }
+  ],
+  "checklist": [
+    {
+      "id": "frame_head_shoulders",
+      "section": "framing",
+      "label": "Head and shoulders fill roughly 60% of the circular thumbnail",
+      "hint": "Test how clearly your face reads at small feed size before saving."
+    },
+    {
+      "id": "frame_even_lighting",
+      "section": "framing",
+      "label": "Face is evenly lit from the front with sharp focus and no sunglasses",
+      "hint": "Stand facing a daylight window rather than having bright light behind you."
+    },
+    {
+      "id": "bg_clean_uncluttered",
+      "section": "background",
+      "label": "Background is uncluttered, neutral, or softly blurred without cropped people",
+      "hint": "Check corners for stray doorway edges, cables, or partial shoulders."
+    },
+    {
+      "id": "bg_strong_contrast",
+      "section": "background",
+      "label": "Clear visual contrast between hair/shoulders and background tone",
+      "hint": "Avoid dark tops against dark walls or white shirts on bright overexposed backdrops."
+    },
+    {
+      "id": "attire_role_fit",
+      "section": "attire",
+      "label": "Solid, neat attire aligned with target engineering, analytics, or business roles",
+      "hint": "Solid neutrals and simple collars age cleanly across industries."
+    },
+    {
+      "id": "attire_no_logos",
+      "section": "attire",
+      "label": "Free of oversized brand logos, loud patterns, or distracting novelty accessories",
+      "hint": "Keeps attention on your expression rather than shirt graphics."
+    },
+    {
+      "id": "banner_custom_image",
+      "section": "banner",
+      "label": "Replaced the default grey LinkedIn cover with an intentional custom banner",
+      "hint": "Even a clean gradient with your role tagline signals completeness."
+    },
+    {
+      "id": "banner_safe_zone",
+      "section": "banner",
+      "label": "Banner text avoids the bottom-left and center-left profile avatar overlap zone",
+      "hint": "Preview both desktop and LinkedIn mobile app after uploading on LinkedIn."
+    },
+    {
+      "id": "banner_legible_mobile",
+      "section": "banner",
+      "label": "Banner keeps under ~12 words with high contrast and clean margins",
+      "hint": "Stick to target role, 2-3 core skills, or portfolio/GitHub handle."
+    }
+  ]
+}

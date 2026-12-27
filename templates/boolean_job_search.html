@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Boolean Job Search String Generator – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-solid fa-magnifying-glass-plus text-primary me-2" aria-hidden="true"></i>Boolean Job Search String Generator
+      </h1>
+      <p class="text-muted mb-0">
+        Turn your target role, skills, location, and exclusions into clean Boolean search strings for LinkedIn, Indeed, and Google Jobs.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/applications" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-clipboard-list me-1" aria-hidden="true"></i>Application Tracker
+      </a>
+      <a href="/weekly-targets" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-fire me-1" aria-hidden="true"></i>Weekly Targets
+      </a>
+    </div>
+  </div>
+
+  <div id="bsAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Input Form -->
+  <form id="booleanSearchForm" class="card shadow-sm mb-4" novalidate>
+    <div class="card-header">
+      <h2 class="h5 mb-0">1. Search Criteria</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="bsTargetRole" class="form-label small fw-semibold">Target Role <span class="text-danger">*</span></label>
+          <input type="text" id="bsTargetRole" name="target_role" class="form-control form-control-sm"
+            placeholder="e.g., Software Engineer" required>
+        </div>
+        <div class="col-md-4">
+          <label for="bsLocation" class="form-label small fw-semibold">Location / Work Mode</label>
+          <input type="text" id="bsLocation" name="location" class="form-control form-control-sm"
+            placeholder="e.g., Bengaluru or Remote">
+        </div>
+        <div class="col-md-4">
+          <label for="bsSkillsMode" class="form-label small fw-semibold">Skills Match Mode</label>
+          <select id="bsSkillsMode" name="skills_mode" class="form-select form-select-sm">
+            <option value="any">Match ANY skill (OR — recommended)</option>
+            <option value="all">Match ALL skills (AND — stricter)</option>
+          </select>
+        </div>
+
+        <div class="col-md-5">
+          <label for="bsSkills" class="form-label small fw-semibold">Skills (comma-separated)</label>
+          <input type="text" id="bsSkills" name="skills" class="form-control form-control-sm"
+            placeholder="e.g., Python, FastAPI, SQL">
+        </div>
+        <div class="col-md-4">
+          <label for="bsExclusions" class="form-label small fw-semibold">Excluded Terms (comma-separated)</label>
+          <input type="text" id="bsExclusions" name="exclusions" class="form-control form-control-sm"
+            placeholder="e.g., Senior, Staff, Lead, Director">
+        </div>
+        <div class="col-md-3">
+          <label for="bsLabel" class="form-label small fw-semibold">Save Label (Optional)</label>
+          <input type="text" id="bsLabel" name="label" class="form-control form-control-sm"
+            placeholder="e.g., Backend BLR Search">
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+        <button type="submit" id="btnGenerateBooleanSearch" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate Search Strings
+        </button>
+        <button type="button" id="btnSaveBooleanSearch" class="btn btn-outline-success btn-sm">
+          <i class="fa-solid fa-bookmark me-1" aria-hidden="true"></i>Save Search Strings
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Board Variants & Operator Guides -->
+  <div class="row g-4 mb-4">
+    <!-- LinkedIn -->
+    <div class="col-lg-4">
+      <section class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">{{ board_docs.linkedin.board_name }}</h2>
+          <a id="bsLinkedinLink" href="https://www.linkedin.com/jobs/" target="_blank" rel="noopener noreferrer"
+            class="btn btn-outline-primary btn-sm py-0 px-2">Open Search</a>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="bsLinkedinQuery" class="form-label small fw-semibold mb-0">Boolean String</label>
+              <button type="button" id="btnCopyLinkedin" class="btn btn-primary btn-sm py-0 px-2">Copy LinkedIn</button>
+            </div>
+            <textarea id="bsLinkedinQuery" rows="3" class="form-control form-control-sm font-monospace" readonly></textarea>
+          </div>
+          <p class="small text-muted mb-0">{{ board_docs.linkedin.syntax_summary }}</p>
+          <ul class="small mb-0 ps-3 vstack gap-1">
+            {% for op in board_docs.linkedin.operators %}
+            <li><code>{{ op.token }}</code>: {{ op.meaning }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Indeed -->
+    <div class="col-lg-4">
+      <section class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">{{ board_docs.indeed.board_name }}</h2>
+          <a id="bsIndeedLink" href="https://www.indeed.com/" target="_blank" rel="noopener noreferrer"
+            class="btn btn-outline-primary btn-sm py-0 px-2">Open Search</a>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="bsIndeedQuery" class="form-label small fw-semibold mb-0">Boolean String</label>
+              <button type="button" id="btnCopyIndeed" class="btn btn-primary btn-sm py-0 px-2">Copy Indeed</button>
+            </div>
+            <textarea id="bsIndeedQuery" rows="3" class="form-control form-control-sm font-monospace" readonly></textarea>
+          </div>
+          <p class="small text-muted mb-0">{{ board_docs.indeed.syntax_summary }}</p>
+          <ul class="small mb-0 ps-3 vstack gap-1">
+            {% for op in board_docs.indeed.operators %}
+            <li><code>{{ op.token }}</code>: {{ op.meaning }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Google Jobs -->
+    <div class="col-lg-4">
+      <section class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">{{ board_docs.google_jobs.board_name }}</h2>
+          <a id="bsGoogleLink" href="https://www.google.com/search?ibp=htl;jobs" target="_blank" rel="noopener noreferrer"
+            class="btn btn-outline-primary btn-sm py-0 px-2">Open Search</a>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="bsGoogleQuery" class="form-label small fw-semibold mb-0">Boolean String</label>
+              <button type="button" id="btnCopyGoogle" class="btn btn-primary btn-sm py-0 px-2">Copy Google Jobs</button>
+            </div>
+            <textarea id="bsGoogleQuery" rows="3" class="form-control form-control-sm font-monospace" readonly></textarea>
+          </div>
+          <p class="small text-muted mb-0">{{ board_docs.google_jobs.syntax_summary }}</p>
+          <ul class="small mb-0 ps-3 vstack gap-1">
+            {% for op in board_docs.google_jobs.operators %}
+            <li><code>{{ op.token }}</code>: {{ op.meaning }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Saved Search Strings -->
+  <section class="card shadow-sm">
+    <div class="card-header">
+      <h2 class="h5 mb-0">2. Saved Search Strings</h2>
+    </div>
+    <div class="card-body">
+      <div id="bsSavedSearchesList" class="vstack gap-2">
+        {% if not saved_searches %}
+        <p class="small text-muted mb-0">
+          No saved search strings yet. Generate strings above and click <strong>Save Search Strings</strong> to keep them handy.
+        </p>
+        {% else %}
+        {% for item in saved_searches %}
+        <div class="border rounded p-3 vstack gap-2">
+          <strong class="small">{{ item.label }}</strong>
+          <div class="small bg-light p-2 rounded font-monospace">LinkedIn: {{ item.linkedin_query }}</div>
+          <div class="small bg-light p-2 rounded font-monospace">Indeed: {{ item.indeed_query }}</div>
+          <div class="small bg-light p-2 rounded font-monospace">Google Jobs: {{ item.google_jobs_query }}</div>
+        </div>
+        {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/modules/boolean_job_search_ui.js') }}"></script>
+{% endblock %}

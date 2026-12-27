@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}Weekly Application &amp; Networking Targets – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-solid fa-fire text-warning me-2" aria-hidden="true"></i>Weekly Application &amp; Networking Targets
+      </h1>
+      <p class="text-muted mb-0">
+        Build steady placement momentum with realistic weekly goals, automatic tracker counting, and streak tracking that resets only after a missed week.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/applications" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-clipboard-list me-1" aria-hidden="true"></i>Application Tracker
+      </a>
+      <a href="/notification-settings" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-bell me-1" aria-hidden="true"></i>Notification Settings
+      </a>
+    </div>
+  </div>
+
+  <div id="wtAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Summary & Streak Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <section class="card shadow-sm h-100">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h5 mb-0">This Week's Momentum</h2>
+            <div id="wtWeekRange" class="small text-muted">{{ state.week_start }} to {{ state.week_end }} ({{ state.week_key }})</div>
+          </div>
+          <span id="wtCurrentWeekBadge" class="badge {% if not state.targets_configured %}bg-secondary{% elif state.current_week_met %}bg-success{% else %}bg-warning text-dark{% endif %}">
+            {% if not state.targets_configured %}No targets active{% elif state.current_week_met %}Weekly targets met{% else %}In progress this week{% endif %}
+          </span>
+        </div>
+        <div class="card-body vstack gap-4">
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold"><i class="fa-solid fa-briefcase text-primary me-1" aria-hidden="true"></i>Applications (counted from Tracker)</span>
+              <span id="wtAppsCountLabel">
+                {% if state.applications_target %}
+                {{ state.applications_this_week }} / {{ state.applications_target }} logged
+                {% else %}
+                {{ state.applications_this_week }} logged (no target set)
+                {% endif %}
+              </span>
+            </div>
+            <div class="progress" style="height: 12px;">
+              <div id="wtAppsBar" class="progress-bar bg-primary" role="progressbar"
+                style="width: {{ state.applications_pct }}%;" aria-valuenow="{{ state.applications_pct }}"
+                aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold"><i class="fa-solid fa-user-group text-success me-1" aria-hidden="true"></i>Networking &amp; Outreach Messages</span>
+              <span id="wtNetCountLabel">
+                {% if state.networking_target %}
+                {{ state.networking_this_week }} / {{ state.networking_target }} sent
+                {% else %}
+                {{ state.networking_this_week }} sent (no target set)
+                {% endif %}
+              </span>
+            </div>
+            <div class="progress" style="height: 12px;">
+              <div id="wtNetBar" class="progress-bar bg-success" role="progressbar"
+                style="width: {{ state.networking_pct }}%;" aria-valuenow="{{ state.networking_pct }}"
+                aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      <section class="card shadow-sm h-100 text-center">
+        <div class="card-body d-flex flex-column justify-content-center">
+          <div class="small text-muted text-uppercase fw-semibold mb-1">Target Streak</div>
+          <div id="wtStreakValue" class="display-6 fw-bold text-primary mb-2">{{ state.streak_weeks }} week(s)</div>
+          <p class="small text-muted mb-0">
+            Resets only after a missed completed week—an in-progress week never breaks your streak early.
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Target Configuration + Quick Log -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <form id="weeklyTargetsForm" class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h5 mb-0">1. Set, Update, or Clear Targets</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label for="wtAppsTarget" class="form-label small fw-semibold">Weekly Applications Target</label>
+              <input type="number" min="0" max="100" id="wtAppsTarget" name="applications_target"
+                class="form-control form-control-sm" value="{{ state.applications_target or '' }}" placeholder="e.g., 5">
+            </div>
+            <div class="col-md-6">
+              <label for="wtNetTarget" class="form-label small fw-semibold">Weekly Networking Target</label>
+              <input type="number" min="0" max="100" id="wtNetTarget" name="networking_target"
+                class="form-control form-control-sm" value="{{ state.networking_target or '' }}" placeholder="e.g., 3">
+            </div>
+          </div>
+
+          <div class="border rounded p-3 bg-light">
+            <label class="form-check-label d-flex align-items-start gap-2 small">
+              <input type="checkbox" id="wtMidweekReminder" name="midweek_reminder_enabled"
+                class="form-check-input mt-1" {% if state.midweek_reminder_enabled %}checked{% endif %}>
+              <span>
+                <strong class="d-block">Optional midweek reminder if behind</strong>
+                <span class="text-muted">
+                  Respects your <a href="/notification-settings">Notification Settings</a> (only sends when email notifications &amp; deadline/reminder emails are enabled).
+                  {% if not state.notification_settings.can_receive_reminders %}
+                  <span class="text-warning fw-semibold">Currently paused by your notification preferences.</span>
+                  {% endif %}
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
+            <button type="button" id="btnClearWeeklyTargets" class="btn btn-outline-danger btn-sm">
+              Clear Targets
+            </button>
+            <button type="submit" id="btnSaveWeeklyTargets" class="btn btn-primary btn-sm">
+              Save Targets
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h5 mb-0">2. Log a Networking Message</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          <form id="wtNetworkingLogForm" class="vstack gap-2">
+            <div class="row g-2">
+              <div class="col-md-5">
+                <label for="wtNetRecipient" class="form-label small fw-semibold">Contact Name</label>
+                <input type="text" id="wtNetRecipient" class="form-control form-control-sm" placeholder="e.g., Ananya Sharma">
+              </div>
+              <div class="col-md-4">
+                <label for="wtNetCompany" class="form-label small fw-semibold">Company</label>
+                <input type="text" id="wtNetCompany" class="form-control form-control-sm" placeholder="e.g., Acme Corp">
+              </div>
+              <div class="col-md-3">
+                <label for="wtNetChannel" class="form-label small fw-semibold">Channel</label>
+                <select id="wtNetChannel" class="form-select form-select-sm">
+                  {% for ch in state.allowed_channels %}
+                  <option value="{{ ch }}">{{ ch }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="wtNetNotes" class="form-label small fw-semibold">Note (Optional)</label>
+              <input type="text" id="wtNetNotes" class="form-control form-control-sm" placeholder="e.g., Asked alumni about SDE-1 referral">
+            </div>
+            <div class="d-flex justify-content-end">
+              <button type="submit" id="btnLogNetworking" class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Log Networking Message
+              </button>
+            </div>
+          </form>
+
+          <div>
+            <h3 class="h6 small fw-semibold text-muted mb-2">Recent Logged Networking Messages</h3>
+            <div id="wtRecentLogs" class="vstack gap-2">
+              {% if not state.recent_networking_logs %}
+              <p class="small text-muted mb-0">No networking messages logged yet this week.</p>
+              {% else %}
+              {% for log in state.recent_networking_logs %}
+              <div class="border rounded p-2 d-flex justify-content-between align-items-center gap-2 small">
+                <div>
+                  <strong>{{ log.recipient_name or 'Contact' }}{% if log.company %} @ {{ log.company }}{% endif %}</strong>
+                  {% if log.notes %}<div class="text-muted">{{ log.notes }}</div>{% endif %}
+                </div>
+                <span class="badge bg-light text-secondary border">{{ log.channel }} · {{ log.sent_date }}</span>
+              </div>
+              {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/modules/weekly_targets_ui.js') }}"></script>
+{% endblock %}

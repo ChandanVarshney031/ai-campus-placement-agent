@@ -8,6 +8,14 @@ and migration currency without modifying any data (#1271).
 import os
 import sqlite3
 from typing import Any, Dict, List, Optional
+from pathlib import Path
+import sys
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from db.connection import open_sqlite_connection
 
 REQUIRED_ENV_VARS = ("FLASK_SECRET_KEY",)
 
@@ -31,7 +39,7 @@ def run_readonly_deployment_check(
     if db_path:
         if os.path.exists(db_path):
             try:
-                conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                conn = open_sqlite_connection(f"file:{db_path}?mode=ro", uri=True)
                 conn.execute("PRAGMA foreign_keys = ON")
                 try:
                     conn.execute("SELECT 1").fetchone()

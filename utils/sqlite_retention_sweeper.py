@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 SESSION_SCOPED_TABLES: Tuple[Dict[str, str], ...] = (
     {
@@ -174,7 +175,7 @@ def sweep_expired_guest_sessions(
         }
 
     t_start = time.perf_counter()
-    conn = sqlite3.connect(str(target_db), timeout=10.0)
+    conn = open_sqlite_connection(str(target_db), timeout=10.0)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     try:

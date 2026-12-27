@@ -13,6 +13,7 @@ from db.connection import (
     get_connection,
     is_postgres_connection,
     transaction,
+    open_sqlite_connection,
 )
 import config
 from config import Config
@@ -1870,19 +1871,21 @@ def create_database_backup(backup_destination_path: str) -> str:
         The backup_destination_path string on success.
     """
     src_conn = get_db_connection()
+    dest_conn = None
     try:
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
-        dest_conn = sqlite3.connect(backup_destination_path)
+        dest_conn = open_sqlite_connection(backup_destination_path)
         dest_conn.execute("PRAGMA foreign_keys = ON")
         with dest_conn:
             src_conn.backup(dest_conn, pages=20, sleep=0.01)
-        dest_conn.close()
         logger.info("Online database backup completed successfully.")
         return backup_destination_path
     except Exception as exc:
         logger.error(f"Failed to create database backup: {exc}")
         raise RuntimeError(f"Database backup failed: {exc}") from exc
     finally:
+        if dest_conn is not None:
+            dest_conn.close()
         src_conn.close()
 
 
@@ -5989,6 +5992,14 @@ def get_user_data_export_manifest(student_id: str) -> Dict[str, Any]:
         cursor.execute("SELECT COUNT(*) FROM student_weak_topic_statuses WHERE student_id = ?", (student_id,))
         summary["tables"]["student_weak_topic_statuses"] = cursor.fetchone()[0]
 
+        # Count in reusable answer blocks (#2444)
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='student_answer_blocks'")
+        if cursor.fetchone():
+            cursor.execute("SELECT COUNT(*) FROM student_answer_blocks WHERE student_id = ?", (student_id,))
+            summary["tables"]["student_answer_blocks"] = cursor.fetchone()[0]
+        else:
+            summary["tables"]["student_answer_blocks"] = 0
+
         # Count in users
         cursor.execute("SELECT COUNT(*) FROM users WHERE id = ?", (student_id,))
         summary["tables"]["users"] = cursor.fetchone()[0]
@@ -6098,6 +6109,12 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         if cursor.fetchone():
             cursor.execute("DELETE FROM bookmarked_interview_questions WHERE student_id = ?", (student_id,))
             deleted_counts["bookmarked_interview_questions"] = cursor.rowcount
+
+        # 14c. Delete private reusable answer blocks if exists (#2444)
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='student_answer_blocks'")
+        if cursor.fetchone():
+            cursor.execute("DELETE FROM student_answer_blocks WHERE student_id = ?", (student_id,))
+            deleted_counts["student_answer_blocks"] = cursor.rowcount
 
         # 15. Check if recently_viewed_jobs table exists, if so delete student rows
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='recently_viewed_jobs'")
@@ -7494,6 +7511,7 @@ from db.tracker import (
     bulk_add_application_tag,
     bulk_delete_applications,
     bulk_export_applications_csv,
+    cancel_calendar_event,
     clear_recently_viewed_jobs,
     create_saved_job_description,
     delete_calendar_event,

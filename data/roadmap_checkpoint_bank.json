@@ -1,0 +1,374 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-24",
+  "questions": [
+    {
+      "id": "rcb-sys-01",
+      "skill_key": "system design",
+      "topic_tags": ["system design", "caching", "scalability", "latency", "redis"],
+      "question": "Why does a read-heavy backend service place an in-memory cache like Redis in front of a relational database?",
+      "options": [
+        "To eliminate the need for database backups permanently",
+        "To serve frequent lookups from memory at sub-millisecond latency and reduce read load on the primary database",
+        "To convert SQL tables automatically into HTML templates",
+        "To bypass HTTPS encryption on public endpoints"
+      ],
+      "correct_index": 1,
+      "explanation": "Caching hot reads in memory cuts tail latency and shields relational storage from repetitive identical queries.",
+      "resource_title": "System Design Primer (GitHub)",
+      "resource_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "id": "rcb-sys-02",
+      "skill_key": "system design",
+      "topic_tags": ["system design", "load balancing", "availability", "microservices"],
+      "question": "What is the primary role of a health check on a backend load balancer?",
+      "options": [
+        "Compressing static CSS assets before upload",
+        "Stopping traffic from being routed to unhealthy instances until they recover",
+        "Encrypting user passwords in the browser",
+        "Indexing database foreign keys automatically"
+      ],
+      "correct_index": 1,
+      "explanation": "Health checks allow load balancers to detect unresponsive nodes and direct requests only to healthy servers.",
+      "resource_title": "System Design Primer (GitHub)",
+      "resource_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "id": "rcb-sys-03",
+      "skill_key": "system design",
+      "topic_tags": ["system design", "rate limiting", "apis", "architecture"],
+      "question": "Which algorithm grants tokens at a steady average rate while still permitting short traffic bursts up to a configured bucket capacity?",
+      "options": [
+        "Token Bucket rate limiting",
+        "Bubble Sort throttling",
+        "Round-robin DNS only",
+        "Fixed integer overflow"
+      ],
+      "correct_index": 0,
+      "explanation": "Token Bucket refills at a constant rate and lets bursty legitimate clients consume accumulated tokens smoothly.",
+      "resource_title": "System Design Primer (GitHub)",
+      "resource_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "id": "rcb-sys-04",
+      "skill_key": "system design",
+      "topic_tags": ["system design", "databases", "sharding", "partitioning"],
+      "question": "What trade-off is introduced when horizontally sharding a large SQL table across multiple database nodes?",
+      "options": [
+        "Cross-shard joins and distributed transactions become significantly harder and slower",
+        "Single-row primary key reads require full table scans on every node",
+        "SQL schemas can no longer store integer columns",
+        "All shards must share a single CPU core"
+      ],
+      "correct_index": 0,
+      "explanation": "Horizontal sharding scales storage and write throughput per shard, at the cost of cross-shard joins and multi-node coordination.",
+      "resource_title": "System Design Primer (GitHub)",
+      "resource_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "id": "rcb-sys-05",
+      "skill_key": "system design",
+      "topic_tags": ["system design", "message queue", "async", "kafka", "microservices"],
+      "question": "When is introducing an asynchronous message queue better than making a synchronous HTTP call between two services?",
+      "options": [
+        "When the caller needs an immediate sub-10ms render response before leaving a form",
+        "When work like email notifications or report generation can be decoupled and retried independently if a worker restarts",
+        "When only one static HTML page exists",
+        "When you want synchronous caller blocking on slow jobs"
+      ],
+      "correct_index": 1,
+      "explanation": "Queues absorb traffic spikes, decouple producer latency from slow downstream consumers, and support durable retries.",
+      "resource_title": "System Design Primer (GitHub)",
+      "resource_url": "https://github.com/donnemartin/system-design-primer"
+    },
+    {
+      "id": "rcb-api-01",
+      "skill_key": "rest apis",
+      "topic_tags": ["rest", "api", "http", "backend", "flask", "fastapi", "django", "node.js", "express"],
+      "question": "Which HTTP status code is most appropriate when a client submits invalid JSON fields that fail validation?",
+      "options": [
+        "200 OK",
+        "302 Found",
+        "400 Bad Request (or 422 Unprocessable Entity)",
+        "500 Internal Server Error"
+      ],
+      "correct_index": 2,
+      "explanation": "4xx client error codes like 400 or 422 signal malformed or invalid client input cleanly rather than masking it as a 500 server bug.",
+      "resource_title": "MDN HTTP Status Codes Reference",
+      "resource_url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status"
+    },
+    {
+      "id": "rcb-api-02",
+      "skill_key": "rest apis",
+      "topic_tags": ["rest", "api", "idempotency", "http", "put", "delete", "post"],
+      "question": "In RESTful HTTP semantics, why are GET, PUT, and DELETE considered idempotent whereas POST typically is not?",
+      "options": [
+        "Repeating GET, PUT, or DELETE with the same payload leaves the server state unchanged after the first execution, while repeating POST may create duplicates",
+        "POST requests cannot carry JSON request bodies",
+        "PUT and DELETE are only usable inside mobile browsers",
+        "GET requests automatically drop query parameters"
+      ],
+      "correct_index": 0,
+      "explanation": "Idempotency guarantees safe retries when identical PUT/DELETE/GET requests are sent multiple times.",
+      "resource_title": "MDN HTTP Request Methods",
+      "resource_url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods"
+    },
+    {
+      "id": "rcb-api-03",
+      "skill_key": "rest apis",
+      "topic_tags": ["rest", "api", "authentication", "security", "jwt", "csrf", "session"],
+      "question": "Why should sensitive API keys and session secrets stay in server-side environment variables instead of frontend JavaScript bundles?",
+      "options": [
+        "JavaScript cannot store strings longer than 16 characters",
+        "Anything shipped to the browser can be inspected in DevTools and abused by attackers",
+        "Environment variables make CSS render faster",
+        "Browsers refuse to load JSON from external domains if secrets exist on disk"
+      ],
+      "correct_index": 1,
+      "explanation": "Client-side bundles are fully visible to any user; private secrets belong strictly on the backend.",
+      "resource_title": "OWASP API Security Top 10",
+      "resource_url": "https://owasp.org/www-project-api-security/"
+    },
+    {
+      "id": "rcb-api-04",
+      "skill_key": "rest apis",
+      "topic_tags": ["rest", "api", "pagination", "databases", "performance", "backend"],
+      "question": "Why do list endpoints use pagination (`limit` / `cursor`) instead of returning all database rows in one payload?",
+      "options": [
+        "To keep database queries, memory usage, serialization, and network payloads bounded as data grows",
+        "Because JSON arrays cannot hold more than 50 elements",
+        "To disable SQL indexes on timestamps",
+        "Because REST prohibits returning arrays"
+      ],
+      "correct_index": 0,
+      "explanation": "Unbounded result sets cause timeouts, OOM crashes, and slow clients once tables scale.",
+      "resource_title": "MDN Web APIs Guide",
+      "resource_url": "https://developer.mozilla.org/en-US/docs/Web/API"
+    },
+    {
+      "id": "rcb-api-05",
+      "skill_key": "rest apis",
+      "topic_tags": ["rest", "api", "testing", "backend", "flask", "fastapi", "django"],
+      "question": "When writing an API integration test, why should external third-party payment or AI providers be mocked?",
+      "options": [
+        "To keep tests deterministic, fast, free of quota usage, and runnable offline without mutating real third-party accounts",
+        "Because HTTP status codes cannot be checked in unit tests",
+        "To skip validating response schemas",
+        "Because Python cannot run HTTPS requests in CI"
+      ],
+      "correct_index": 0,
+      "explanation": "Mocking external boundaries ensures reliable CI runs while still exercising validation, serialization, and error branches.",
+      "resource_title": "Python unittest.mock Documentation",
+      "resource_url": "https://docs.python.org/3/library/unittest.mock.html"
+    },
+    {
+      "id": "rcb-react-01",
+      "skill_key": "react",
+      "topic_tags": ["react", "hooks", "state", "frontend", "jsx", "typescript"],
+      "question": "Why should React list items have stable unique `key` props instead of array indices when items can be reordered or deleted?",
+      "options": [
+        "So React accurately tracks each item across renders and preserves local component state instead of reusing stale DOM nodes",
+        "Because JSX throws a compiler error whenever `map()` lacks a string literal key",
+        "Because numeric keys convert lists into CSS Grid containers",
+        "To skip event listener cleanup"
+      ],
+      "correct_index": 0,
+      "explanation": "Index keys shift whenever items are inserted, sorted, or removed, causing subtle UI state mismatches.",
+      "resource_title": "React Official Docs — Rendering Lists",
+      "resource_url": "https://react.dev/learn/rendering-lists"
+    },
+    {
+      "id": "rcb-react-02",
+      "skill_key": "react",
+      "topic_tags": ["react", "useeffect", "hooks", "cleanup", "memory"],
+      "question": "What is the purpose of returning a cleanup function from React's `useEffect` hook?",
+      "options": [
+        "To force a synchronous page reload",
+        "To cancel timers, subscriptions, or event listeners before the next effect run or component unmount",
+        "To clear browser localStorage automatically",
+        "To skip JSX rendering"
+      ],
+      "correct_index": 1,
+      "explanation": "Cleanup functions prevent memory leaks and stale callbacks when components unmount or dependencies change.",
+      "resource_title": "React Official Docs — Synchronizing with Effects",
+      "resource_url": "https://react.dev/learn/synchronizing-with-effects"
+    },
+    {
+      "id": "rcb-ts-01",
+      "skill_key": "typescript",
+      "topic_tags": ["typescript", "types", "generics", "javascript", "frontend"],
+      "question": "Why is TypeScript's `unknown` type safer than `any` for unvalidated external JSON payloads?",
+      "options": [
+        "`unknown` forces you to narrow or validate properties before accessing them, whereas `any` disables type checking",
+        "`unknown` executes runtime schema validation automatically without code",
+        "`any` is invalid in strict browser environments",
+        "`unknown` converts strings into numbers automatically"
+      ],
+      "correct_index": 0,
+      "explanation": "Requiring type narrowing on `unknown` prevents silent runtime TypeErrors from unexpected API shapes.",
+      "resource_title": "The TypeScript Handbook",
+      "resource_url": "https://www.typescriptlang.org/docs/handbook/intro.html"
+    },
+    {
+      "id": "rcb-linux-01",
+      "skill_key": "linux",
+      "topic_tags": ["linux", "cli", "permissions", "shell", "bash", "devops"],
+      "question": "What does `chmod 750 deploy.sh` configure on a Linux file?",
+      "options": [
+        "Owner has read/write/execute, group has read/execute, and others have no permissions",
+        "Everyone on the machine gets full write access",
+        "The file is compressed and marked immutable",
+        "The script runs automatically every 750 seconds"
+      ],
+      "correct_index": 0,
+      "explanation": "Octal 7 (rwx) for owner, 5 (r-x) for group, and 0 (---) for others follows standard least-privilege permissions.",
+      "resource_title": "Linux Journey — Permissions",
+      "resource_url": "https://linuxjourney.com/lesson/file-permissions"
+    },
+    {
+      "id": "rcb-linux-02",
+      "skill_key": "linux",
+      "topic_tags": ["linux", "processes", "ports", "networking", "debugging"],
+      "question": "Which command inspects active TCP listening sockets and the processes holding specific local ports on Linux?",
+      "options": [
+        "`ss -tulnp`",
+        "`mkdir -p`",
+        "`wc -l`",
+        "`tar -czf`"
+      ],
+      "correct_index": 0,
+      "explanation": "`ss -tulnp` displays listening TCP/UDP sockets, numeric ports, and owning processes quickly during debugging.",
+      "resource_title": "Linux Networking Basics",
+      "resource_url": "https://linuxjourney.com/lesson/network-troubleshooting"
+    },
+    {
+      "id": "rcb-ml-01",
+      "skill_key": "machine learning",
+      "topic_tags": ["machine learning", "data science", "pandas", "numpy", "scikit-learn", "validation", "nlp", "deep learning"],
+      "question": "Why should scalers or imputers be fit only on the training fold inside cross-validation rather than the whole dataset?",
+      "options": [
+        "Fitting on validation or test data leaks distribution statistics (mean/variance) into training and inflates validation metrics",
+        "Fitting on the full dataset is prohibited by Python syntax",
+        "Validation rows do not contain numeric features",
+        "Imputers delete training labels if fit after splitting"
+      ],
+      "correct_index": 0,
+      "explanation": "Fitting preprocessing transformers exclusively on training partitions prevents data leakage and evaluates true generalization.",
+      "resource_title": "Scikit-learn Cross-Validation & Pipelines Guide",
+      "resource_url": "https://scikit-learn.org/stable/modules/cross_validation.html"
+    },
+    {
+      "id": "rcb-ml-02",
+      "skill_key": "machine learning",
+      "topic_tags": ["machine learning", "evaluation", "precision", "recall", "classification", "data science"],
+      "question": "When evaluating a fraud detection model where only 0.5% of transactions are fraudulent, why is Precision-Recall AUC usually more informative than raw Accuracy?",
+      "options": [
+        "Predicting 'not fraud' for every transaction achieves 99.5% accuracy while catching zero fraud cases",
+        "Accuracy cannot be computed on binary labels",
+        "Precision-Recall AUC ignores false positives",
+        "Fraud detection always uses linear regression"
+      ],
+      "correct_index": 0,
+      "explanation": "On heavily imbalanced classes, high overall accuracy hides poor positive-class detection; Precision and Recall expose minority-class tradeoffs.",
+      "resource_title": "Scikit-learn Model Evaluation Metrics",
+      "resource_url": "https://scikit-learn.org/stable/modules/model_evaluation.html"
+    },
+    {
+      "id": "rcb-ml-03",
+      "skill_key": "machine learning",
+      "topic_tags": ["machine learning", "overfitting", "regularization", "bias", "variance"],
+      "question": "If a model has 99% training accuracy and 61% validation accuracy, what is the primary issue and likely fix?",
+      "options": [
+        "High variance (overfitting); gather more diverse data, simplify features, or strengthen regularization",
+        "High bias (underfitting); remove all training samples",
+        "Zero variance; disable validation sets",
+        "Integer overflow in accuracy division"
+      ],
+      "correct_index": 0,
+      "explanation": "A large gap between high training performance and low validation performance signals overfitting.",
+      "resource_title": "Google Machine Learning Crash Course",
+      "resource_url": "https://developers.google.com/machine-learning/crash-course"
+    },
+    {
+      "id": "rcb-core-01",
+      "skill_key": "core engineering",
+      "topic_tags": ["core engineering", "testing", "unit test", "debugging", "software engineering", "fundamentals", "interview"],
+      "question": "What makes a unit test trustworthy across repeated CI runs?",
+      "options": [
+        "It isolates external clocks/network/randomness, checks exact observable behavior, and runs deterministically in any order",
+        "It skips assertions whenever a database is slow",
+        "It sleeps for 5 seconds between HTTP calls",
+        "It catches and ignores all AssertionErrors"
+      ],
+      "correct_index": 0,
+      "explanation": "Deterministic, isolated tests catch real regressions without flaky failures.",
+      "resource_title": "Martin Fowler — Practical Test Pyramid",
+      "resource_url": "https://martinfowler.com/articles/practical-test-pyramid.html"
+    },
+    {
+      "id": "rcb-core-02",
+      "skill_key": "core engineering",
+      "topic_tags": ["core engineering", "complexity", "big o", "data structures", "algorithms", "fundamentals"],
+      "question": "If an algorithm nests two loops that each scan all `n` input items (`for i in arr: for j in arr:`), what happens to work as `n` increases 10x?",
+      "options": [
+        "Operations increase roughly 10x (linear)",
+        "Operations increase roughly 100x (quadratic, O(n^2))",
+        "Operations drop by half",
+        "Memory grows exponentially while CPU stays O(1)"
+      ],
+      "correct_index": 1,
+      "explanation": "Doubling or scaling `n` by k scales O(n^2) work by k^2 (10x input -> 100x iterations).",
+      "resource_title": "Big-O Cheat Sheet",
+      "resource_url": "https://www.bigocheatsheet.com/"
+    },
+    {
+      "id": "rcb-core-03",
+      "skill_key": "core engineering",
+      "topic_tags": ["core engineering", "git", "code review", "engineering", "fundamentals"],
+      "question": "Why should each feature or bug fix stay in a small, focused pull request instead of bundling unrelated refactors?",
+      "options": [
+        "Smaller diffs make subtle logic bugs easier to catch in review and simplify safe rollback if an issue reaches production",
+        "Git rejects commits larger than 5 lines",
+        "Unit tests cannot run on branches with two commits",
+        "Reviewers are not allowed to leave comments on small PRs"
+      ],
+      "correct_index": 0,
+      "explanation": "Focused pull requests keep review quality high, CI diagnostics clear, and reverts surgical.",
+      "resource_title": "Google Engineering Practices — Small CLs",
+      "resource_url": "https://google.github.io/eng-practices/review/developer/small-cls.html"
+    },
+    {
+      "id": "rcb-core-04",
+      "skill_key": "core engineering",
+      "topic_tags": ["core engineering", "databases", "sql", "transactions", "acid", "fundamentals"],
+      "question": "In relational databases, what does Atomicity in ACID transactions guarantee when debiting one account and crediting another?",
+      "options": [
+        "Either both operations commit together or neither change persists if an error occurs mid-transaction",
+        "All table rows are compressed into a single column",
+        "Queries never require indexes",
+        "Read queries always ignore locks"
+      ],
+      "correct_index": 0,
+      "explanation": "Atomicity prevents half-completed multi-step writes from corrupting state when failures happen.",
+      "resource_title": "PostgreSQL Tutorial — Transactions",
+      "resource_url": "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+    },
+    {
+      "id": "rcb-core-05",
+      "skill_key": "core engineering",
+      "topic_tags": ["core engineering", "security", "input validation", "sql injection", "fundamentals"],
+      "question": "Why do parameterized SQL queries (`WHERE id = ?`) prevent SQL injection whereas string concatenation (`f\"... {user_id}\"`) is vulnerable?",
+      "options": [
+        "Parameterized drivers send the query structure and bound values separately so user text is never parsed as SQL syntax",
+        "Parameterized queries encrypt every integer on disk",
+        "String concatenation is disabled in Python 3",
+        "`WHERE id = ?` disables `DELETE` statements globally"
+      ],
+      "correct_index": 0,
+      "explanation": "Bound parameters separate executable SQL code from untrusted user data.",
+      "resource_title": "OWASP SQL Injection Prevention Cheat Sheet",
+      "resource_url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+    }
+  ]
+}

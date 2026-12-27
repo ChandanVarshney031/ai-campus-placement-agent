@@ -27,6 +27,7 @@ except Exception:  # pragma: no cover - standalone fallback
 from utils.resume_pii_service import AADHAAR_PATTERN, PAN_PATTERN
 from utils.resume_section_parser import parse_resume_sections
 from utils.utc_datetime import utc_now_iso
+from db.connection import open_sqlite_connection
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE_PATH = PROJECT_ROOT / "data" / "international_resume_formats.json"
@@ -365,7 +366,7 @@ def _ensure_checklist_table(cursor: sqlite3.Cursor) -> None:
 def _get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn

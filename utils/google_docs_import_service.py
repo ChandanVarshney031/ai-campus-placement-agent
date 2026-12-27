@@ -12,8 +12,10 @@ extraction checks used for normal file uploads.
 from __future__ import annotations
 
 import io
+import ipaddress
 import logging
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -90,6 +92,32 @@ def is_allowed_download_host(hostname: str) -> bool:
     if host in ALLOWED_DOWNLOAD_HOSTS:
         return True
     return host.endswith(".googleusercontent.com") and len(host) > len(".googleusercontent.com")
+
+
+def assert_public_ip_for_host(hostname: str) -> str:
+    """Resolves `hostname` once and rejects private/loopback/link-local/reserved IPs (#2762)."""
+    host = (hostname or "").strip().lower().rstrip(".")
+    if not is_allowed_download_host(host):
+        raise InvalidGoogleDocDomainError(f"Disallowed Google Docs/Drive host: {host}")
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise InvalidGoogleDocDomainError(f"Could not resolve host '{host}': {exc}") from exc
+    for info in infos:
+        ip_str = info[4][0]
+        ip_obj = ipaddress.ip_address(ip_str)
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise InvalidGoogleDocDomainError(
+                f"Blocked non-public IP address ({ip_str}) resolved for host '{host}'."
+            )
+    return infos[0][4][0] if infos else ""
 
 
 def parse_google_doc_share_url(raw_url: str) -> Dict[str, str]:

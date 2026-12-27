@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Post-Rejection Feedback Request Generator – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-regular fa-envelope-open text-primary me-2" aria-hidden="true"></i>Post-Rejection Feedback Request Generator
+      </h1>
+      <p class="text-muted mb-0">
+        Ask professionally for constructive takeaways after a rejection—with separate editable versions for the recruiter and the interviewer.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/rejection-checkin" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-heart-pulse me-1" aria-hidden="true"></i>Reflection Check-In
+      </a>
+      <a href="/interview-journal" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-book-open-reader me-1" aria-hidden="true"></i>Interview Journal
+      </a>
+    </div>
+  </div>
+
+  <!-- Explicit reply-not-guaranteed notice -->
+  <div class="alert alert-info border-0 shadow-sm mb-4" role="note" id="replyExpectationBanner">
+    <h2 class="h6 fw-bold mb-1">
+      <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ reply_not_guaranteed.headline }}
+    </h2>
+    <p class="small mb-0">{{ reply_not_guaranteed.summary }}</p>
+  </div>
+
+  <div id="rfAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+  <div id="rfToneWarning" class="alert alert-warning d-none" role="alert">
+    <strong>Caution:</strong> Avoid wording that blames, accuses, or argues with the interview decision. Keep the message appreciative and focused on learning.
+  </div>
+
+  <!-- Context Input Form -->
+  <form id="rejectionFeedbackForm" class="card shadow-sm mb-4">
+    <div class="card-header">
+      <h2 class="h5 mb-0">1. Application &amp; Interview Details</h2>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="rfCompany" class="form-label small fw-semibold">Company <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="rfCompany" name="company" placeholder="e.g., Horizon Systems" required>
+        </div>
+        <div class="col-md-4">
+          <label for="rfRole" class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="rfRole" name="role" placeholder="e.g., Software Engineer" required>
+        </div>
+        <div class="col-md-4">
+          <label for="rfRoundSelect" class="form-label small fw-semibold">Interview Round <span class="text-danger">*</span></label>
+          <select id="rfRoundSelect" name="round_key" class="form-select form-select-sm">
+            {% for key, label in round_options.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+            <option value="custom">Other / Custom Round</option>
+          </select>
+        </div>
+
+        <div class="col-md-4 d-none" id="rfCustomRoundGroup">
+          <label for="rfCustomRound" class="form-label small fw-semibold">Custom Round Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm" id="rfCustomRound" name="custom_round" placeholder="e.g., Pair Programming Round">
+        </div>
+
+        <div class="col-md-4">
+          <label for="rfStudentName" class="form-label small fw-semibold">Your Name</label>
+          <input type="text" class="form-control form-control-sm" id="rfStudentName" name="student_name" placeholder="e.g., Kavya Rao">
+        </div>
+        <div class="col-md-4">
+          <label for="rfRecruiterName" class="form-label small fw-semibold">Recruiter / HR Name</label>
+          <input type="text" class="form-control form-control-sm" id="rfRecruiterName" name="recruiter_name" placeholder="e.g., Sneha Kapoor">
+        </div>
+        <div class="col-md-4">
+          <label for="rfInterviewerName" class="form-label small fw-semibold">Interviewer Name</label>
+          <input type="text" class="form-control form-control-sm" id="rfInterviewerName" name="interviewer_name" placeholder="e.g., Arjun Deshmukh">
+        </div>
+
+        <div class="col-md-8">
+          <label for="rfDiscussionTopic" class="form-label small fw-semibold">Optional Topic / Area Spoken About</label>
+          <input type="text" class="form-control form-control-sm" id="rfDiscussionTopic" name="discussion_topic"
+            placeholder="e.g., API caching design or behavioral examples">
+        </div>
+        <div class="col-md-4">
+          <label for="rfTone" class="form-label small fw-semibold">Tone</label>
+          <select id="rfTone" name="tone" class="form-select form-select-sm">
+            {% for key, cfg in tones.items() %}
+            <option value="{{ key }}">{{ cfg.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end mt-3">
+        <button type="submit" id="btnGenerateRejectionFeedback" class="btn btn-primary">
+          <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate Both Email Versions
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Both Editable Email Versions -->
+  <div class="row g-4 mb-4">
+    <!-- Recruiter Version -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm h-100" aria-live="polite">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 class="h5 mb-0">2A. Recruiter Version</h2>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle">HR / Talent Contact</span>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="rfRecruiterSubject" class="form-label small fw-semibold mb-0">Subject (Editable)</label>
+              <button type="button" id="btnCopyRecruiterSubject" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                Copy Subject
+              </button>
+            </div>
+            <input type="text" id="rfRecruiterSubject" class="form-control form-control-sm font-monospace"
+              placeholder="Thank you & quick feedback request – Role (Company)">
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="rfRecruiterBody" class="form-label small fw-semibold mb-0">Email Body (Editable)</label>
+              <div class="d-flex gap-2">
+                <button type="button" id="btnCopyRecruiterBody" class="btn btn-outline-primary btn-sm py-0 px-2">
+                  Copy Body
+                </button>
+                <button type="button" id="btnCopyRecruiterFull" class="btn btn-primary btn-sm py-0 px-2">
+                  Copy Full Email
+                </button>
+              </div>
+            </div>
+            <textarea id="rfRecruiterBody" class="form-control small" rows="10"
+              placeholder="Fill company, role, and round above to generate the recruiter version..."></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Interviewer Version -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm h-100" aria-live="polite">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 class="h5 mb-0">2B. Interviewer Version</h2>
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Technical / Panel Contact</span>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="rfInterviewerSubject" class="form-label small fw-semibold mb-0">Subject (Editable)</label>
+              <button type="button" id="btnCopyInterviewerSubject" class="btn btn-outline-secondary btn-sm py-0 px-2">
+                Copy Subject
+              </button>
+            </div>
+            <input type="text" id="rfInterviewerSubject" class="form-control form-control-sm font-monospace"
+              placeholder="Thank you for speaking with me – Role at Company">
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="rfInterviewerBody" class="form-label small fw-semibold mb-0">Email Body (Editable)</label>
+              <div class="d-flex gap-2">
+                <button type="button" id="btnCopyInterviewerBody" class="btn btn-outline-primary btn-sm py-0 px-2">
+                  Copy Body
+                </button>
+                <button type="button" id="btnCopyInterviewerFull" class="btn btn-primary btn-sm py-0 px-2">
+                  Copy Full Email
+                </button>
+              </div>
+            </div>
+            <textarea id="rfInterviewerBody" class="form-control small" rows="10"
+              placeholder="Fill company, role, and round above to generate the interviewer version..."></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Timing & Tone Guidance -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <section class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h5 mb-0"><i class="fa-regular fa-clock text-primary me-2" aria-hidden="true"></i>When to Send It</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          {% for item in when_to_send %}
+          <div class="border rounded p-3">
+            <div class="fw-semibold mb-1">{{ item.window }}</div>
+            <p class="small text-muted mb-0">{{ item.detail }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-6">
+      <section class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h5 mb-0"><i class="fa-solid fa-compass text-success me-2" aria-hidden="true"></i>Tone &amp; Etiquette Rules</h2>
+        </div>
+        <div class="card-body">
+          <ul class="mb-0 vstack gap-2">
+            {% for tip in tone_guidance %}
+            <li class="small">{{ tip }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/modules/rejection_feedback_ui.js') }}"></script>
+{% endblock %}

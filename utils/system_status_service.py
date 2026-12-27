@@ -128,10 +128,29 @@ class PublicStatusService:
                 "active_incident": matching_inc
             })
 
+        sub_keys = ["overall"] + [sub["key"] for sub in cls.SUBSYSTEMS]
+        history = None
+        try:
+            from utils.status_history_service import (
+                get_status_history_overview,
+                record_status_checks,
+            )
+
+            checks_to_store = [{"service_key": "overall", "status": overall_state}]
+            checks_to_store.extend(
+                {"service_key": s["key"], "status": s["status"]}
+                for s in subsystem_statuses
+            )
+            record_status_checks(checks_to_store)
+            history = get_status_history_overview(service_keys=sub_keys)
+        except Exception as hist_err:
+            logger.warning(f"Public status history tracking error: {hist_err}")
+
         return {
             "overall_status": overall_state,
             "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "uptime_30d_pct": 99.95,
+            "history": history,
             "subsystems": subsystem_statuses,
             "active_incidents": active_incidents,
             "incident_history": incident_history

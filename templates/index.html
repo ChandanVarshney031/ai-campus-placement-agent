@@ -19,6 +19,7 @@
   <title>Virtual Placement Mentor &amp; Resume Analyzer – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  {% include "_theme_head.html" %}
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -90,6 +91,9 @@
               <i class="fa-solid fa-briefcase me-2 text-success"></i>Find Internships
             </a></li>
             {% endif %}
+            <li><a class="dropdown-item" href="/internship-stipend">
+              <i class="fa-solid fa-calculator me-2 text-primary"></i>Internship Stipend vs. Costs
+            </a></li>
             <li><a class="dropdown-item" href="/companies">
               <i class="fa-solid fa-building me-2"></i>Companies
             </a></li>
@@ -109,6 +113,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/aptitude/non-verbal">
               <i class="fa-solid fa-shapes me-2 text-primary"></i>Non-Verbal Reasoning (SVG)
+            </a></li>
+            <li><a class="dropdown-item" href="/typing-test">
+              <i class="fa-solid fa-keyboard me-2 text-primary"></i>Timed Typing Test Practice
             </a></li>
             {% endif %}
             <li><a class="dropdown-item" href="/interview-puzzles">
@@ -170,6 +177,9 @@
             <li><a class="dropdown-item" href="/reference-letter">
               <i class="fa-solid fa-envelope-open-text me-2 text-primary"></i>Reference Letter Helper
             </a></li>
+            <li><a class="dropdown-item" href="/reference-check">
+              <i class="fa-solid fa-user-check me-2 text-primary"></i>Reference Check &amp; Briefing Tool
+            </a></li>
           </ul>
         </li>
 
@@ -185,14 +195,23 @@
               <i class="fa-solid fa-clipboard-list me-2 text-primary"></i>Application Tracker
             </a></li>
             {% endif %}
+            <li><a class="dropdown-item" href="/weekly-targets">
+              <i class="fa-solid fa-fire me-2 text-warning"></i>Weekly Momentum Targets
+            </a></li>
             <li><a class="dropdown-item" href="/city-savings">
               <i class="fa-solid fa-city me-2 text-primary"></i>City Cost &amp; Savings Estimator
+            </a></li>
+            <li><a class="dropdown-item" href="/offer-extension">
+              <i class="fa-regular fa-calendar-plus me-2 text-primary"></i>Offer Deadline Extension Request
             </a></li>
             <li><a class="dropdown-item" href="/drive-day-checklist">
               <i class="fa-solid fa-clipboard-check me-2 text-success"></i>Drive Day Checklist
             </a></li>
             <li><a class="dropdown-item" href="/interview-journal">
               <i class="fa-solid fa-book-open-reader me-2 text-primary"></i>Post-Interview Journal
+            </a></li>
+            <li><a class="dropdown-item" href="/rejection-feedback">
+              <i class="fa-regular fa-envelope-open me-2 text-primary"></i>Post-Rejection Feedback Request
             </a></li>
             <li><a class="dropdown-item" href="/document-checklist">
               <i class="fa-solid fa-folder-open me-2 text-primary"></i>Document Checklist
@@ -222,11 +241,19 @@
             <li><a class="dropdown-item" href="/degree-tracks">
               <i class="fa-solid fa-user-graduate me-2 text-primary"></i>Degree Tracks (BCA / MCA / B.Sc)
             </a></li>
+            <li><a class="dropdown-item" href="/founder-path">
+              <i class="fa-solid fa-rocket me-2 text-primary"></i>Founder Path vs. Placements
+            </a></li>
             <li><a class="dropdown-item" href="/saved-job-descriptions">
               <i class="fa-solid fa-bookmark me-2 text-primary"></i>Saved Job Descriptions
             </a></li>
             <li><a class="dropdown-item" href="/job-scam-checker">
               <i class="fa-solid fa-shield-halved me-2 text-danger"></i>Job Scam Checker
+            </a></li>
+            <li><a class="dropdown-item" href="/boolean-job-search">
+              <i class="fa-solid fa-magnifying-glass-plus me-2 text-primary"></i>Boolean Job Search Strings
+            <li><a class="dropdown-item" href="/careers-watcher">
+              <i class="fa-solid fa-radar me-2 text-primary"></i>Careers Page Watcher
             </a></li>
             <li><a class="dropdown-item" href="/interview-history">
               <i class="fa-solid fa-chart-line me-2 text-success"></i>Interview History
@@ -452,6 +479,45 @@
 
   <!-- Main Content -->
   <main id="main-content" tabindex="-1">
+    {% if daily_mission %}
+    <div class="container mt-3">
+      <section class="card border-primary-subtle shadow-sm mb-3 rounded-4 d-none" id="dailyMissionCard" data-dismiss-key="{{ daily_mission.dismiss_key }}" data-variant="{{ daily_mission.variant }}">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 p-md-4">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-primary rounded-pill">Today's Mission</span>
+              <span class="badge bg-light text-dark border small">Streak: {{ daily_mission.current_streak }}d</span>
+            </div>
+            <h2 class="h5 fw-bold mb-1">{{ daily_mission.title }}</h2>
+            <p class="small text-muted mb-0">{{ daily_mission.reason }}</p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <a href="{{ daily_mission.cta_url }}" class="btn btn-primary btn-sm rounded-pill px-3">{{ daily_mission.cta_label }}</a>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnDismissDailyMission">Dismiss for Today</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      (function () {
+        const card = document.getElementById("dailyMissionCard");
+        const btn = document.getElementById("btnDismissDailyMission");
+        if (!card) return;
+        const key = card.getAttribute("data-dismiss-key");
+        try {
+          if (!localStorage.getItem(key)) card.classList.remove("d-none");
+          if (btn) {
+            btn.addEventListener("click", () => {
+              localStorage.setItem(key, "1");
+              card.classList.add("d-none");
+            });
+          }
+        } catch (e) {
+          card.classList.remove("d-none");
+        }
+      })();
+    </script>
+    {% endif %}
 
   <!-- Inactivity Warning Countdown Banner (#1386) -->
   <div class="container pt-2">
@@ -903,6 +969,7 @@
             <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="is_ocr_based" id="isOcrBasedInput" value="0">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <input type="hidden" name="submission_token" id="analysisSubmissionToken" value="{{ submission_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
               <div class="mb-4">
@@ -1377,6 +1444,26 @@
 
                 <!-- Single Company Dropdown (Default Mode) -->
                 <div id="singleCompanyContainer">
+                  <div class="position-relative mb-2" id="companySearchComboboxWrapper">
+                    <input
+                      type="text"
+                      id="companySearchInput"
+                      class="form-control form-control-sm rounded-3"
+                      placeholder="Type to search companies..."
+                      role="combobox"
+                      aria-label="Search target company"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="companySearchListbox"
+                      aria-activedescendant="">
+                    <ul
+                      id="companySearchListbox"
+                      role="listbox"
+                      aria-label="Matching companies"
+                      class="list-group position-absolute w-100 shadow-sm d-none"
+                      style="z-index: 1050; max-height: 200px; overflow-y: auto;"></ul>
+                    <div id="companySearchStatus" class="visually-hidden" role="status" aria-live="polite"></div>
+                  </div>
                   <select name="company" id="companySelect" class="form-select rounded-3">
                     <option value="General">General Placement Preparation</option>
                     {% for c in companies %}
@@ -1531,6 +1618,32 @@
                 </div>
               </div>
 
+              <!-- Resume Parser Preview Pane (shows extracted fields, confidence, editable corrections & warnings) -->
+              <input type="hidden" name="corrected_resume_fields_json" id="correctedResumeFieldsJson" value="">
+              <div class="card border-info-subtle bg-light p-3 mt-3 d-none" id="resumeParserPreviewPane" aria-live="polite">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-bold text-primary">
+                    <i class="fa-solid fa-microscope me-1" aria-hidden="true"></i>Resume Parser Preview (ATS Extraction)
+                  </span>
+                  <span class="badge bg-info-subtle text-info-emphasis small" id="parserConfidenceBadge">Confidence: --</span>
+                </div>
+                <div id="parserUnassignedWarnings" class="alert alert-warning py-1 px-2 small d-none mb-2" role="alert"></div>
+                <div class="row g-2 small">
+                  <div class="col-md-6">
+                    <label for="parsedFieldName" class="form-label mb-0 fw-semibold">Detected Name</label>
+                    <input type="text" id="parsedFieldName" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-md-6">
+                    <label for="parsedFieldEmail" class="form-label mb-0 fw-semibold">Detected Email</label>
+                    <input type="text" id="parsedFieldEmail" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-12">
+                    <label for="parsedFieldSkills" class="form-label mb-0 fw-semibold">Detected Skills</label>
+                    <input type="text" id="parsedFieldSkills" class="form-control form-control-sm parsed-correction-input" placeholder="Comma-separated skills">
+                  </div>
+                </div>
+              </div>
+
               <!-- Active Resume Version Indicator before JD Comparison -->
               <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mt-3 mb-2 small" id="selectedResumeSummaryBanner" role="status">
                 <div>
@@ -1541,6 +1654,22 @@
                 <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" id="btnSwitchSavedResume">
                   <i class="fa-solid fa-folder-open me-1"></i>Switch Saved Resume
                 </button>
+              </div>
+
+              <!-- Output Language Selector (#2953) -->
+              <div class="mb-3 px-1">
+                <label for="outputLanguageSelect" class="form-label small fw-semibold text-secondary mb-1">
+                  <i class="fa-solid fa-language me-1 text-primary" aria-hidden="true"></i>Explanation Output Language
+                </label>
+                <select id="outputLanguageSelect" name="output_language" class="form-select form-select-sm">
+                  {% set selected_lang = preferred_output_language|default('en') %}
+                  {% for code, label in (supported_output_languages or {'en': 'English', 'hi': 'हिन्दी (Hindi)'}).items() %}
+                  <option value="{{ code }}" {% if selected_lang == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">
+                  Choose the language for explanations and coaching advice. Numeric scores and technical terms stay stable in English.
+                </div>
               </div>
 
               <!-- Force Fresh Analysis Option (#1500) -->
@@ -1565,6 +1694,23 @@
                   <i class="fa-solid fa-rotate-left me-2"></i> <span>Clear All</span>
                 </button>
               </div>
+              <noscript>
+                <div class="alert alert-info border-info-subtle rounded-3 mt-3 text-start" role="status" aria-live="polite" id="analysisNoJsNote">
+                  <p class="fw-semibold mb-1">
+                    <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                    Placement analysis typically takes 10 to 30 seconds
+                  </p>
+                  <p class="small mb-2">
+                    JavaScript is turned off, so live step progress cannot be updated while your request runs. After you submit, please wait once for your report page to load rather than clicking again.
+                  </p>
+                  <ol class="small mb-0 ps-3">
+                    <li>Reading file</li>
+                    <li>Checking structure</li>
+                    <li>Analysing with AI</li>
+                    <li>Building report</li>
+                  </ol>
+                </div>
+              </noscript>
 
               <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652, #923) -->
               {% set analyze_quota = rate_limit_status('analyze') %}
@@ -1628,7 +1774,30 @@
     </div>
   </section>
 
-  </main>
+    <script>
+    (function () {
+      var fileInput = document.querySelector('input[type="file"]');
+      if (!fileInput) return;
+      var warn = document.createElement("div");
+      warn.id = "resumeFilenameWarning";
+      warn.className = "alert alert-warning py-2 px-3 small mt-2 d-none";
+      warn.setAttribute("role", "status");
+      warn.setAttribute("aria-live", "polite");
+      fileInput.insertAdjacentElement("afterend", warn);
+      fileInput.addEventListener("change", function () {
+        var f = fileInput.files && fileInput.files[0];
+        if (!f) { warn.classList.add("d-none"); return; }
+        var name = String(f.name || "");
+        if (/(final|copy|draft|new|v\d+|\(\d+\))/i.test(name)) {
+          warn.textContent = "Filename tip: '" + name + "' looks like a draft. Consider renaming to FirstName_LastName_Resume.pdf before applying.";
+          warn.classList.remove("d-none");
+        } else {
+          warn.classList.add("d-none");
+        }
+      });
+    })();
+  </script>
+</main>
 
   <dialog id="analysisReviewDialog" class="rounded-4 border shadow p-0" aria-labelledby="analysisReviewTitle" aria-describedby="analysisReviewPrivacy" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; overflow: auto;">
     <div class="p-4">
@@ -1677,7 +1846,7 @@
         <i id="progressErrorIcon" class="fa-solid fa-circle-exclamation text-danger fa-3x d-none" aria-hidden="true"></i>
       </div>
       <h3 class="fw-bold text-dark fs-4 fs-sm-3" id="progressTitle">Coordinating AI Agents</h3>
-      <p class="text-secondary small mb-3" id="progressSubtitle">Orchestrating multi-agent analysis in progress...</p>
+      <p class="text-secondary small mb-3" id="progressSubtitle" role="status" aria-live="polite" aria-atomic="true">Orchestrating multi-agent analysis in progress...</p>
 
       <!-- Live Progress Bar -->
       <div class="progress mb-4" style="height: 10px; border-radius: 6px;">
@@ -1715,14 +1884,42 @@
         </div>
       </div>
 
-      <!-- High-Level Async Job Stage Summary (#2080) -->
-      <div class="d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap" id="analysisStagesBar" aria-label="Analysis stages">
-        <span class="badge rounded-pill bg-primary text-white px-3 py-1" data-stage-pill="extracting">Extracting</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="analysing">Analysing</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="building report">Building report</span>
-      </div>
+      <!-- Ordered Staged Progress Summary (#2080, #2944) -->
+      <ol class="staged-progress-bar list-unstyled d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap ps-0" id="analysisStagesBar" aria-label="Analysis stages">
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-primary text-white px-3 py-1 staged-pill"
+                data-ordered-stage="reading_file"
+                data-stage-pill="extracting"
+                data-stage-state="active"
+                aria-current="step">Reading file</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="checking_structure"
+                data-stage-state="pending">Checking structure</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="analysing_ai"
+                data-stage-pill="analysing"
+                data-stage-state="pending">Analysing with AI</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="building_report"
+                data-stage-pill="building report"
+                data-stage-state="pending">Building report</span>
+        </li>
+      </ol>
 
       <ul class="progress-steps-list text-start" id="progressStepsList">
         <li class="progress-step text-muted" id="step1">
@@ -2300,6 +2497,7 @@
   {% include "_whats_new_modal.html" %}
 
   <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/staged_progress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
@@ -2413,6 +2611,198 @@
     textarea.addEventListener("input", () => {
       clearTimeout(timer);
       timer = setTimeout(runCheck, 400);
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const langSelect = document.getElementById("outputLanguageSelect");
+    if (!langSelect) return;
+    const STORAGE_KEY = "preferred_output_language";
+    try {
+      const savedLocal = localStorage.getItem(STORAGE_KEY);
+      if (savedLocal && !langSelect.dataset.serverPinned) {
+        const match = Array.from(langSelect.options).some((opt) => opt.value === savedLocal);
+        if (match && langSelect.value === "en" && savedLocal !== "en") {
+          langSelect.value = savedLocal;
+        }
+      }
+    } catch {}
+
+    langSelect.addEventListener("change", () => {
+      const chosen = langSelect.value || "en";
+      try { localStorage.setItem(STORAGE_KEY, chosen); } catch {}
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrf = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
+      fetch("/api/preferences/output-language", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "X-CSRFToken": csrf } : {}),
+        },
+        body: JSON.stringify({ output_language: chosen }),
+      }).catch(() => {});
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const searchInput = document.getElementById("companySearchInput");
+    const listbox = document.getElementById("companySearchListbox");
+    const statusEl = document.getElementById("companySearchStatus");
+    const selectEl = document.getElementById("companySelect");
+    if (!searchInput || !listbox || !selectEl) return;
+
+    let activeIndex = -1;
+    let currentMatches = [];
+
+    function getOptions() {
+      return Array.from(selectEl.options).map((opt) => ({
+        value: opt.value,
+        label: opt.textContent.trim(),
+      }));
+    }
+
+    function closeListbox() {
+      listbox.classList.add("d-none");
+      searchInput.setAttribute("aria-expanded", "false");
+      searchInput.setAttribute("aria-activedescendant", "");
+      activeIndex = -1;
+    }
+
+    function selectItem(item) {
+      selectEl.value = item.value;
+      searchInput.value = item.label;
+      selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+      if (statusEl) statusEl.textContent = `Selected ${item.label}`;
+      closeListbox();
+    }
+
+    function renderMatches(query) {
+      const q = (query || "").trim().toLowerCase();
+      currentMatches = getOptions().filter((o) => !q || o.label.toLowerCase().includes(q));
+      listbox.innerHTML = "";
+      activeIndex = -1;
+
+      if (!currentMatches.length) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "list-group-item text-muted small";
+        emptyLi.setAttribute("role", "option");
+        emptyLi.setAttribute("aria-disabled", "true");
+        emptyLi.textContent = "No matching companies found";
+        listbox.appendChild(emptyLi);
+        if (statusEl) statusEl.textContent = "No matching companies found";
+      } else {
+        currentMatches.forEach((item, idx) => {
+          const li = document.createElement("li");
+          li.id = `company-opt-${idx}`;
+          li.className = "list-group-item list-group-item-action py-1 px-2 small";
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", selectEl.value === item.value ? "true" : "false");
+          li.textContent = item.label;
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            selectItem(item);
+          });
+          listbox.appendChild(li);
+        });
+        if (statusEl) statusEl.textContent = `${currentMatches.length} companies available`;
+      }
+
+      listbox.classList.remove("d-none");
+      searchInput.setAttribute("aria-expanded", "true");
+    }
+
+    function updateActiveHighlight() {
+      const items = listbox.querySelectorAll('li[role="option"]:not([aria-disabled="true"])');
+      items.forEach((el, idx) => {
+        const isActive = idx === activeIndex;
+        el.classList.toggle("active", isActive);
+        el.setAttribute("aria-selected", isActive ? "true" : "false");
+        if (isActive) {
+          searchInput.setAttribute("aria-activedescendant", el.id);
+          el.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+
+    searchInput.addEventListener("input", () => renderMatches(searchInput.value));
+    searchInput.addEventListener("focus", () => renderMatches(searchInput.value));
+    searchInput.addEventListener("blur", () => setTimeout(closeListbox, 150));
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (listbox.classList.contains("d-none")) renderMatches(searchInput.value);
+        if (currentMatches.length) {
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateActiveHighlight();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateActiveHighlight();
+        }
+      } else if (e.key === "Enter" && activeIndex >= 0 && currentMatches[activeIndex]) {
+        e.preventDefault();
+        selectItem(currentMatches[activeIndex]);
+      } else if (e.key === "Escape") {
+        closeListbox();
+      }
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const fileInput = document.getElementById("resumeFileInput") || document.querySelector('#analysisForm input[type="file"]');
+    const pane = document.getElementById("resumeParserPreviewPane");
+    const badge = document.getElementById("parserConfidenceBadge");
+    const warnBox = document.getElementById("parserUnassignedWarnings");
+    const nameEl = document.getElementById("parsedFieldName");
+    const emailEl = document.getElementById("parsedFieldEmail");
+    const skillsEl = document.getElementById("parsedFieldSkills");
+    const hiddenJson = document.getElementById("correctedResumeFieldsJson");
+    if (!pane || !fileInput) return;
+
+    function syncCorrections() {
+      if (!hiddenJson) return;
+      hiddenJson.value = JSON.stringify({
+        name: nameEl ? nameEl.value.trim() : "",
+        email: emailEl ? emailEl.value.trim() : "",
+        skills: skillsEl ? skillsEl.value.split(",").map((s) => s.trim()).filter(Boolean) : [],
+      });
+    }
+
+    document.querySelectorAll(".parsed-correction-input").forEach((el) => {
+      el.addEventListener("input", syncCorrections);
+    });
+
+    fileInput.addEventListener("change", async () => {
+      if (!fileInput.files || !fileInput.files.length) return;
+      const fd = new FormData();
+      fd.append("resume", fileInput.files[0]);
+      try {
+        const resp = await fetch("/api/resume/parse-preview", { method: "POST", body: fd });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) return;
+        pane.classList.remove("d-none");
+        const parsed = data.parsed || data.extracted || data;
+        if (nameEl) nameEl.value = parsed.name || parsed.full_name || "";
+        if (emailEl) emailEl.value = parsed.email || "";
+        if (skillsEl) skillsEl.value = Array.isArray(parsed.skills) ? parsed.skills.join(", ") : (parsed.skills || "");
+        if (badge) badge.textContent = `Confidence: ${parsed.confidence || "High"}`;
+        const unassigned = data.unassigned_lines || parsed.unassigned_lines || [];
+        if (warnBox) {
+          if (unassigned.length) {
+            warnBox.classList.remove("d-none");
+            warnBox.textContent = `Warning: ${unassigned.length} unassigned/unparseable line(s) detected.`;
+          } else {
+            warnBox.classList.add("d-none");
+          }
+        }
+        syncCorrections();
+      } catch (e) {}
     });
   })();
 </script>

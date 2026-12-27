@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+{% block title %}Adaptive Aptitude Practice – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom gap-2">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-sliders me-1" aria-hidden="true"></i>Adaptive Difficulty &bull; Fixed Length &bull; Zero Repeated Questions
+      </span>
+      <h1 class="h2 fw-bold mb-1">Adaptive Aptitude Assessment</h1>
+      <p class="text-muted mb-0">
+        Starts at your chosen level and automatically steps difficulty up after 2 consecutive correct answers or down after 2 misses—reporting your <strong>Estimated Level</strong> and <strong>Topic Accuracy</strong> at the end.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/aptitude" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-stopwatch me-1" aria-hidden="true"></i>Fixed Timed Tests
+      </a>
+      <a href="/aptitude/formulas" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-book-bookmark me-1" aria-hidden="true"></i>Formula Sheets
+      </a>
+    </div>
+  </div>
+
+  <div id="adaptiveAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Setup Card -->
+  <section id="adaptiveSetupCard" class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+      <h2 class="h5 fw-bold mb-3">Configure Adaptive Session</h2>
+      <form id="adaptiveStartForm" class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label for="adaptiveCategory" class="form-label small fw-semibold">Category</label>
+          <select id="adaptiveCategory" name="category" class="form-select">
+            {% for key, label in categories.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="adaptiveNumQuestions" class="form-label small fw-semibold">Fixed Questions</label>
+          <select id="adaptiveNumQuestions" name="num_questions" class="form-select">
+            <option value="5">5 Questions</option>
+            <option value="8">8 Questions</option>
+            <option value="10" selected>10 Questions</option>
+            <option value="12">12 Questions</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="adaptiveStartDifficulty" class="form-label small fw-semibold">Starting Difficulty</label>
+          <select id="adaptiveStartDifficulty" name="initial_difficulty" class="form-select">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium (Recommended)</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" id="btnStartAdaptive" class="btn btn-primary w-100 fw-semibold">
+            <i class="fa-solid fa-play me-1" aria-hidden="true"></i>Start
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Active Question Runner -->
+  <section id="adaptiveRunnerSection" class="d-none">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge bg-primary rounded-pill px-3 py-2" id="adaptiveProgressBadge">Question 1 of 10</span>
+          <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2" id="adaptiveTopicBadge">Topic</span>
+        </div>
+        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-2 text-uppercase" id="adaptiveDifficultyBadge">
+          MEDIUM
+        </span>
+      </div>
+
+      <div class="progress mb-4" style="height: 6px;">
+        <div class="progress-bar bg-primary" id="adaptiveProgressBar" role="progressbar" style="width: 10%"></div>
+      </div>
+
+      <div id="adaptiveFeedbackBanner" class="alert d-none mb-3 small" role="status" aria-live="polite"></div>
+
+      <h2 class="h5 fw-bold text-dark mb-4" id="adaptiveQuestionText">Loading...</h2>
+
+      <form id="adaptiveAnswerForm">
+        <div id="adaptiveOptionsContainer" class="d-flex flex-column gap-2 mb-4"></div>
+        <div class="d-flex justify-content-end">
+          <button type="submit" id="btnSubmitAdaptiveAnswer" class="btn btn-primary rounded-pill px-4 fw-semibold">
+            Submit Answer <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Final Report Screen -->
+  <section id="adaptiveReportSection" class="d-none">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mb-2">Adaptive Test Completed</span>
+          <h2 class="h3 fw-bold mb-1" id="reportEstimatedLevel">Estimated Level: --</h2>
+          <p class="text-muted small mb-0" id="reportSummaryNote"></p>
+        </div>
+        <button type="button" id="btnRestartAdaptive" class="btn btn-primary rounded-pill px-4">
+          <i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Try Another Adaptive Test
+        </button>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-6 col-md-3">
+          <div class="p-3 bg-light rounded-3 border text-center">
+            <div class="small text-muted fw-semibold">Raw Score</div>
+            <div class="fs-4 fw-bold text-primary" id="reportRawScore">-- / --</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 bg-light rounded-3 border text-center">
+            <div class="small text-muted fw-semibold">Weighted Level Score</div>
+            <div class="fs-4 fw-bold text-success" id="reportWeightedScore">--%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 bg-light rounded-3 border text-center">
+            <div class="small text-muted fw-semibold">Peak Difficulty</div>
+            <div class="fs-4 fw-bold text-dark text-capitalize" id="reportPeakDiff">--</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 bg-light rounded-3 border text-center">
+            <div class="small text-muted fw-semibold">Final Difficulty</div>
+            <div class="fs-4 fw-bold text-info text-capitalize" id="reportFinalDiff">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+          <h3 class="h5 fw-bold mb-3">
+            <i class="fa-solid fa-chart-simple text-primary me-2" aria-hidden="true"></i>Topic-Wise Accuracy
+          </h3>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0" id="adaptiveTopicAccuracyTable">
+              <thead class="table-light">
+                <tr>
+                  <th>Topic</th>
+                  <th>Correct</th>
+                  <th>Accuracy</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="adaptiveTopicAccuracyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+          <h3 class="h5 fw-bold mb-3">
+            <i class="fa-solid fa-wave-square text-success me-2" aria-hidden="true"></i>Difficulty Progression Path
+          </h3>
+          <div id="adaptiveTrajectoryList" class="d-flex flex-column gap-2 small"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+      <h3 class="h5 fw-bold mb-3">Question Review &amp; Explanations</h3>
+      <div id="adaptiveReviewList" class="d-flex flex-column gap-3"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const startForm = document.getElementById("adaptiveStartForm");
+    const setupCard = document.getElementById("adaptiveSetupCard");
+    const runnerSection = document.getElementById("adaptiveRunnerSection");
+    const reportSection = document.getElementById("adaptiveReportSection");
+    const alertBox = document.getElementById("adaptiveAlert");
+
+    const progressBadge = document.getElementById("adaptiveProgressBadge");
+    const topicBadge = document.getElementById("adaptiveTopicBadge");
+    const diffBadge = document.getElementById("adaptiveDifficultyBadge");
+    const progressBar = document.getElementById("adaptiveProgressBar");
+    const feedbackBanner = document.getElementById("adaptiveFeedbackBanner");
+    const questionText = document.getElementById("adaptiveQuestionText");
+    const optionsContainer = document.getElementById("adaptiveOptionsContainer");
+    const answerForm = document.getElementById("adaptiveAnswerForm");
+    const restartBtn = document.getElementById("btnRestartAdaptive");
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    let sessionId = "";
+    let activeQuestion = null;
+
+    function showAlert(msg, level) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (level || "info") + " rounded-3";
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderQuestionState(state) {
+      activeQuestion = state.current_question;
+      const total = state.total_questions || 10;
+      const num = activeQuestion.question_number || 1;
+      progressBadge.textContent = "Question " + num + " of " + total;
+      topicBadge.textContent = activeQuestion.topic || "General";
+      diffBadge.textContent = String(activeQuestion.difficulty || "medium").toUpperCase();
+      progressBar.style.width = Math.round((num / total) * 100) + "%";
+      questionText.textContent = activeQuestion.question || "";
+
+      optionsContainer.innerHTML = (activeQuestion.options || [])
+        .map(function (opt, idx) {
+          const id = "adapt_opt_" + idx;
+          return (
+            '<label for="' +
+            id +
+            '" class="border rounded-3 p-3 d-flex align-items-center gap-3 bg-white" style="cursor: pointer;">' +
+            '<input class="form-check-input mt-0" type="radio" name="adaptive_choice" id="' +
+            id +
+            '" value="' +
+            escapeHtml(opt) +
+            '" required>' +
+            '<span class="fw-semibold text-dark">' +
+            escapeHtml(opt) +
+            "</span></label>"
+          );
+        })
+        .join("");
+    }
+
+    function renderReport(report) {
+      runnerSection.classList.add("d-none");
+      reportSection.classList.remove("d-none");
+
+      document.getElementById("reportEstimatedLevel").textContent =
+        "Estimated Level: " + (report.estimated_level || "Intermediate");
+      document.getElementById("reportSummaryNote").textContent = report.summary_note || "";
+      document.getElementById("reportRawScore").textContent =
+        (report.correct_count || 0) + " / " + (report.total_questions || 0);
+      document.getElementById("reportWeightedScore").textContent =
+        (report.estimated_score_weighted || 0) + "%";
+      document.getElementById("reportPeakDiff").textContent =
+        report.highest_difficulty_reached || "medium";
+      document.getElementById("reportFinalDiff").textContent =
+        report.final_difficulty || "medium";
+
+      const topicBody = document.getElementById("adaptiveTopicAccuracyBody");
+      topicBody.innerHTML = (report.topic_accuracy || [])
+        .map(function (t) {
+          const badge = t.is_weak
+            ? '<span class="badge bg-danger-subtle text-danger">Needs Review</span>'
+            : '<span class="badge bg-success-subtle text-success">Solid</span>';
+          return (
+            "<tr><td class='fw-semibold'>" +
+            escapeHtml(t.topic) +
+            "</td><td>" +
+            escapeHtml(t.correct) +
+            " / " +
+            escapeHtml(t.total) +
+            "</td><td>" +
+            escapeHtml(t.accuracy_percentage) +
+            "%</td><td>" +
+            badge +
+            "</td></tr>"
+          );
+        })
+        .join("");
+
+      const trajEl = document.getElementById("adaptiveTrajectoryList");
+      trajEl.innerHTML = (report.difficulty_trajectory || [])
+        .map(function (step) {
+          const icon = step.is_correct ? "text-success" : "text-danger";
+          const mark = step.is_correct ? "Correct" : "Missed";
+          return (
+            '<div class="d-flex justify-content-between align-items-center p-2 border rounded-3 bg-light">' +
+            "<span><strong>Q" +
+            escapeHtml(step.question_number) +
+            "</strong> &bull; " +
+            escapeHtml(step.topic) +
+            ' <span class="badge bg-secondary-subtle text-secondary text-uppercase">' +
+            escapeHtml(step.difficulty) +
+            "</span></span>" +
+            '<span class="fw-semibold ' +
+            icon +
+            '">' +
+            mark +
+            "</span></div>"
+          );
+        })
+        .join("");
+
+      const revEl = document.getElementById("adaptiveReviewList");
+      revEl.innerHTML = (report.reviews || [])
+        .map(function (r) {
+          const border = r.is_correct ? "border-success-subtle" : "border-danger-subtle";
+          return (
+            '<div class="p-3 border rounded-3 ' +
+            border +
+            '">' +
+            '<div class="d-flex justify-content-between align-items-center mb-1">' +
+            '<span class="fw-bold">Q' +
+            escapeHtml(r.question_number) +
+            ": " +
+            escapeHtml(r.topic) +
+            ' <span class="badge bg-light text-dark border text-uppercase">' +
+            escapeHtml(r.difficulty) +
+            "</span></span>" +
+            '<span class="badge ' +
+            (r.is_correct ? "bg-success" : "bg-danger") +
+            '">' +
+            (r.is_correct ? "Correct" : "Incorrect") +
+            "</span></div>" +
+            '<div class="mb-2">' +
+            escapeHtml(r.question) +
+            "</div>" +
+            '<div class="small text-muted"><strong>Your Answer:</strong> ' +
+            escapeHtml(r.user_answer || "Unattempted") +
+            " &bull; <strong>Correct Answer:</strong> " +
+            escapeHtml(r.correct_answer) +
+            "</div>" +
+            '<div class="small mt-1">' +
+            escapeHtml(r.explanation) +
+            "</div></div>"
+          );
+        })
+        .join("");
+    }
+
+    if (startForm) {
+      startForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        alertBox.classList.add("d-none");
+        feedbackBanner.classList.add("d-none");
+
+        const resp = await fetch("/api/aptitude/adaptive/start", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            category: document.getElementById("adaptiveCategory").value,
+            num_questions: Number(document.getElementById("adaptiveNumQuestions").value),
+            initial_difficulty: document.getElementById("adaptiveStartDifficulty").value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showAlert(data.message || "Could not start adaptive test.", "danger");
+          return;
+        }
+        sessionId = data.session_id;
+        setupCard.classList.add("d-none");
+        reportSection.classList.add("d-none");
+        runnerSection.classList.remove("d-none");
+        renderQuestionState(data);
+      });
+    }
+
+    if (answerForm) {
+      answerForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        if (!sessionId || !activeQuestion) return;
+        const checked = answerForm.querySelector('input[name="adaptive_choice"]:checked');
+        const selected = checked ? checked.value : "";
+
+        const resp = await fetch(
+          "/api/aptitude/adaptive/" + encodeURIComponent(sessionId) + "/answer",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({
+              question_id: activeQuestion.id,
+              selected_answer: selected,
+            }),
+          }
+        );
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showAlert(data.message || "Could not submit answer.", "danger");
+          return;
+        }
+
+        if (data.completed) {
+          renderReport(data.report);
+          return;
+        }
+
+        const fb = data.last_feedback || {};
+        feedbackBanner.className =
+          "alert " + (fb.is_correct ? "alert-success" : "alert-warning") + " mb-3 small";
+        feedbackBanner.textContent =
+          (fb.is_correct ? "Correct! " : "Incorrect (Answer: " + fb.correct_answer + "). ") +
+          (data.difficulty_note || "");
+        feedbackBanner.classList.remove("d-none");
+        renderQuestionState(data);
+      });
+    }
+
+    if (restartBtn) {
+      restartBtn.addEventListener("click", function () {
+        reportSection.classList.add("d-none");
+        setupCard.classList.remove("d-none");
+        feedbackBanner.classList.add("d-none");
+      });
+    }
+  })();
+</script>
+{% endblock %}

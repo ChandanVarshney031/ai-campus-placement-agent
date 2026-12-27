@@ -14,10 +14,8 @@ Acceptance Criteria covered:
 import os
 import pytest
 import html
-from unittest.mock import patch
 from flask import current_app
 
-import config
 from app import app
 from routes import create_app
 from utils.database import (
@@ -127,36 +125,35 @@ def test_get_suggested_colleges():
 # 2. Database Student Profile College Storage & Migration Tests
 # ==============================================================================
 
-def test_database_profile_college_save_and_retrieve(tmp_path):
-    test_db = tmp_path / "test_profile_college.db"
-    with patch.object(config, "DATABASE_PATH", str(test_db)):
-        init_db(str(test_db))
-        student_id = "test_student_college_001"
+def test_database_profile_college_save_and_retrieve(isolated_storage_paths):
+    test_db = isolated_storage_paths.db_path
+    init_db(str(test_db))
+    student_id = "test_student_college_001"
 
-        # Save profile with college
-        saved = save_student_profile(
-            student_id=student_id,
-            full_name="Jordan Lee",
-            email="jordan@engineering.college.edu",
-            college="College of Engineering",
-            db_path=str(test_db),
-        )
-        assert saved.get("college") == "College of Engineering"
+    # Save profile with college
+    saved = save_student_profile(
+        student_id=student_id,
+        full_name="Jordan Lee",
+        email="jordan@engineering.college.edu",
+        college="College of Engineering",
+        db_path=str(test_db),
+    )
+    assert saved.get("college") == "College of Engineering"
 
-        # Retrieve profile
-        retrieved = get_student_profile(student_id, db_path=str(test_db))
-        assert retrieved.get("college") == "College of Engineering"
-        assert retrieved.get("full_name") == "Jordan Lee"
+    # Retrieve profile
+    retrieved = get_student_profile(student_id, db_path=str(test_db))
+    assert retrieved.get("college") == "College of Engineering"
+    assert retrieved.get("full_name") == "Jordan Lee"
 
-        # Update college
-        updated = save_student_profile(
-            student_id=student_id,
-            college="Institute of Advanced Technology",
-            db_path=str(test_db),
-        )
-        assert updated.get("college") == "Institute of Advanced Technology"
-        retrieved2 = get_student_profile(student_id, db_path=str(test_db))
-        assert retrieved2.get("college") == "Institute of Advanced Technology"
+    # Update college
+    updated = save_student_profile(
+        student_id=student_id,
+        college="Institute of Advanced Technology",
+        db_path=str(test_db),
+    )
+    assert updated.get("college") == "Institute of Advanced Technology"
+    retrieved2 = get_student_profile(student_id, db_path=str(test_db))
+    assert retrieved2.get("college") == "Institute of Advanced Technology"
 
 
 # ==============================================================================
@@ -164,15 +161,13 @@ def test_database_profile_college_save_and_retrieve(tmp_path):
 # ==============================================================================
 
 @pytest.fixture
-def auth_test_client(tmp_path):
-    test_db = tmp_path / "test_auth_domains.db"
-    with patch.object(config, "DATABASE_PATH", str(test_db)):
-        init_db(str(test_db))
-        app.config["TESTING"] = True
-        app.config["WTF_CSRF_ENABLED"] = False
-        app.config["TESTING_BYPASS_VERIFICATION"] = True
-        with app.test_client() as client:
-            yield client
+def auth_test_client(isolated_storage_paths):
+    init_db(str(isolated_storage_paths.db_path))
+    app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
+    app.config["TESTING_BYPASS_VERIFICATION"] = True
+    with app.test_client() as client:
+        yield client
 
 
 def test_registration_allowed_when_no_domains_configured(auth_test_client):

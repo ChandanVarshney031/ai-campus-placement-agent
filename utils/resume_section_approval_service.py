@@ -18,6 +18,7 @@ from typing import Dict, Any, List, Optional, Tuple
 import re
 from utils.pdf_reader import standardize_resume_sections
 from utils.resume_info_extractor import extract_candidate_name
+from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
 
 
 CANONICAL_SECTIONS = [
@@ -125,7 +126,8 @@ def parse_resume_for_approval(raw_resume_text: str) -> Dict[str, Any]:
         "is_complete": len(required_missing) == 0,
         "detected_count": detected_count,
         "total_count": len(CANONICAL_SECTIONS),
-        "required_missing": required_missing
+        "required_missing": required_missing,
+        "unassigned_blocks": extract_unassigned_resume_blocks(raw_text),
     }
 
 

@@ -113,7 +113,7 @@
                     <div class="text-muted">{{ b.role }}</div>
                   </td>
                   <td>{{ b.year }}</td>
-                  <td><span class="badge bg-success-subtle text-success border border-success-subtle">{{ b.report_count }} anonymous</span></td>
+                  <td><span class="badge bg-success-subtle text-success border border-success-subtle">{{ b.report_count_display|default(b.report_count) }} anonymous</span></td>
                   <td class="font-monospace">{{ b.fixed_lpa.min }} – {{ b.fixed_lpa.max }} <span class="text-muted">(med {{ b.fixed_lpa.median }})</span></td>
                   <td class="font-monospace">{{ b.variable_lpa.min }} – {{ b.variable_lpa.max }} <span class="text-muted">(med {{ b.variable_lpa.median }})</span></td>
                   <td class="font-monospace fw-bold text-primary">{{ b.total_ctc_lpa.median }} LPA <span class="text-muted fw-normal">({{ b.total_ctc_lpa.min }}–{{ b.total_ctc_lpa.max }})</span></td>
@@ -149,7 +149,11 @@
             <div class="border rounded-3 px-3 py-2 bg-light small">
               <strong>{{ p.company }}</strong> &bull; {{ p.role }} ({{ p.year }})
               <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">
-                {{ p.report_count }} / {{ summary.min_reports_required }} (needs {{ p.reports_needed }} more)
+                {% if p.report_count is none %}
+                  {{ p.report_count_display }}
+                {% else %}
+                  {{ p.report_count }} / {{ summary.min_reports_required }} (needs {{ p.reports_needed }} more)
+                {% endif %}
               </span>
             </div>
             {% endfor %}

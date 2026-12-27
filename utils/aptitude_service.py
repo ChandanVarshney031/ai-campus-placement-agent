@@ -270,7 +270,10 @@ def generate_aptitude_test_set(
     num_questions: int = DEFAULT_TEST_QUESTIONS,
     time_limit_seconds: Optional[int] = None,
     difficulty: Optional[str] = None,
-    topic: Optional[str] = None
+    topic: Optional[str] = None,
+    student_id: Optional[str] = None,
+    exclude_recent_sessions: Optional[int] = None,
+    db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Generates a timed practice question set by topic choice and difficulty.
@@ -323,7 +326,24 @@ def generate_aptitude_test_set(
             additional = random.sample(other_pool, min(len(other_pool), remaining_needed)) if other_pool else []
             candidate_pool = chosen_diff + additional
 
-    # Step 4: Sample questions
+    # Step 4: Sample questions (excluding last N sessions per student when student_id is supplied #2943)
+    def _pick_from_pool(pool_items: List[Dict[str, Any]], k_count: int) -> List[Dict[str, Any]]:
+        if k_count <= 0 or not pool_items:
+            return []
+        if student_id:
+            from utils.practice_question_history_service import select_non_repeating_questions
+
+            return select_non_repeating_questions(
+                student_id=student_id,
+                practice_scope="aptitude",
+                candidates=pool_items,
+                count=k_count,
+                exclude_recent_sessions=exclude_recent_sessions,
+                record_selection=False,
+                db_path=db_path,
+            )
+        return random.sample(pool_items, min(len(pool_items), k_count))
+
     if clean_cat == "all" and not topic and clean_diff == "all":
         # Balanced sampling across all 4 categories
         active_cats = ["quantitative", "logical_reasoning", "verbal_ability", "data_structures"]
@@ -333,7 +353,7 @@ def generate_aptitude_test_set(
         for c in active_cats:
             c_pool = [q for q in candidate_pool if q.get("category") == c]
             if c_pool:
-                chosen.extend(random.sample(c_pool, min(len(c_pool), target_each)))
+                chosen.extend(_pick_from_pool(c_pool, min(len(c_pool), target_each)))
 
         # Fill remaining if needed
         remaining_needed = num_questions - len(chosen)
@@ -341,10 +361,10 @@ def generate_aptitude_test_set(
             already_chosen_ids = {q["id"] for q in chosen}
             pool_remaining = [q for q in candidate_pool if q["id"] not in already_chosen_ids]
             if pool_remaining:
-                chosen.extend(random.sample(pool_remaining, min(len(pool_remaining), remaining_needed)))
+                chosen.extend(_pick_from_pool(pool_remaining, min(len(pool_remaining), remaining_needed)))
     else:
         k = min(len(candidate_pool), num_questions)
-        chosen = random.sample(candidate_pool, k)
+        chosen = _pick_from_pool(candidate_pool, k)
 
     # Step 5: STRICT VALIDATION - Check that EVERY generated question has exactly one correct option
     verified_chosen = []
@@ -361,13 +381,25 @@ def generate_aptitude_test_set(
         fallback_pool = [q for q in all_questions if q["id"] not in v_ids and validate_question(q)]
         needed = num_questions - len(verified_chosen)
         if fallback_pool:
-            verified_chosen.extend(random.sample(fallback_pool, min(len(fallback_pool), needed)))
+            verified_chosen.extend(_pick_from_pool(fallback_pool, min(len(fallback_pool), needed)))
 
     # Guarantee validation assertion holds for 100% of generated questions
     for q in verified_chosen:
         is_single_opt, err = validate_question_has_single_correct_option(q)
         if not is_single_opt:
             raise ValueError(f"Integrity check failed: Question {q.get('id')} does not have exactly one correct option: {err}")
+
+    test_id = f"test_{uuid.uuid4().hex[:10]}"
+    if student_id and verified_chosen:
+        from utils.practice_question_history_service import record_question_exposures
+
+        record_question_exposures(
+            student_id=student_id,
+            practice_scope="aptitude",
+            question_ids=[q["id"] for q in verified_chosen],
+            session_id=test_id,
+            db_path=db_path,
+        )
 
     # Calculate reasonable time limit if not specified (approx 60s per question)
     calc_time_limit = time_limit_seconds if time_limit_seconds is not None else (len(verified_chosen) * 60)
@@ -385,8 +417,6 @@ def generate_aptitude_test_set(
             "question": q["question"],
             "options": q["options"]
         })
-
-    test_id = f"test_{uuid.uuid4().hex[:10]}"
 
     return {
         "test_id": test_id,

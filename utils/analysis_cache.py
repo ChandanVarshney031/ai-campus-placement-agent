@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 
 def _normalize_text(text: str) -> str:
@@ -25,11 +26,12 @@ def compute_analysis_hash(
     company_name: str = "",
     prompt_version: Optional[str] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> str:
     """
     Compute a deterministic SHA-256 hex digest for (resume_text, job_description, company_name, prompt_version).
     Used by /analyze routes to detect identical re-submissions and serve cached results without calling Gemini.
-    Preserves exact legacy hash when `simple_english` is False.
+    Preserves exact legacy hash when `simple_english` is False and `response_language` is 'en'.
     """
     active_version = str(
         prompt_version or getattr(Config, "PROMPT_VERSION", "2026.12.1")
@@ -42,6 +44,9 @@ def compute_analysis_hash(
     ]
     if simple_english:
         parts.append("simple_english:1")
+    clean_lang = str(response_language or "en").strip().lower()
+    if clean_lang and clean_lang != "en":
+        parts.append(f"output_language:{clean_lang}")
     payload = "|".join(parts)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -82,7 +87,7 @@ def build_analysis_cache_key(
 def _get_cache_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = str(db_path or Config.DATABASE_PATH)
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute(

@@ -123,6 +123,8 @@ def get_job_applications(
     experience_level_filter: Optional[str] = None,
     sort_by: str = "recent",
     sort_dir: str = "asc",
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
     db_path: Optional[str] = None,
     include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
@@ -161,6 +163,14 @@ def get_job_applications(
             ):
                 conditions.append("LOWER(experience_level) = LOWER(?)")
                 params.append(experience_level_filter.strip())
+
+            # Inclusive date-range filter (start_date <= application_date <= end_date)
+            if start_date and start_date.strip():
+                conditions.append("application_date >= ?")
+                params.append(start_date.strip())
+            if end_date and end_date.strip():
+                conditions.append("application_date <= ?")
+                params.append(end_date.strip())
 
             from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
@@ -224,10 +234,21 @@ def update_job_application_status(
 ) -> bool:
     """Updates the pipeline status of a specific job application."""
     try:
+        clean_status = new_status.strip()
+        is_cancelled_val = 1 if clean_status.lower() in {"cancelled", "canceled", "withdrawn"} else 0
         with transaction(db_path) as cursor:
+            cols = set(get_table_columns(cursor, "job_applications"))
+            set_parts = ["status = ?"]
+            params: List[Any] = [clean_status]
+            if "sequence" in cols:
+                set_parts.append("sequence = COALESCE(sequence, 0) + 1")
+            if "is_cancelled" in cols:
+                set_parts.append("is_cancelled = ?")
+                params.append(is_cancelled_val)
+            params.extend([app_id, student_id])
             cursor.execute(
-                "UPDATE job_applications SET status = ? WHERE id = ? AND student_id = ?",
-                (new_status.strip(), app_id, student_id),
+                "UPDATE job_applications SET " + ", ".join(set_parts) + " WHERE id = ? AND student_id = ?",
+                params,
             )
             return cursor.rowcount > 0
     except Exception as e:
@@ -281,6 +302,16 @@ def update_job_application(
             deadline_date.strip() if deadline_date and isinstance(deadline_date, str) else deadline_date
         )
         with transaction(db_path) as cursor:
+            cols = set(get_table_columns(cursor, "job_applications"))
+            clean_status = status.strip()
+            is_cancelled_val = 1 if clean_status.lower() in {"cancelled", "canceled", "withdrawn"} else 0
+            extra_set = ""
+            extra_params: List[Any] = []
+            if "sequence" in cols:
+                extra_set += ", sequence = COALESCE(sequence, 0) + 1"
+            if "is_cancelled" in cols:
+                extra_set += ", is_cancelled = ?"
+                extra_params.append(is_cancelled_val)
             cursor.execute(
                 """
                 UPDATE job_applications SET
@@ -298,13 +329,13 @@ def update_job_application(
                     resume_filename = ?,
                     resume_version = ?,
                     job_description_snapshot = ?,
-                    deadline_date = ?
+                    deadline_date = ?""" + extra_set + """
                 WHERE id = ? AND student_id = ?
                 """,
                 (
                     company_name.strip(),
                     role_title.strip(),
-                    status.strip(),
+                    clean_status,
                     application_date,
                     (job_url or "").strip(),
                     (job_description or "").strip(),
@@ -317,6 +348,7 @@ def update_job_application(
                     resume_version,
                     (job_description_snapshot or "").strip() or None,
                     clean_deadline,
+                    *extra_params,
                     app_id.strip(),
                     student_id.strip() if student_id else "default_student",
                 ),
@@ -514,40 +546,79 @@ def save_calendar_event(
     description: Optional[str] = None,
     priority: str = "Medium",
     completed: bool = False,
+    status: str = "confirmed",
+    is_cancelled: bool = False,
     db_path: Optional[str] = None,
 ) -> str:
     """Creates or updates a candidate placement preparation calendar event."""
     effective_student_id = (student_id or "default_student").strip()
+    clean_status = (status or ("cancelled" if is_cancelled else "confirmed")).strip().lower()
+    cancelled_flag = 1 if (is_cancelled or clean_status in {"cancelled", "canceled"}) else 0
+    if cancelled_flag:
+        clean_status = "cancelled"
+
     with transaction(db_path) as cursor:
+        cols = set(get_table_columns(cursor, "preparation_calendar_events"))
+        insert_cols = [
+            "id",
+            "student_id",
+            "title",
+            "event_type",
+            "event_date",
+            "event_time",
+            "company_name",
+            "description",
+            "priority",
+            "completed",
+        ]
+        insert_vals: List[Any] = [
+            event_id,
+            effective_student_id,
+            title.strip(),
+            event_type.strip().lower(),
+            event_date.strip(),
+            (event_time or "").strip(),
+            (company_name or "").strip(),
+            (description or "").strip(),
+            priority.strip(),
+            1 if completed else 0,
+        ]
+        update_clauses = [
+            "student_id = excluded.student_id",
+            "title = excluded.title",
+            "event_type = excluded.event_type",
+            "event_date = excluded.event_date",
+            "event_time = excluded.event_time",
+            "company_name = excluded.company_name",
+            "description = excluded.description",
+            "priority = excluded.priority",
+            "completed = excluded.completed",
+        ]
+
+        if "status" in cols:
+            insert_cols.append("status")
+            insert_vals.append(clean_status)
+            update_clauses.append("status = excluded.status")
+        if "is_cancelled" in cols:
+            insert_cols.append("is_cancelled")
+            insert_vals.append(cancelled_flag)
+            update_clauses.append("is_cancelled = excluded.is_cancelled")
+        if "sequence" in cols:
+            insert_cols.append("sequence")
+            insert_vals.append(0)
+            update_clauses.append("sequence = COALESCE(preparation_calendar_events.sequence, 0) + 1")
+        if "updated_at" in cols:
+            update_clauses.append("updated_at = CURRENT_TIMESTAMP")
+
+        placeholders = ", ".join(["?"] * len(insert_cols))
         cursor.execute(
-            """
-            INSERT INTO preparation_calendar_events (
-                id, student_id, title, event_type, event_date, event_time,
-                company_name, description, priority, completed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                student_id = excluded.student_id,
-                title = excluded.title,
-                event_type = excluded.event_type,
-                event_date = excluded.event_date,
-                event_time = excluded.event_time,
-                company_name = excluded.company_name,
-                description = excluded.description,
-                priority = excluded.priority,
-                completed = excluded.completed
-            """,
-            (
-                event_id,
-                effective_student_id,
-                title.strip(),
-                event_type.strip().lower(),
-                event_date.strip(),
-                (event_time or "").strip(),
-                (company_name or "").strip(),
-                (description or "").strip(),
-                priority.strip(),
-                1 if completed else 0,
-            ),
+            "INSERT INTO preparation_calendar_events ("
+            + ", ".join(insert_cols)
+            + ") VALUES ("
+            + placeholders
+            + ") ON CONFLICT(id) DO UPDATE SET "
+            + ", ".join(update_clauses),
+            insert_vals,
         )
         logger.info(f"Saved calendar event {event_id} for student {effective_student_id}")
         return event_id
@@ -559,6 +630,7 @@ def get_calendar_events(
     event_type: Optional[str] = None,
     db_path: Optional[str] = None,
     include_archived: bool = False,
+    include_cancelled: bool = False,
 ) -> List[Dict[str, Any]]:
     """Retrieves all calendar preparation events for a student."""
     try:
@@ -567,10 +639,14 @@ def get_calendar_events(
             effective_student_id = (student_id or "default_student").strip()
             conditions = ["student_id = ?"]
             params: List[Any] = [effective_student_id]
-            if not include_archived and "archived_at" in set(
-                get_table_columns(cursor, "preparation_calendar_events")
-            ):
+            cal_cols = set(get_table_columns(cursor, "preparation_calendar_events"))
+            if not include_archived and "archived_at" in cal_cols:
                 conditions.append("archived_at IS NULL")
+            if not include_cancelled:
+                if "is_cancelled" in cal_cols:
+                    conditions.append("(is_cancelled IS NULL OR is_cancelled = 0)")
+                if "status" in cal_cols:
+                    conditions.append("LOWER(COALESCE(status, 'confirmed')) NOT IN ('cancelled', 'canceled')")
 
             if month and len(month.strip()) == 7:
                 conditions.append("event_date LIKE ?")
@@ -608,35 +684,101 @@ def update_calendar_event(
     description: Optional[str] = None,
     priority: str = "Medium",
     completed: bool = False,
+    status: Optional[str] = None,
+    is_cancelled: Optional[bool] = None,
     db_path: Optional[str] = None,
 ) -> bool:
-    """Updates an existing calendar event owned by student_id."""
+    """Updates an existing calendar event owned by student_id and increments ICS sequence."""
     try:
         effective_student_id = (student_id or "default_student").strip()
         with transaction(db_path) as cursor:
+            cols = set(get_table_columns(cursor, "preparation_calendar_events"))
+            set_clauses = [
+                "title = ?",
+                "event_type = ?",
+                "event_date = ?",
+                "event_time = ?",
+                "company_name = ?",
+                "description = ?",
+                "priority = ?",
+                "completed = ?",
+            ]
+            params: List[Any] = [
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0,
+            ]
+
+            resolved_cancelled = None
+            resolved_status = None
+            if is_cancelled is not None or status is not None:
+                clean_status = (status or ("cancelled" if is_cancelled else "confirmed")).strip().lower()
+                resolved_cancelled = 1 if (bool(is_cancelled) or clean_status in {"cancelled", "canceled"}) else 0
+                resolved_status = "cancelled" if resolved_cancelled else clean_status
+
+            if resolved_status is not None and "status" in cols:
+                set_clauses.append("status = ?")
+                params.append(resolved_status)
+            if resolved_cancelled is not None and "is_cancelled" in cols:
+                set_clauses.append("is_cancelled = ?")
+                params.append(resolved_cancelled)
+            if "sequence" in cols:
+                set_clauses.append("sequence = COALESCE(sequence, 0) + 1")
+            if "updated_at" in cols:
+                set_clauses.append("updated_at = CURRENT_TIMESTAMP")
+
+            params.extend([event_id, effective_student_id])
             cursor.execute(
-                """
-                UPDATE preparation_calendar_events
-                SET title = ?, event_type = ?, event_date = ?, event_time = ?,
-                    company_name = ?, description = ?, priority = ?, completed = ?
-                WHERE id = ? AND student_id = ?
-                """,
-                (
-                    title.strip(),
-                    event_type.strip().lower(),
-                    event_date.strip(),
-                    (event_time or "").strip(),
-                    (company_name or "").strip(),
-                    (description or "").strip(),
-                    priority.strip(),
-                    1 if completed else 0,
-                    event_id,
-                    effective_student_id,
-                ),
+                "UPDATE preparation_calendar_events SET "
+                + ", ".join(set_clauses)
+                + " WHERE id = ? AND student_id = ?",
+                params,
             )
             return cursor.rowcount > 0
     except Exception as e:
         logger.error(f"Error updating calendar event {event_id}: {e}")
+        return False
+
+
+def cancel_calendar_event(
+    event_id: str,
+    student_id: str,
+    db_path: Optional[str] = None,
+) -> bool:
+    """Marks a calendar event as cancelled and increments its ICS SEQUENCE (#2945)."""
+    try:
+        effective_student_id = (student_id or "default_student").strip()
+        with transaction(db_path) as cursor:
+            cols = set(get_table_columns(cursor, "preparation_calendar_events"))
+            set_clauses: List[str] = []
+            params: List[Any] = []
+            if "status" in cols:
+                set_clauses.append("status = ?")
+                params.append("cancelled")
+            if "is_cancelled" in cols:
+                set_clauses.append("is_cancelled = ?")
+                params.append(1)
+            if "sequence" in cols:
+                set_clauses.append("sequence = COALESCE(sequence, 0) + 1")
+            if "updated_at" in cols:
+                set_clauses.append("updated_at = CURRENT_TIMESTAMP")
+            if not set_clauses:
+                return False
+            params.extend([event_id, effective_student_id])
+            cursor.execute(
+                "UPDATE preparation_calendar_events SET "
+                + ", ".join(set_clauses)
+                + " WHERE id = ? AND student_id = ?",
+                params,
+            )
+            return cursor.rowcount > 0
+    except Exception as e:
+        logger.error(f"Error cancelling calendar event {event_id}: {e}")
         return False
 
 
@@ -1192,9 +1334,23 @@ def bulk_update_application_status(
             }
 
         auth_placeholders = placeholder_list(len(owned_ids))
+        cols = set(get_table_columns(cursor, "job_applications"))
+        is_cancelled_val = 1 if clean_status.lower() in {"cancelled", "canceled", "withdrawn"} else 0
+        set_parts = ["status = ?"]
+        upd_params: List[Any] = [clean_status]
+        if "sequence" in cols:
+            set_parts.append("sequence = COALESCE(sequence, 0) + 1")
+        if "is_cancelled" in cols:
+            set_parts.append("is_cancelled = ?")
+            upd_params.append(is_cancelled_val)
+        upd_params.extend([s_id, *owned_ids])
         cursor.execute(
-            "UPDATE job_applications SET status = ? WHERE student_id = ? AND id IN (" + auth_placeholders + ")",
-            [clean_status, s_id] + owned_ids,
+            "UPDATE job_applications SET "
+            + ", ".join(set_parts)
+            + " WHERE student_id = ? AND id IN ("
+            + auth_placeholders
+            + ")",
+            upd_params,
         )
         affected = cursor.rowcount
 

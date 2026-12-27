@@ -899,6 +899,38 @@ def api_submit_output_prediction():
         return jsonify({"success": False, "error": str(exc)}), 400
 
 
+@coding_practice_bp.route("/practice", methods=["GET"])
+def practice_hub_view():
+    """Renders the unified Practice Hub grouping all drills by skill domain."""
+    from utils.practice_hub_service import build_practice_hub_data
+
+    student_id = _get_current_student_id()
+    mode = (request.args.get("mode") or "all").strip().lower()
+    difficulty = (request.args.get("difficulty") or "all").strip().lower()
+    hub_data = build_practice_hub_data(
+        student_id=student_id,
+        mode_filter=mode,
+        difficulty_filter=difficulty,
+    )
+    return render_template("practice_hub.html", hub=hub_data)
+
+
+@coding_practice_bp.route("/api/practice-hub", methods=["GET"])
+def api_practice_hub():
+    """JSON API for Practice Hub domain mastery and filtered drills."""
+    from utils.practice_hub_service import build_practice_hub_data
+
+    student_id = _get_current_student_id()
+    mode = (request.args.get("mode") or "all").strip().lower()
+    difficulty = (request.args.get("difficulty") or "all").strip().lower()
+    hub_data = build_practice_hub_data(
+        student_id=student_id,
+        mode_filter=mode,
+        difficulty_filter=difficulty,
+    )
+    return jsonify({"success": True, **hub_data}), 200
+
+
 @coding_practice_bp.route("/api/coding-practice/output-prediction/stats", methods=["GET"])
 def api_output_prediction_stats():
     """Return persisted accuracy-by-topic metrics for the current student (#1224)."""
@@ -945,3 +977,35 @@ def api_evaluate_clarifying_questions():
         return jsonify({"success": False, "error": str(exc)}), 404
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@coding_practice_bp.route("/practice", methods=["GET"])
+def practice_hub_view():
+    """Renders the unified Practice Hub grouping all drills by skill domain."""
+    from utils.practice_hub_service import build_practice_hub_data
+
+    student_id = _get_current_student_id()
+    mode = (request.args.get("mode") or "all").strip().lower()
+    difficulty = (request.args.get("difficulty") or "all").strip().lower()
+    hub_data = build_practice_hub_data(
+        student_id=student_id,
+        mode_filter=mode,
+        difficulty_filter=difficulty,
+    )
+    return render_template("practice_hub.html", hub=hub_data)
+
+
+@coding_practice_bp.route("/api/practice-hub", methods=["GET"])
+def api_practice_hub():
+    """JSON API for Practice Hub domain mastery and filtered drills."""
+    from utils.practice_hub_service import build_practice_hub_data
+
+    student_id = _get_current_student_id()
+    mode = (request.args.get("mode") or "all").strip().lower()
+    difficulty = (request.args.get("difficulty") or "all").strip().lower()
+    hub_data = build_practice_hub_data(
+        student_id=student_id,
+        mode_filter=mode,
+        difficulty_filter=difficulty,
+    )
+    return jsonify({"success": True, **hub_data}), 200

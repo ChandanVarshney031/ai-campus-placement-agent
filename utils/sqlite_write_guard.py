@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import time
 from typing import Any, Callable, Dict, Optional
+from db.connection import open_sqlite_connection
 
 
 class SafeSQLiteWriter:
@@ -25,7 +26,7 @@ class SafeSQLiteWriter:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=self.busy_timeout_ms / 1000.0, isolation_level=None)
+        conn = open_sqlite_connection(self.db_path, timeout=self.busy_timeout_ms / 1000.0, isolation_level=None)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA busy_timeout=" + str(int(self.busy_timeout_ms)) + ";")

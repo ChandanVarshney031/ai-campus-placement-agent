@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% set seo_noindex = True %}
+{% block title %}Weekly Coordinator Digest – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-envelope-open-text me-1" aria-hidden="true"></i>Admin &amp; Coordinator Digest &bull; Aggregated Only
+      </span>
+      <h1 class="h2 fw-bold mb-1">Weekly Engagement &amp; Readiness Email Digest</h1>
+      <p class="text-muted mb-0">
+        Configure weekly delivery schedules, preview anonymized cohort readiness trends (no student names), and manage coordinator subscriptions.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/batch-analytics" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-chart-pie me-1" aria-hidden="true"></i>Batch Analytics
+      </a>
+      <a href="/admin/users" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-users-gear me-1" aria-hidden="true"></i>User Directory
+      </a>
+    </div>
+  </div>
+
+  <div id="digestAlert" class="alert d-none" role="alert"></div>
+
+  <!-- Aggregated Metrics Preview -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="text-muted small">Active Students (7d)</div>
+        <div class="fs-3 fw-bold">{{ metrics.active_students }}</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="text-muted small">Analyses Run (7d)</div>
+        <div class="fs-3 fw-bold">{{ metrics.analyses_run }}</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="text-muted small">Mock Interviews (7d)</div>
+        <div class="fs-3 fw-bold">{{ metrics.mock_interviews_completed }}</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+        <div class="text-muted small">Overall Readiness Trend ({{ metrics.week_key }})</div>
+        <div class="fs-6 fw-bold mt-1">{{ metrics.readiness_trend_summary }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Schedule Settings & Recipient Management -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="scheduleSettingsHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="scheduleSettingsHeading">
+            <i class="fa-solid fa-calendar-week text-primary me-2" aria-hidden="true"></i>Digest Schedule &amp; Status
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="digestScheduleForm" class="d-flex flex-column gap-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="digestEnabledSwitch" {% if settings.enabled %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="digestEnabledSwitch">Enable weekly coordinator digest emails</label>
+            </div>
+            <div class="row g-2">
+              <div class="col-7">
+                <label for="digestDaySelect" class="form-label small fw-semibold">Weekly Send Day</label>
+                <select id="digestDaySelect" class="form-select form-select-sm">
+                  {% for day in valid_days %}
+                  <option value="{{ day }}" {% if settings.day_of_week == day %}selected{% endif %}>{{ day|title }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-5">
+                <label for="digestHourInput" class="form-label small fw-semibold">Hour (UTC 0-23)</label>
+                <input type="number" id="digestHourInput" min="0" max="23" class="form-control form-control-sm" value="{{ settings.send_hour_utc }}">
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3">Save Schedule</button>
+              <button type="button" id="btnSendWeeklyNow" class="btn btn-outline-primary btn-sm rounded-pill px-3">Send This Week's Digest</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="addRecipientHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="addRecipientHeading">
+            <i class="fa-solid fa-user-plus text-primary me-2" aria-hidden="true"></i>Subscribe Coordinator / Admin
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="digestRecipientForm" class="d-flex flex-column gap-2">
+            <div>
+              <label for="recEmailInput" class="form-label small fw-semibold">Email Address <span class="text-danger">*</span></label>
+              <input type="email" id="recEmailInput" class="form-control form-control-sm" required placeholder="coordinator@campus.edu">
+            </div>
+            <div class="row g-2">
+              <div class="col-7">
+                <label for="recNameInput" class="form-label small fw-semibold">Name</label>
+                <input type="text" id="recNameInput" class="form-control form-control-sm" placeholder="Dr. Anita Kulkarni">
+              </div>
+              <div class="col-5">
+                <label for="recRoleSelect" class="form-label small fw-semibold">Role</label>
+                <select id="recRoleSelect" class="form-select form-select-sm">
+                  <option value="coordinator" selected>Coordinator</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill mt-1">Subscribe Recipient</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Recipients & Delivery Logs -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="recipientsListHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="recipientsListHeading">Digest Recipients</h2>
+          <span class="badge bg-light text-dark border">{{ recipients|length }} total</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody id="recipientsTableBody">
+                {% for rec in recipients %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ rec.email }}</div>
+                    {% if rec.name %}<div class="text-muted">{{ rec.name }}</div>{% endif %}
+                  </td>
+                  <td><span class="badge bg-secondary-subtle text-secondary">{{ rec.role }}</span></td>
+                  <td>
+                    {% if rec.subscribed %}
+                    <span class="badge bg-success-subtle text-success">Subscribed</span>
+                    {% else %}
+                    <span class="badge bg-light text-muted border">Unsubscribed</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if rec.subscribed %}
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-unsub-rec" data-email="{{ rec.email }}">Unsubscribe</button>
+                    {% else %}
+                    <span class="text-muted">{{ rec.unsubscribed_at or '' }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-muted p-3">No coordinator recipients subscribed yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="deliveryLogsHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="deliveryLogsHeading">Weekly Delivery &amp; Error Logs</h2>
+          <span class="badge bg-light text-dark border">{{ delivery_logs|length }} log{{ '' if delivery_logs|length == 1 else 's' }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Week</th>
+                  <th scope="col">Recipient</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Timestamp / Error</th>
+                </tr>
+              </thead>
+              <tbody id="deliveryLogsBody">
+                {% for entry in delivery_logs %}
+                <tr>
+                  <td class="font-monospace">{{ entry.week_key }}</td>
+                  <td>{{ entry.recipient_email }}</td>
+                  <td>
+                    <span class="badge {% if entry.status == 'sent' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                      {{ entry.status }}
+                    </span>
+                  </td>
+                  <td class="text-muted">
+                    <div>{{ entry.attempted_at }}</div>
+                    {% if entry.error_message %}<div class="text-danger">{{ entry.error_message }}</div>{% endif %}
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-muted p-3">No weekly digest deliveries attempted yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var alertBox = document.getElementById("digestAlert");
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+
+  function showAlert(msg, kind) {
+    if (!alertBox) return;
+    alertBox.className = "alert alert-" + (kind || "info");
+    alertBox.textContent = msg;
+    alertBox.classList.remove("d-none");
+  }
+
+  document.getElementById("digestScheduleForm").addEventListener("submit", async function (evt) {
+    evt.preventDefault();
+    var resp = await fetch("/api/admin/weekly-digest/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({
+        enabled: document.getElementById("digestEnabledSwitch").checked,
+        day_of_week: document.getElementById("digestDaySelect").value,
+        send_hour_utc: Number(document.getElementById("digestHourInput").value)
+      })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      showAlert(data.error || "Unable to update schedule.", "danger");
+      return;
+    }
+    showAlert("Weekly digest schedule updated (" + data.settings.day_of_week + ").", "success");
+  });
+
+  document.getElementById("digestRecipientForm").addEventListener("submit", async function (evt) {
+    evt.preventDefault();
+    var resp = await fetch("/api/admin/weekly-digest/recipients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({
+        email: document.getElementById("recEmailInput").value,
+        name: document.getElementById("recNameInput").value,
+        role: document.getElementById("recRoleSelect").value,
+        subscribed: true
+      })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      showAlert(data.error || "Failed to subscribe recipient.", "danger");
+      return;
+    }
+    window.location.reload();
+  });
+
+  document.getElementById("btnSendWeeklyNow").addEventListener("click", async function () {
+    var resp = await fetch("/api/admin/weekly-digest/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ force: true })
+    });
+    var data = await resp.json().catch(function () { return {}; });
+    if (!resp.ok) {
+      showAlert(data.error || "Failed to dispatch digest.", "danger");
+      return;
+    }
+    showAlert(
+      "Week " + data.week_key + ": " + data.sent_count + " sent, " + data.skipped_count + " skipped, " + data.failed_count + " failed.",
+      data.failed_count ? "warning" : "success"
+    );
+  });
+
+  document.addEventListener("click", async function (evt) {
+    var btn = evt.target.closest(".btn-unsub-rec");
+    if (!btn) return;
+    var email = btn.dataset.email;
+    var resp = await fetch("/api/admin/weekly-digest/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ email: email })
+    });
+    if (resp.ok) window.location.reload();
+  });
+})();
+</script>
+{% endblock %}

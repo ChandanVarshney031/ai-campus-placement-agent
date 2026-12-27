@@ -7,6 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from db.connection import open_sqlite_connection
 
 
 class SqliteProfilerError(Exception):
@@ -34,7 +35,7 @@ def create_wal_tuned_connection(
     if str(target) != ":memory:":
         os.makedirs(target.parent if str(target.parent) else ".", exist_ok=True)
 
-    conn = sqlite3.connect(str(target), timeout=max(0.1, busy_timeout_ms / 1000.0))
+    conn = open_sqlite_connection(str(target), timeout=max(0.1, busy_timeout_ms / 1000.0))
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL;")
@@ -54,7 +55,7 @@ def create_default_journal_connection(db_path: str | Path) -> sqlite3.Connection
     if str(target) != ":memory:":
         os.makedirs(target.parent if str(target.parent) else ".", exist_ok=True)
 
-    conn = sqlite3.connect(str(target), timeout=0.001)
+    conn = open_sqlite_connection(str(target), timeout=0.001)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = DELETE;")

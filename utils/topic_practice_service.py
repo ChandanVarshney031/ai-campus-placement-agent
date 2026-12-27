@@ -86,6 +86,7 @@ SUPPORTED_TOPICS = {
         "title": "Cloud Fundamentals (Models, VMs, Containers, Serverless, Storage, Networking)",
         "keywords": ["iaas", "paas", "saas", "virtual machine", "container", "serverless", "s3", "ebs", "vpc", "cdn"],
         "description": "Foundational cloud concepts covering service models, VMs vs containers, serverless, storage, and VPC networking."
+    },
     "web_fundamentals": {
         "title": "Core Web Fundamentals (HTML, CSS, JS, DOM)",
         "keywords": ["semantic html", "css layout", "flexbox", "grid", "closures", "event loop", "promises", "dom", "browser rendering"],
@@ -213,6 +214,30 @@ TOPIC_QUESTION_BANK = {
                 "id": "cf-topic-e1",
                 "question": "Compare IaaS, PaaS, and SaaS under the Shared Responsibility Model, and explain when object storage beats block storage.",
                 "expected_points": ["IaaS OS control vs PaaS runtime vs SaaS software", "Provider security of cloud vs customer security in cloud", "Object blobs over HTTP vs block random RDBMS writes"]
+            }
+        ],
+        "medium": [
+            {
+                "id": "cf-topic-m1",
+                "question": "Contrast Linux containers with Virtual Machines, and explain how serverless cold starts occur.",
+                "expected_points": ["Containers share host kernel via namespaces/cgroups", "VMs run full guest kernel via hypervisor", "Serverless microVM/runtime initialization latency after idle"]
+            }
+        ],
+        "hard": [
+            {
+                "id": "cf-topic-h1",
+                "question": "Walk through designing a VPC with public and private subnets, NAT Gateway, L7 Load Balancer, and IMDSv2 hardening.",
+                "expected_points": ["Internet Gateway in public subnet route table", "Outbound-only NAT Gateway for private backend", "L7 ALB host/path routing and PUT token session for IMDSv2"]
+            }
+        ],
+        "expert": [
+            {
+                "id": "cf-topic-x1",
+                "question": "Explain how serverless queues combine connection pooling, idempotency keys, and Dead-Letter Queues (DLQs) to handle burst failures cleanly.",
+                "expected_points": ["RDS Proxy/PgBouncer avoids max_connections burst exhaust", "At-least-once delivery handled via idempotency keys", "DLQ bounds retry loops for poison-pill events"]
+            }
+        ]
+    },
     "web_fundamentals": {
         "easy": [
             {
@@ -223,9 +248,6 @@ TOPIC_QUESTION_BANK = {
         ],
         "medium": [
             {
-                "id": "cf-topic-m1",
-                "question": "Contrast Linux containers with Virtual Machines, and explain how serverless cold starts occur.",
-                "expected_points": ["Containers share host kernel via namespaces/cgroups", "VMs run full guest kernel via hypervisor", "Serverless microVM/runtime initialization latency after idle"]
                 "id": "wf-topic-m1",
                 "question": "Explain how JavaScript closures work and compare Promise microtasks versus setTimeout macrotasks in the browser event loop.",
                 "expected_points": ["Lexical environment retained across outer return", "Call stack drains before microtask queue", "Microtasks drain completely before next macrotask or paint"]
@@ -233,9 +255,6 @@ TOPIC_QUESTION_BANK = {
         ],
         "hard": [
             {
-                "id": "cf-topic-h1",
-                "question": "Walk through designing a VPC with public and private subnets, NAT Gateway, L7 Load Balancer, and IMDSv2 hardening.",
-                "expected_points": ["Internet Gateway in public subnet route table", "Outbound-only NAT Gateway for private backend", "L7 ALB host/path routing and PUT token session for IMDSv2"]
                 "id": "wf-topic-h1",
                 "question": "Walk through the browser Critical Rendering Path and explain why interleaved layout reads/writes cause layout thrashing.",
                 "expected_points": ["DOM + CSSOM -> Render Tree -> Layout -> Paint -> Composite", "Forced synchronous layout after style invalidation", "Batch reads then writes or prefer compositor transforms/opacity"]
@@ -243,15 +262,12 @@ TOPIC_QUESTION_BANK = {
         ],
         "expert": [
             {
-                "id": "cf-topic-x1",
-                "question": "Explain how serverless queues combine connection pooling, idempotency keys, and Dead-Letter Queues (DLQs) to handle burst failures cleanly.",
-                "expected_points": ["RDS Proxy/PgBouncer avoids max_connections burst exhaust", "At-least-once delivery handled via idempotency keys", "DLQ bounds retry loops for poison-pill events"]
                 "id": "wf-topic-x1",
                 "question": "Compare CSS stacking contexts, DOM event delegation phases, and AbortController patterns for preventing stale async UI state in complex web apps.",
                 "expected_points": ["Stacking contexts created by transform/opacity < 1 scope z-index", "Capture -> Target -> Bubble and event.target vs currentTarget", "Canceling superseded in-flight fetch requests via AbortSignal"]
             }
         ]
-    }
+    },
 }
 
 
@@ -297,10 +313,15 @@ def get_supported_topics() -> Dict[str, Any]:
 
 def generate_topic_interview_question(
     topic: str,
-    difficulty: str = "medium"
+    difficulty: str = "medium",
+    student_id: Optional[str] = None,
+    exclude_recent_sessions: Optional[int] = None,
+    db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Synthesizes or retrieves a focused interview question tailored to the requested topic and difficulty.
+    When `student_id` is supplied, excludes questions asked in the last N sessions when alternatives exist
+    and selects least-recently-asked questions first when the pool is small (#2943).
 
     Raises:
         ValueError: If topic or difficulty is unsupported.
@@ -323,10 +344,24 @@ def generate_topic_interview_question(
     # Check question bank
     bank_for_topic = TOPIC_QUESTION_BANK.get(clean_topic, {})
     questions_for_diff = bank_for_topic.get(clean_diff, [])
+    session_id = str(uuid.uuid4())
 
     if questions_for_diff:
-        import random
-        selected = random.choice(questions_for_diff)
+        if student_id:
+            from utils.practice_question_history_service import select_non_repeating_questions
+
+            selected = select_non_repeating_questions(
+                student_id=student_id,
+                practice_scope=f"topic_{clean_topic}_{clean_diff}",
+                candidates=questions_for_diff,
+                count=1,
+                exclude_recent_sessions=exclude_recent_sessions,
+                session_id=session_id,
+                db_path=db_path,
+            )[0]
+        else:
+            import random
+            selected = random.choice(questions_for_diff)
         q_id = selected["id"]
         question_text = selected["question"]
         expected = selected.get("expected_points", [])
@@ -343,7 +378,7 @@ def generate_topic_interview_question(
         expected = [f"Detailed understanding of {primary_kw}", f"Analysis of trade-offs regarding {secondary_kw}"]
 
     return {
-        "session_id": str(uuid.uuid4()),
+        "session_id": session_id,
         "question_id": q_id,
         "topic_key": clean_topic,
         "topic_title": topic_meta["title"],

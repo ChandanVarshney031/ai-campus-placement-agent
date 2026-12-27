@@ -47,15 +47,8 @@ GPA: 3.9/4.0
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    """Sets up an isolated test client with clean temporary database and upload directories."""
-    db_file = tmp_path / "test_privacy.db"
-    upload_dir = tmp_path / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
-    monkeypatch.setattr(config, "DATABASE_PATH", str(db_file))
-    monkeypatch.setattr(config, "BASE_DIR", str(tmp_path))
-    monkeypatch.setattr(config, "UPLOAD_FOLDER", upload_dir)
+def client(isolated_storage_paths, monkeypatch):
+    """Sets up an isolated test client using the shared temporary storage fixture."""
     monkeypatch.setattr(config, "ENABLE_PII_REDACTION", True)
     init_db()
 
@@ -223,11 +216,9 @@ def test_temporary_files_removed_on_extraction_error(client, authenticated_sessi
         assert len(remaining_files) == 0, f"Expected 0 temporary files after extraction error, found: {remaining_files}"
 
 
-def test_cleanup_temporary_upload_utility(tmp_path, monkeypatch):
+def test_cleanup_temporary_upload_utility(isolated_storage_paths):
     """Directly verifies cleanup_temporary_upload helper removes files by path and by UUID."""
-    upload_dir = tmp_path / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(config, "UPLOAD_FOLDER", upload_dir)
+    upload_dir = isolated_storage_paths.upload_dir
 
     # Create dummy files
     f1 = upload_dir / "uuid123_resume.pdf"

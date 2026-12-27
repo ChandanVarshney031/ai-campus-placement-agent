@@ -130,6 +130,10 @@ Configure these variables in your **Vercel Project Settings > Environment Variab
 | `RESUME_ENCRYPTION_ENABLED` | Optional | `false` | Enables AES-128-CBC/Fernet encryption at rest for stored resume texts in analyses and resume library (#922). |
 | `RESUME_TEXT_ENCRYPTION_KEY` | Optional | `""` | Primary encryption key (Fernet URL-safe base64 or passphrase derived with SHA-256) (#922). |
 | `RESUME_TEXT_FALLBACK_KEYS` | Optional | `""` | Comma-separated previous encryption keys to support zero-downtime key rotation (#922). |
+| `EMAIL_DELIVERY_DISABLED` | Optional | `true` | Disable external SMTP transmission cleanly while keeping UI flows non-blocking. |
+| `SMTP_SERVER` / `SMTP_PORT` | Optional | `localhost` / `587` | Outgoing SMTP relay host and port for verification, reset, and reminder emails. |
+| `SMTP_USER` / `SMTP_PASSWORD` | Optional | `""` | SMTP authentication credentials for outbound transactional mail. |
+| `NOTIFICATION_SENDER_EMAIL` | Optional | `placements@aicampus.edu` | Visible `From:` address; configure DNS authentication via the [Email Deliverability Guide (SPF, DKIM & DMARC)](EMAIL_DELIVERABILITY.md) so notifications avoid spam. |
 
 
 ---

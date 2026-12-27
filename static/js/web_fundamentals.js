@@ -355,9 +355,18 @@
           box.classList.remove("d-none", "bg-success-subtle", "bg-danger-subtle");
           box.classList.add(detail.isCorrect ? "bg-success-subtle" : "bg-danger-subtle");
           const statusLabel = detail.isCorrect ? "Correct" : "Needs Review";
+          const qObj = filteredQuestions.find((item) => item.id === detail.questionId);
           box.innerHTML =
             `<div class="fw-bold mb-1">${statusLabel} &bull; Model Answer:</div>` +
             `<div>${escapeTextHtml(detail.modelAnswer)}</div>`;
+          if (
+            qObj &&
+            typeof window !== "undefined" &&
+            window.QuestionDifficultyWidget &&
+            typeof window.QuestionDifficultyWidget.mount === "function"
+          ) {
+            window.QuestionDifficultyWidget.mount(box, qObj);
+          }
         });
         announce(`Quiz scored: ${result.correctCount} out of ${result.total}.`);
       });
@@ -400,6 +409,13 @@
         }
         if (explainFeedbackBox) {
           explainFeedbackBox.classList.remove("d-none");
+          if (
+            typeof window !== "undefined" &&
+            window.QuestionDifficultyWidget &&
+            typeof window.QuestionDifficultyWidget.mount === "function"
+          ) {
+            window.QuestionDifficultyWidget.mount(explainFeedbackBox, q);
+          }
         }
         announce(`Model answer revealed. Covered ${evaluation.coveragePct}% of key concepts.`);
       });

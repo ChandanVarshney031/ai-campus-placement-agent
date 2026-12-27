@@ -9,6 +9,7 @@
   {% include "_seo_meta.html" %}
   <title>Candidate Profile & Placement Readiness – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
+  {% include "_theme_head.html" %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
@@ -731,6 +732,50 @@
           </div>
         </div>
 
+        <!-- Anonymized Score Benchmark Opt-Out Card (#2719) -->
+        <div class="card border-0 shadow-sm mb-4" id="profileBenchmarkPrivacyCard">
+          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <h5 class="card-title fw-bold mb-0">
+              <i class="fa-solid fa-chart-area text-primary me-2"></i>Role Score Benchmarks
+            </h5>
+            <span class="badge bg-info-subtle text-info border border-info-subtle small">Anonymized</span>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary small mb-3">
+              Contribute only your anonymized numeric score, target role, and graduation year (zero resume text or identifiers) so classmates see role percentiles once 20+ scores exist.
+            </p>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="toggleProfileBenchmarkOptIn" {% if benchmark_opted_in is not defined or benchmark_opted_in %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="toggleProfileBenchmarkOptIn">
+                Contribute anonymized scores to role &amp; year benchmarks
+              </label>
+            </div>
+            <small class="text-muted d-block" id="profileBenchmarkStatusText">
+              Opting out removes your prior score contributions immediately. <a href="/privacy#role-score-benchmark" class="text-decoration-underline">Privacy Notice</a>
+            </small>
+          </div>
+        </div>
+        <script>
+          (function () {
+            const toggle = document.getElementById("toggleProfileBenchmarkOptIn");
+            const statusText = document.getElementById("profileBenchmarkStatusText");
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+            if (!toggle) return;
+            toggle.addEventListener("change", async () => {
+              const res = await fetch("/api/settings/benchmark-opt-in", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ opted_in: toggle.checked }),
+              });
+              if (res.ok && statusText) {
+                statusText.textContent = toggle.checked
+                  ? "Enabled: only aggregate scores (zero resume text) are contributed."
+                  : "Opted out: your previous benchmark score contributions have been removed.";
+              }
+            });
+          })();
+        </script>
+
         <!-- Personal Classmate Invite Link Card (#2223) -->
         <div class="card border-0 shadow-sm mb-4" id="studentInviteCard">
           <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
@@ -992,6 +1037,80 @@
       </script>
     </div>
 
+    <!-- Practice Question Repetition History Section (#2943) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="practiceHistorySettingsSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-shuffle text-primary me-2" aria-hidden="true"></i>Practice Question Repetition &amp; History
+          </h5>
+          <p class="text-muted small mb-0">
+            Recent practice questions are excluded across consecutive sessions so you see fresh prompts first.
+          </p>
+        </div>
+        <span id="practiceHistoryCountBadge" class="badge bg-secondary-subtle text-secondary border px-3 py-1 rounded-pill fw-semibold">
+          {{ (practice_history_summary.total_exposures if practice_history_summary is defined else 0) }} tracked question(s)
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-3 border bg-light">
+          <div>
+            <div class="fw-semibold text-dark">Reset Question History</div>
+            <div class="text-muted small">
+              Clear your previously asked practice questions (currently excluding last
+              <strong>{{ (practice_history_summary.exclude_recent_sessions if practice_history_summary is defined else 3) }}</strong> sessions)
+              so the full bank is treated as unseen again.
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <form method="post" action="/settings/practice-history/reset" class="m-0" id="practiceHistoryResetForm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="/profile">
+              <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnResetPracticeHistory">
+                <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset Practice History
+              </button>
+            </form>
+          </div>
+        </div>
+        <small id="practiceHistoryResetStatus" class="text-muted d-block mt-2" role="status" aria-live="polite"></small>
+      </div>
+      <script>
+        (function () {
+          var form = document.getElementById("practiceHistoryResetForm");
+          var btn = document.getElementById("btnResetPracticeHistory");
+          var statusEl = document.getElementById("practiceHistoryResetStatus");
+          var badgeEl = document.getElementById("practiceHistoryCountBadge");
+          if (!form || !btn) return;
+          form.addEventListener("submit", async function (e) {
+            if (!window.fetch) return;
+            e.preventDefault();
+            var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            var headers = { "Content-Type": "application/json" };
+            if (csrfMeta) headers["X-CSRFToken"] = csrfMeta.getAttribute("content") || "";
+            btn.disabled = true;
+            try {
+              var res = await fetch("/api/settings/practice-history/reset", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({})
+              });
+              var data = await res.json();
+              if (res.ok && data && data.success) {
+                if (badgeEl) badgeEl.textContent = "0 tracked question(s)";
+                if (statusEl) statusEl.textContent = "Practice question history reset (" + (data.cleared_count || 0) + " cleared).";
+              } else {
+                if (statusEl) statusEl.textContent = (data && data.error) || "Could not reset practice history.";
+              }
+            } catch (err) {
+              if (statusEl) statusEl.textContent = "Network error while resetting practice history.";
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        })();
+      </script>
+    </div>
+
     <!-- Active Sessions Section (#473) -->
     <div class="card border-0 shadow-sm mb-4 bg-white" id="activeSessionsSection">
       <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -1232,5 +1351,56 @@
   <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
   <script src="{{ url_for('static', filename='js/skill_endorsements.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
+  <section class="container my-4" aria-labelledby="cgpaTargetHeading">
+    <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">
+      <div class="card-body p-4">
+        <h2 id="cgpaTargetHeading" class="h5 fw-bold mb-3">
+          <i class="fa-solid fa-calculator text-primary me-2" aria-hidden="true"></i>CGPA Target Calculator
+        </h2>
+        <div class="row g-2 align-items-end small">
+          <div class="col-sm-3">
+            <label for="cgpaCurrent" class="form-label mb-1">Current CGPA</label>
+            <input type="number" step="0.01" min="0" max="10" id="cgpaCurrent" class="form-control form-control-sm" placeholder="7.6">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaDone" class="form-label mb-1">Completed Semesters</label>
+            <input type="number" min="1" max="12" id="cgpaDone" class="form-control form-control-sm" placeholder="4">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaLeft" class="form-label mb-1">Remaining Semesters</label>
+            <input type="number" min="1" max="12" id="cgpaLeft" class="form-control form-control-sm" placeholder="4">
+          </div>
+          <div class="col-sm-3">
+            <label for="cgpaTarget" class="form-label mb-1">Target CGPA</label>
+            <input type="number" step="0.01" min="0" max="10" id="cgpaTarget" class="form-control form-control-sm" placeholder="8.2">
+          </div>
+        </div>
+        <button type="button" id="btnCalcCgpaTarget" class="btn btn-sm btn-outline-primary mt-3">Calculate Needed SGPA</button>
+        <p id="cgpaTargetResult" class="small mb-0 mt-2 text-body-secondary" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnCalcCgpaTarget");
+      var out = document.getElementById("cgpaTargetResult");
+      if (!btn || !out) return;
+      btn.addEventListener("click", function () {
+        var cur = Number(document.getElementById("cgpaCurrent").value || 0);
+        var done = Number(document.getElementById("cgpaDone").value || 0);
+        var left = Number(document.getElementById("cgpaLeft").value || 0);
+        var tgt = Number(document.getElementById("cgpaTarget").value || 0);
+        if (done <= 0 || left <= 0 || tgt <= 0) { out.textContent = "Enter valid semester counts and target CGPA."; return; }
+        var needed = (tgt * (done + left) - cur * done) / left;
+        if (needed > 10) {
+          out.textContent = "Needed average SGPA: " + needed.toFixed(2) + " (above 10.0 — try a lower target or more semesters).";
+        } else if (needed <= 0) {
+          out.textContent = "You have already achieved your target CGPA.";
+        } else {
+          out.textContent = "You need an average SGPA of " + needed.toFixed(2) + " across your next " + left + " semester(s).";
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

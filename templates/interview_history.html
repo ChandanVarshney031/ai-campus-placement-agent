@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
   <title>Mock Interview Performance History – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  {% include "_theme_head.html" %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
@@ -403,6 +404,7 @@
               <th>Date</th>
               <th>Progress</th>
               <th>Avg Score</th>
+              <th>Pace Target</th>
               <th>Technical</th>
               <th>HR</th>
               <th>Behavioral</th>
@@ -413,8 +415,19 @@
           <tbody>
             {% for s in display_sessions %}
             <tr>
-              <td class="fw-semibold text-truncate" style="max-width: 150px;">
-                <i class="fa-solid fa-building text-secondary me-1"></i> {{ s.company_name }}
+              <td class="fw-semibold" style="max-width: 220px;">
+                <div class="text-truncate">
+                  <i class="fa-solid fa-building text-secondary me-1"></i> {{ s.company_name }}
+                </div>
+                <div class="small fw-normal text-muted text-truncate">
+                  <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i>{{ s.target_role or s.job_title or s.role or 'General Role' }}
+                  {% if s.difficulty or s.round_type %}
+                    &bull; {{ s.difficulty or s.round_type }}
+                  {% endif %}
+                  {% if s.session_id or s.id %}
+                    &bull; <span class="font-monospace">#{{ (s.session_id or s.id)|string|truncate(8, true, '') }}</span>
+                  {% endif %}
+                </div>
               </td>
               <td>
                 <span class="badge {{ s.interviewer_style_badge or 'bg-success-subtle text-success border border-success-subtle' }} rounded-pill small">
@@ -428,6 +441,11 @@
               <td>
                 <span class="badge {{ 'bg-success' if s.average_score >= 75 else ('bg-warning text-dark' if s.average_score >= 50 else 'bg-secondary') }} rounded-pill">
                   {{ s.average_score }}/100
+                </span>
+              </td>
+              <td class="small text-muted" data-pace-target-cell>
+                <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill">
+                  Target: {{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}-{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }} WPM
                 </span>
               </td>
               <td class="small">{{ s.technical_score or '-' }}</td>

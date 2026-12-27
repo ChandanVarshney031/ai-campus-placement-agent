@@ -339,12 +339,21 @@ class CohortAnalyticsService:
         grad_year: Optional[int] = None,
         search: Optional[str] = None,
         current_analysis_id: Optional[str] = None,
-        limit: int = 50
+        limit: int = 50,
+        is_admin: bool = False,
+        counter_threshold: Optional[int] = None,
+        counter_granularity: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Prepares the full leaderboard data model including podium (ranks 1-3),
-        summary stats, and candidate highlight.
+        summary stats, and candidate highlight. Group counters use threshold suppression
+        and granularity rounding for non-admin viewers (#2942).
         """
+        from utils.privacy_counter_service import (
+            format_privacy_counter,
+            get_privacy_counter_policy,
+        )
+
         dept_norm = self.normalize_department(department) if department and department.lower() not in ("all", "any") else None
         year_filter = int(grad_year) if grad_year and int(grad_year) > 0 else None
 
@@ -355,10 +364,38 @@ class CohortAnalyticsService:
             limit=limit
         )
 
-        stats = get_cohort_stats(
-            department=dept_norm,
-            grad_year=year_filter
+        stats = dict(
+            get_cohort_stats(
+                department=dept_norm,
+                grad_year=year_filter
+            )
+            or {}
         )
+        total_counter = format_privacy_counter(
+            stats.get("total_students", 0),
+            threshold=counter_threshold,
+            granularity=counter_granularity,
+            is_admin=is_admin,
+        )
+        plat_counter = format_privacy_counter(
+            stats.get("platinum_count", 0),
+            threshold=counter_threshold,
+            granularity=counter_granularity,
+            is_admin=is_admin,
+        )
+        stats["total_students_display"] = total_counter["display"]
+        stats["platinum_count_display"] = plat_counter["display"]
+        stats["privacy_counters"] = {
+            "total_students": total_counter,
+            "platinum_count": plat_counter,
+        }
+        stats["counter_policy"] = get_privacy_counter_policy(
+            threshold=counter_threshold,
+            granularity=counter_granularity,
+        )
+        if not is_admin:
+            stats["total_students"] = total_counter["display"] if total_counter["is_suppressed"] else total_counter["value"]
+            stats["platinum_count"] = plat_counter["display"] if plat_counter["is_suppressed"] else plat_counter["value"]
 
         # Enhance each benchmark record with tier badge styling & current candidate flag
         enhanced = []

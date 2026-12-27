@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Job Description Keyword & ATS Skill-Gap Analyzer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/jd-gap-analyzer" class="btn btn-primary btn-sm">JD Skill-Gap Analyzer</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Job Description (JD) Keyword & ATS Skill-Gap Extractor</h1>
+                <p class="text-muted mb-0">
+                    Compare pasted job description requirements against your resume text to calculate your <strong>ATS
+                        match percentage</strong> and surface missing high-frequency technical keywords.
+                </p>
+            </div>
+            <button type="button" id="btnExportJdGapMd" class="btn btn-outline-primary btn-sm text-nowrap">
+                Download Gap Report (.md)
+            </button>
+        </div>
+
+        <div id="jdGapAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <form id="jdGapForm" class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h2 class="h5 mb-0">1. Paste Job Description & Resume Text</h2>
+            </div>
+            <div class="card-body vstack gap-3">
+                <div class="col-md-5">
+                    <label for="jdTargetRoleInput" class="form-label small fw-semibold">Target Role</label>
+                    <input type="text" id="jdTargetRoleInput" name="target_role" class="form-control form-control-sm"
+                        value="SDE-1 Backend Engineer">
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="jdTextInput" class="form-label small fw-semibold">
+                            Job Description Text (Max {{ max_input_chars }} chars) <span class="text-danger">*</span>
+                        </label>
+                        <textarea id="jdTextInput" name="jd_text" rows="9" maxlength="{{ max_input_chars }}"
+                            class="form-control form-control-sm font-monospace"
+                            required>We are hiring an SDE-1 Backend Engineer with strong Python, SQL, and REST API fundamentals. Experience with FastAPI or Flask, PostgreSQL, Redis caching, Docker, Kubernetes (k8s), and CI/CD pipelines on AWS is preferred. Knowledge of System Design, Data Structures, Algorithms, and pytest unit testing is a strong plus. Strong Python and PostgreSQL debugging skills required.</textarea>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="resumeTextInput" class="form-label small fw-semibold">
+                            Your Resume Text (Max {{ max_input_chars }} chars) <span class="text-danger">*</span>
+                        </label>
+                        <textarea id="resumeTextInput" name="resume_text" rows="9" maxlength="{{ max_input_chars }}"
+                            class="form-control form-control-sm font-monospace"
+                            required>Final-year B.E. Computer Engineering student. Built REST APIs with Python, Flask, FastAPI, and SQLite. Proficient in JavaScript, TypeScript, React, Git, GitHub Actions, Data Structures, Algorithms, and Linux. Deployed full-stack web apps with Docker.</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end">
+                    <button type="submit" id="btnAnalyzeJdGap" class="btn btn-primary">
+                        Analyze ATS Match & Skill Gaps
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Results Area -->
+        <div id="jdGapResultsArea" class="d-none vstack gap-4" aria-live="polite">
+            <div class="row g-3">
+                <div class="col-6 col-md-3">
+                    <div class="card border-primary text-center p-2 h-100">
+                        <div class="small text-uppercase fw-bold text-primary">ATS Match Score</div>
+                        <div id="kpiAtsMatchPct" class="h4 fw-bold text-primary font-monospace mb-0">0%</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-success text-center p-2 h-100">
+                        <div class="small text-uppercase fw-bold text-success">Matched Skills</div>
+                        <div id="kpiMatchedSkills" class="h4 fw-bold text-success font-monospace mb-0">0/0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-danger text-center p-2 h-100">
+                        <div class="small text-uppercase fw-bold text-danger">Missing Keywords</div>
+                        <div id="kpiMissingSkills" class="h4 fw-bold text-danger font-monospace mb-0">0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-warning text-center p-2 h-100">
+                        <div class="small text-uppercase fw-bold text-warning-emphasis">High Priority Gaps</div>
+                        <div id="kpiHighPriorityGaps" class="h4 fw-bold text-warning-emphasis font-monospace mb-0">0
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="jdGapVerdictBanner" class="alert mb-0"></div>
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <section class="card shadow-sm h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h2 class="h6 mb-0 fw-bold">2. Missing Technical Keywords (Sorted by JD Frequency)</h2>
+                            <button type="button" id="btnCopyMissingKeywords"
+                                class="btn btn-outline-secondary btn-sm py-0 px-2">
+                                Copy Missing List
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Priority</th>
+                                            <th>Missing Keyword</th>
+                                            <th>Domain</th>
+                                            <th class="text-end">JD Mentions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="missingSkillsTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="col-lg-5 vstack gap-3">
+                    <section class="card shadow-sm">
+                        <div class="card-header">
+                            <h2 class="h6 mb-0 fw-bold">3. Domain Coverage Breakdown</h2>
+                        </div>
+                        <div class="card-body vstack gap-2 small" id="categoryCoverageBody"></div>
+                    </section>
+
+                    <section class="card shadow-sm">
+                        <div class="card-header">
+                            <h2 class="h6 mb-0 fw-bold">4. Matched Keywords on Resume</h2>
+                        </div>
+                        <div class="card-body d-flex flex-wrap gap-1" id="matchedSkillsPills"></div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const form = document.getElementById("jdGapForm");
+            const alertBanner = document.getElementById("jdGapAlertBanner");
+            const resultsArea = document.getElementById("jdGapResultsArea");
+            const exportBtn = document.getElementById("btnExportJdGapMd");
+            const copyMissingBtn = document.getElementById("btnCopyMissingKeywords");
+            let lastMissingNames = [];
+
+            function getCsrfToken() {
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                return meta ? meta.getAttribute("content") : "";
+            }
+
+            function escapeHtml(val) {
+                const div = document.createElement("div");
+                div.textContent = val == null ? "" : String(val);
+                return div.innerHTML;
+            }
+
+            function showBanner(type, message) {
+                alertBanner.className = `alert alert-${type}`;
+                alertBanner.textContent = message;
+            }
+
+            function collectPayload() {
+                return {
+                    target_role: document.getElementById("jdTargetRoleInput").value,
+                    jd_text: document.getElementById("jdTextInput").value,
+                    resume_text: document.getElementById("resumeTextInput").value,
+                };
+            }
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const resp = await fetch("/api/jd-gap/analyze", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(collectPayload()),
+                });
+                const data = await resp.json();
+
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Unable to analyze JD and resume text.");
+                    return;
+                }
+
+                alertBanner.classList.add("d-none");
+                const rep = data.report;
+                const s = rep.summary;
+                resultsArea.classList.remove("d-none");
+
+                document.getElementById("kpiAtsMatchPct").textContent = `${s.ats_match_pct}%`;
+                document.getElementById("kpiMatchedSkills").textContent = `${s.matched_count}/${s.jd_unique_skills}`;
+                document.getElementById("kpiMissingSkills").textContent = String(s.missing_count);
+                document.getElementById("kpiHighPriorityGaps").textContent = String(s.high_priority_missing_count);
+
+                const verdictBanner = document.getElementById("jdGapVerdictBanner");
+                verdictBanner.className = `alert mb-0 ${s.ats_match_pct >= 80 ? "alert-success" : s.ats_match_pct >= 55 ? "alert-warning" : "alert-danger"
+                    }`;
+                verdictBanner.textContent = `${s.verdict} — Unique keyword coverage: ${s.unique_match_pct}% | Frequency-weighted coverage: ${s.weighted_match_pct}%.`;
+
+                const missing = rep.missing_skills || [];
+                lastMissingNames = missing.map((m) => m.display_name);
+                const missingBody = document.getElementById("missingSkillsTableBody");
+                if (!missing.length) {
+                    missingBody.innerHTML =
+                        '<tr><td colspan="4" class="text-center text-success fw-semibold py-3">Zero missing technical keywords!</td></tr>';
+                } else {
+                    missingBody.innerHTML = missing
+                        .map(
+                            (m) => `
+              <tr>
+                <td><span class="badge ${m.priority === "HIGH" ? "bg-danger" : "bg-warning text-dark"}">${escapeHtml(m.priority)}</span></td>
+                <td class="fw-semibold font-monospace">${escapeHtml(m.display_name)}</td>
+                <td class="text-muted">${escapeHtml(m.category)}</td>
+                <td class="text-end font-monospace">${m.jd_frequency}x</td>
+              </tr>`
+                        )
+                        .join("");
+                }
+
+                document.getElementById("categoryCoverageBody").innerHTML = (rep.category_breakdown || [])
+                    .map(
+                        (c) => `
+            <div>
+              <div class="d-flex justify-content-between mb-1">
+                <span class="fw-semibold">${escapeHtml(c.category)}</span>
+                <span class="font-monospace">${c.matched}/${c.total_in_jd} (${c.coverage_pct}%)</span>
+              </div>
+              <div class="progress" style="height: 8px;">
+                <div class="progress-bar ${c.coverage_pct >= 75 ? "bg-success" : c.coverage_pct >= 40 ? "bg-warning" : "bg-danger"}" style="width: ${c.coverage_pct}%;"></div>
+              </div>
+            </div>`
+                    )
+                    .join("");
+
+                document.getElementById("matchedSkillsPills").innerHTML = (rep.matched_skills || [])
+                    .map(
+                        (m) =>
+                            `<span class="badge bg-success-subtle text-success-emphasis border border-success font-monospace">${escapeHtml(m.display_name)} (${m.resume_frequency}x)</span>`
+                    )
+                    .join("");
+            });
+
+            copyMissingBtn.addEventListener("click", async () => {
+                if (!lastMissingNames.length) return;
+                const text = lastMissingNames.join(", ");
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                }
+                const orig = copyMissingBtn.textContent;
+                copyMissingBtn.textContent = "Copied!";
+                setTimeout(() => { copyMissingBtn.textContent = orig; }, 1400);
+            });
+
+            exportBtn.addEventListener("click", async () => {
+                const resp = await fetch("/api/jd-gap/export.md", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(collectPayload()),
+                });
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    showBanner("danger", err.message || "Fill in both Job Description and Resume text before exporting.");
+                    return;
+                }
+                const blob = await resp.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "JD_Resume_Gap_Report.md";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            });
+
+            form.dispatchEvent(new Event("submit"));
+        });
+    </script>
+</body>
+
+</html>

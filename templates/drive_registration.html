@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+{% block title %}Campus Drive Registration – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-clipboard-list me-1" aria-hidden="true"></i>Campus Drive Registration &bull; Live Eligibility &amp; Roster
+      </span>
+      <h1 class="h2 fw-bold mb-1">Campus Drive Registration</h1>
+      <p class="text-muted mb-0">
+        Check your eligibility against drive criteria, register or withdraw before the deadline, and let coordinators monitor live participation.
+      </p>
+    </div>
+    {% if is_coordinator %}
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/intervention-queue" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-user-clock me-1" aria-hidden="true"></i>Intervention Queue
+      </a>
+      <a href="/admin/batch-analytics" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-chart-pie me-1" aria-hidden="true"></i>Batch Analytics
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div id="driveRegAlert" class="alert d-none" role="alert"></div>
+
+  <!-- Student Eligibility Quick Context -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="profileCheckHeading">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0" id="profileCheckHeading">
+        <i class="fa-solid fa-id-card text-primary me-2" aria-hidden="true"></i>Academic Eligibility Details (for Quick Verification)
+      </h2>
+      <span class="badge bg-light text-dark border">Student: {{ student_id }}</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label for="stuNameInput" class="form-label small fw-semibold">Full Name</label>
+          <input type="text" id="stuNameInput" class="form-control form-control-sm" placeholder="e.g., Priya Nair">
+        </div>
+        <div class="col-md-2">
+          <label for="stuRollInput" class="form-label small fw-semibold">Roll Number</label>
+          <input type="text" id="stuRollInput" class="form-control form-control-sm" placeholder="e.g., 22CSE018">
+        </div>
+        <div class="col-md-2">
+          <label for="stuDeptInput" class="form-label small fw-semibold">Branch / Dept</label>
+          <input type="text" id="stuDeptInput" class="form-control form-control-sm" placeholder="CSE, IT, ECE">
+        </div>
+        <div class="col-md-2">
+          <label for="stuYearInput" class="form-label small fw-semibold">Grad Year</label>
+          <input type="number" id="stuYearInput" class="form-control form-control-sm" placeholder="2026">
+        </div>
+        <div class="col-md-1">
+          <label for="stuCgpaInput" class="form-label small fw-semibold">CGPA</label>
+          <input type="number" step="0.01" min="0" max="10" id="stuCgpaInput" class="form-control form-control-sm" placeholder="8.2">
+        </div>
+        <div class="col-md-1">
+          <label for="stuBacklogsInput" class="form-label small fw-semibold">Backlogs</label>
+          <input type="number" min="0" id="stuBacklogsInput" class="form-control form-control-sm" value="0">
+        </div>
+        <div class="col-md-1">
+          <button type="button" id="btnRefreshEligibility" class="btn btn-outline-primary btn-sm w-100">Check</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Drives List -->
+  <section class="mb-4" aria-labelledby="drivesListHeading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h5 fw-bold mb-0" id="drivesListHeading">Open &amp; Upcoming Campus Drives</h2>
+      <button type="button" id="btnReloadDrives" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Refresh
+      </button>
+    </div>
+    <div id="drivesCardContainer" class="row g-3">
+      {% for d in drives %}
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm rounded-4 h-100">
+          <div class="card-body d-flex flex-column gap-2">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <h3 class="h5 fw-bold mb-0">{{ d.company_name }}</h3>
+                <div class="text-muted small">{{ d.role_title }} &bull; Drive Date: {{ d.drive_date }}</div>
+              </div>
+              <span class="badge {% if d.effective_open %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                {% if d.effective_open %}Open{% elif d.deadline_passed %}Closed (Deadline Passed){% else %}Closed{% endif %}
+              </span>
+            </div>
+            <div class="small text-muted">
+              Deadline (UTC): <strong>{{ d.registration_deadline }}</strong> &bull; Registered: <strong class="live-reg-count" data-drive-id="{{ d.id }}">{{ d.registered_count }}</strong>
+            </div>
+            <div class="small">
+              Criteria:
+              {% if d.min_cgpa is not none %}CGPA &ge; {{ d.min_cgpa }}{% else %}Any CGPA{% endif %}
+              &bull; Depts: {{ d.allowed_departments|join(', ') if d.allowed_departments else 'All' }}
+              {% if d.allowed_grad_year %}&bull; Batch {{ d.allowed_grad_year }}{% endif %}
+              {% if d.max_backlogs is not none %}&bull; Max Backlogs: {{ d.max_backlogs }}{% endif %}
+            </div>
+            {% if not d.eligibility.eligible %}
+            <div class="alert alert-warning py-2 px-3 small mb-0">
+              <strong>Not eligible:</strong> {{ d.eligibility.reasons|join(' ') }}
+            </div>
+            {% endif %}
+            <div class="mt-auto pt-2 d-flex flex-wrap gap-2">
+              {% if d.my_registration.status == 'registered' %}
+                <span class="badge bg-primary-subtle text-primary align-self-center">Registered</span>
+                {% if d.can_withdraw %}
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-pill btn-withdraw-drive" data-drive-id="{{ d.id }}">Withdraw</button>
+                {% endif %}
+              {% elif d.can_register %}
+                <button type="button" class="btn btn-primary btn-sm rounded-pill btn-register-drive" data-drive-id="{{ d.id }}">Register</button>
+              {% else %}
+                <button type="button" class="btn btn-secondary btn-sm rounded-pill" disabled>Registration Unavailable</button>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+      {% else %}
+      <div class="col-12"><div class="alert alert-light border">No campus drives have been published yet.</div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if is_coordinator %}
+  <!-- Coordinator Control & Live Roster -->
+  <div class="row g-4 pt-2 border-top">
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="openDriveHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="openDriveHeading">
+            <i class="fa-solid fa-plus-circle text-primary me-2" aria-hidden="true"></i>Open Drive Registration (Coordinator)
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="openDriveForm" class="d-flex flex-column gap-2">
+            <div>
+              <label for="coordCompanyInput" class="form-label small fw-semibold">Company Name <span class="text-danger">*</span></label>
+              <input type="text" id="coordCompanyInput" class="form-control form-control-sm" required placeholder="e.g., Zoho Corp">
+            </div>
+            <div>
+              <label for="coordRoleInput" class="form-label small fw-semibold">Role Title <span class="text-danger">*</span></label>
+              <input type="text" id="coordRoleInput" class="form-control form-control-sm" required placeholder="Software Developer">
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label for="coordDriveDateInput" class="form-label small fw-semibold">Drive Date <span class="text-danger">*</span></label>
+                <input type="date" id="coordDriveDateInput" class="form-control form-control-sm" required>
+              </div>
+              <div class="col-6">
+                <label for="coordDeadlineInput" class="form-label small fw-semibold">Registration Deadline (UTC) <span class="text-danger">*</span></label>
+                <input type="datetime-local" id="coordDeadlineInput" class="form-control form-control-sm" required>
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-4">
+                <label for="coordMinCgpaInput" class="form-label small fw-semibold">Min CGPA</label>
+                <input type="number" step="0.1" min="0" max="10" id="coordMinCgpaInput" class="form-control form-control-sm" placeholder="7.5">
+              </div>
+              <div class="col-4">
+                <label for="coordGradYearInput" class="form-label small fw-semibold">Grad Year</label>
+                <input type="number" id="coordGradYearInput" class="form-control form-control-sm" placeholder="2026">
+              </div>
+              <div class="col-4">
+                <label for="coordMaxBacklogsInput" class="form-label small fw-semibold">Max Backlogs</label>
+                <input type="number" min="0" id="coordMaxBacklogsInput" class="form-control form-control-sm" placeholder="0">
+              </div>
+            </div>
+            <div>
+              <label for="coordDeptsInput" class="form-label small fw-semibold">Allowed Branches (comma separated)</label>
+              <input type="text" id="coordDeptsInput" class="form-control form-control-sm" placeholder="CSE, IT, ECE">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm rounded-pill mt-2">Open Registration</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="liveRosterHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h5 fw-bold mb-0" id="liveRosterHeading">
+              <i class="fa-solid fa-users text-primary me-2" aria-hidden="true"></i>Live Coordinator Participant Roster
+            </h2>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <label for="rosterDriveSelect" class="visually-hidden">Select drive for live roster</label>
+            <select id="rosterDriveSelect" class="form-select form-select-sm">
+              {% for d in drives %}
+              <option value="{{ d.id }}">{{ d.company_name }} &mdash; {{ d.role_title }}</option>
+              {% endfor %}
+            </select>
+            <span class="badge bg-success text-white" id="liveRosterCountBadge">0 registered</span>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Roll No.</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Dept</th>
+                  <th scope="col">CGPA</th>
+                  <th scope="col">Registered At (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="liveParticipantsBody">
+                <tr><td colspan="5" class="text-muted p-3">Select a drive to view live participants.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="p-3 border-top bg-light-subtle">
+            <h3 class="h6 fw-bold mb-2">Withdrawals (with Timestamp)</h3>
+            <ul id="liveWithdrawalsList" class="list-unstyled small mb-0 text-muted">
+              <li>No withdrawals recorded.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  var alertBox = document.getElementById("driveRegAlert");
+  var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var isCoordinator = {{ 'true' if is_coordinator else 'false' }};
+
+  function showAlert(msg, kind) {
+    if (!alertBox) return;
+    alertBox.className = "alert alert-" + (kind || "info");
+    alertBox.textContent = msg;
+    alertBox.classList.remove("d-none");
+  }
+
+  function getProfilePayload() {
+    var payload = {};
+    var fullName = document.getElementById("stuNameInput").value.trim();
+    var rollNumber = document.getElementById("stuRollInput").value.trim();
+    var department = document.getElementById("stuDeptInput").value.trim();
+    var gradYear = document.getElementById("stuYearInput").value.trim();
+    var cgpa = document.getElementById("stuCgpaInput").value.trim();
+    var backlogs = document.getElementById("stuBacklogsInput").value.trim();
+    if (fullName) payload.full_name = fullName;
+    if (rollNumber) payload.roll_number = rollNumber;
+    if (department) payload.department = department;
+    if (gradYear) payload.grad_year = Number(gradYear);
+    if (cgpa) payload.cgpa = Number(cgpa);
+    if (backlogs !== "") payload.active_backlogs = Number(backlogs);
+    return payload;
+  }
+
+  function renderDrives(drives) {
+    var container = document.getElementById("drivesCardContainer");
+    if (!container) return;
+    container.innerHTML = "";
+    if (!drives || !drives.length) {
+      container.innerHTML = '<div class="col-12"><div class="alert alert-light border">No campus drives available.</div></div>';
+      return;
+    }
+    drives.forEach(function (d) {
+      var col = document.createElement("div");
+      col.className = "col-lg-6";
+      var badgeClass = d.effective_open ? "bg-success-subtle text-success border border-success-subtle" : "bg-secondary-subtle text-secondary";
+      var statusText = d.effective_open ? "Open" : (d.deadline_passed ? "Closed (Deadline Passed)" : "Closed");
+      var criteriaParts = [];
+      criteriaParts.push(d.min_cgpa !== null && d.min_cgpa !== undefined ? "CGPA >= " + d.min_cgpa : "Any CGPA");
+      criteriaParts.push("Depts: " + (d.allowed_departments && d.allowed_departments.length ? d.allowed_departments.join(", ") : "All"));
+      if (d.allowed_grad_year) criteriaParts.push("Batch " + d.allowed_grad_year);
+      if (d.max_backlogs !== null && d.max_backlogs !== undefined) criteriaParts.push("Max Backlogs: " + d.max_backlogs);
+
+      var card = document.createElement("article");
+      card.className = "card border-0 shadow-sm rounded-4 h-100";
+      var body = document.createElement("div");
+      body.className = "card-body d-flex flex-column gap-2";
+
+      var header = document.createElement("div");
+      header.className = "d-flex justify-content-between align-items-start gap-2";
+      header.innerHTML = '<div><h3 class="h5 fw-bold mb-0"></h3><div class="text-muted small"></div></div><span class="badge"></span>';
+      header.querySelector("h3").textContent = d.company_name;
+      header.querySelector(".text-muted").textContent = d.role_title + " • Drive Date: " + d.drive_date;
+      var badge = header.querySelector(".badge");
+      badge.className = "badge " + badgeClass;
+      badge.textContent = statusText;
+      body.appendChild(header);
+
+      var meta = document.createElement("div");
+      meta.className = "small text-muted";
+      meta.textContent = "Deadline (UTC): " + d.registration_deadline + " • Registered: " + d.registered_count;
+      body.appendChild(meta);
+
+      var crit = document.createElement("div");
+      crit.className = "small";
+      crit.textContent = "Criteria: " + criteriaParts.join(" • ");
+      body.appendChild(crit);
+
+      if (d.eligibility && !d.eligibility.eligible) {
+        var warn = document.createElement("div");
+        warn.className = "alert alert-warning py-2 px-3 small mb-0";
+        warn.textContent = "Not eligible: " + (d.eligibility.reasons || []).join(" ");
+        body.appendChild(warn);
+      }
+
+      var actions = document.createElement("div");
+      actions.className = "mt-auto pt-2 d-flex flex-wrap gap-2";
+      if (d.my_registration && d.my_registration.status === "registered") {
+        var regBadge = document.createElement("span");
+        regBadge.className = "badge bg-primary-subtle text-primary align-self-center";
+        regBadge.textContent = "Registered";
+        actions.appendChild(regBadge);
+        if (d.can_withdraw) {
+          var wBtn = document.createElement("button");
+          wBtn.type = "button";
+          wBtn.className = "btn btn-outline-danger btn-sm rounded-pill btn-withdraw-drive";
+          wBtn.dataset.driveId = d.id;
+          wBtn.textContent = "Withdraw";
+          actions.appendChild(wBtn);
+        }
+      } else if (d.can_register) {
+        var rBtn = document.createElement("button");
+        rBtn.type = "button";
+        rBtn.className = "btn btn-primary btn-sm rounded-pill btn-register-drive";
+        rBtn.dataset.driveId = d.id;
+        rBtn.textContent = "Register";
+        actions.appendChild(rBtn);
+      } else {
+        var disBtn = document.createElement("button");
+        disBtn.type = "button";
+        disBtn.className = "btn btn-secondary btn-sm rounded-pill";
+        disBtn.disabled = true;
+        disBtn.textContent = "Registration Unavailable";
+        actions.appendChild(disBtn);
+      }
+      body.appendChild(actions);
+      card.appendChild(body);
+      col.appendChild(card);
+      container.appendChild(col);
+    });
+  }
+
+  async function refreshDrives() {
+    var prof = getProfilePayload();
+    var params = new URLSearchParams();
+    Object.keys(prof).forEach(function (k) {
+      params.set(k, String(prof[k]));
+    });
+    var resp = await fetch("/api/drive-registration/drives?" + params.toString());
+    if (!resp.ok) return;
+    var data = await resp.json();
+    renderDrives(data.drives || []);
+  }
+
+  async function refreshCoordinatorRoster() {
+    if (!isCoordinator) return;
+    var sel = document.getElementById("rosterDriveSelect");
+    if (!sel || !sel.value) return;
+    var resp = await fetch("/api/admin/drive-registration/drives/" + encodeURIComponent(sel.value) + "/participants");
+    if (!resp.ok) return;
+    var data = await resp.json();
+    var badge = document.getElementById("liveRosterCountBadge");
+    if (badge) badge.textContent = String(data.registered_count || 0) + " registered";
+
+    var tbody = document.getElementById("liveParticipantsBody");
+    if (tbody) {
+      tbody.innerHTML = "";
+      var participants = data.participants || [];
+      if (!participants.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-muted p-3">No students currently registered.</td></tr>';
+      } else {
+        participants.forEach(function (p) {
+          var tr = document.createElement("tr");
+          [p.roll_number || p.student_id, p.full_name, p.department || "-", p.cgpa !== null && p.cgpa !== undefined ? p.cgpa : "-", p.registered_at || "-"].forEach(function (val) {
+            var td = document.createElement("td");
+            td.textContent = String(val);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    var wList = document.getElementById("liveWithdrawalsList");
+    if (wList) {
+      wList.innerHTML = "";
+      var withdrawals = data.withdrawals || [];
+      if (!withdrawals.length) {
+        wList.innerHTML = "<li>No withdrawals recorded.</li>";
+      } else {
+        withdrawals.forEach(function (w) {
+          var li = document.createElement("li");
+          li.textContent = (w.full_name || w.student_id) + " withdrew at " + w.withdrawn_at + (w.withdrawal_reason ? " (" + w.withdrawal_reason + ")" : "");
+          wList.appendChild(li);
+        });
+      }
+    }
+  }
+
+  document.addEventListener("click", async function (evt) {
+    var regBtn = evt.target.closest(".btn-register-drive");
+    if (regBtn) {
+      var driveId = regBtn.dataset.driveId;
+      var resp = await fetch("/api/drive-registration/drives/" + encodeURIComponent(driveId) + "/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify(getProfilePayload())
+      });
+      var data = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) {
+        showAlert(data.error || "Registration rejected.", "warning");
+      } else {
+        showAlert("Registered successfully for " + data.drive.company_name + ".", "success");
+      }
+      await refreshDrives();
+      await refreshCoordinatorRoster();
+      return;
+    }
+
+    var wBtn = evt.target.closest(".btn-withdraw-drive");
+    if (wBtn) {
+      var wDriveId = wBtn.dataset.driveId;
+      var wResp = await fetch("/api/drive-registration/drives/" + encodeURIComponent(wDriveId) + "/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ reason: "Withdrawn by student via portal" })
+      });
+      var wData = await wResp.json().catch(function () { return {}; });
+      if (!wResp.ok) {
+        showAlert(wData.error || "Unable to withdraw.", "danger");
+      } else {
+        showAlert("Withdrawal recorded at " + wData.registration.withdrawn_at + ".", "info");
+      }
+      await refreshDrives();
+      await refreshCoordinatorRoster();
+    }
+  });
+
+  document.getElementById("btnRefreshEligibility").addEventListener("click", refreshDrives);
+  document.getElementById("btnReloadDrives").addEventListener("click", refreshDrives);
+
+  if (isCoordinator) {
+    var rosterSel = document.getElementById("rosterDriveSelect");
+    if (rosterSel) {
+      rosterSel.addEventListener("change", refreshCoordinatorRoster);
+    }
+    var openForm = document.getElementById("openDriveForm");
+    if (openForm) {
+      openForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        var deadlineRaw = document.getElementById("coordDeadlineInput").value;
+        var deadlineIso = deadlineRaw ? new Date(deadlineRaw).toISOString() : "";
+        var resp = await fetch("/api/admin/drive-registration/drives", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            company_name: document.getElementById("coordCompanyInput").value,
+            role_title: document.getElementById("coordRoleInput").value,
+            drive_date: document.getElementById("coordDriveDateInput").value,
+            registration_deadline: deadlineIso,
+            min_cgpa: document.getElementById("coordMinCgpaInput").value || null,
+            allowed_grad_year: document.getElementById("coordGradYearInput").value || null,
+            max_backlogs: document.getElementById("coordMaxBacklogsInput").value || null,
+            allowed_departments: document.getElementById("coordDeptsInput").value
+          })
+        });
+        var data = await resp.json().catch(function () { return {}; });
+        if (!resp.ok) {
+          showAlert(data.error || "Failed to open drive.", "danger");
+          return;
+        }
+        if (rosterSel) {
+          var opt = document.createElement("option");
+          opt.value = data.drive.id;
+          opt.textContent = data.drive.company_name + " — " + data.drive.role_title;
+          rosterSel.appendChild(opt);
+          rosterSel.value = data.drive.id;
+        }
+        showAlert("Drive registration opened.", "success");
+        await refreshDrives();
+        await refreshCoordinatorRoster();
+      });
+    }
+    refreshCoordinatorRoster();
+    setInterval(refreshCoordinatorRoster, 10000);
+  }
+})();
+</script>
+{% endblock %}

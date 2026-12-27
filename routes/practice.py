@@ -85,7 +85,10 @@ def extempore_practice_view():
     student_id = flask_session.get("user_id") or "default_student"
     selected_category = (request.args.get("category") or "").strip()
     catalog = get_topics_catalog_summary(category=selected_category or None)
-    initial_topic = get_random_extempore_topic(category=selected_category or None)
+    initial_topic = get_random_extempore_topic(
+        category=selected_category or None,
+        student_id=str(student_id),
+    )
     attempts = list_extempore_attempts(student_id=str(student_id), limit=20)
     return render_template(
         "extempore_practice.html",
@@ -112,8 +115,13 @@ def api_extempore_random_topic():
 
     category = (request.args.get("category") or "").strip() or None
     exclude_id = (request.args.get("exclude_id") or "").strip() or None
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
     try:
-        topic = get_random_extempore_topic(category=category, exclude_id=exclude_id)
+        topic = get_random_extempore_topic(
+            category=category,
+            exclude_id=exclude_id,
+            student_id=str(student_id) if student_id else None,
+        )
         return jsonify({"success": True, "topic": topic}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404

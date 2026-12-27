@@ -788,9 +788,87 @@ def validate_company_file(
             remedy=f"Remove or rename the duplicate '{raw_key}' entry so all object keys are unique.",
         )
 
+def _normalize_company_identifier(name: str) -> str:
+    """Normalizes a company name or alias into a canonical alphanumeric identifier."""
+    return re.sub(r"[^a-z0-9]+", "", (name or "").strip().lower())
+
+
+def detect_duplicate_identifiers_and_aliases(
+    data: Dict[str, Any],
+    result: Any,
+) -> None:
+    """
+    Detects duplicate normalized company identifiers and conflicting aliases
+    within a company dataset, recording actionable errors with exact context.
+    """
+    if not isinstance(data, dict):
+        return
+
+    seen_identifiers: Dict[str, str] = {}
+    seen_aliases: Dict[str, str] = {}
+
+    for comp_key, entry in data.items():
+        if str(comp_key).startswith("$") or not isinstance(entry, dict):
+            continue
+        norm_id = _normalize_company_identifier(str(comp_key))
+        if norm_id:
+            if norm_id in seen_identifiers and seen_identifiers[norm_id] != str(comp_key):
+                result.add_error(
+                    company=str(comp_key),
+                    field="company_name",
+                    error_type="duplicate_company",
+                    message=(
+                        f"Company identifier '{comp_key}' conflicts with existing entry "
+                        f"'{seen_identifiers[norm_id]}' (normalized ID: '{norm_id}')."
+                    ),
+                    received_value=comp_key,
+                    remedy="Merge the duplicate entries or use a distinct canonical company identifier.",
+                )
+            else:
+                seen_identifiers[norm_id] = str(comp_key)
+
+        aliases = entry.get("aliases")
+        if isinstance(aliases, list):
+            for alias in aliases:
+                if not isinstance(alias, str) or not alias.strip():
+                    continue
+                norm_alias = _normalize_company_identifier(alias)
+                if not norm_alias:
+                    continue
+                if norm_alias in seen_identifiers and seen_identifiers[norm_alias] != str(comp_key):
+                    result.add_error(
+                        company=str(comp_key),
+                        field="aliases",
+                        error_type="duplicate_company",
+                        message=(
+                            f"Alias '{alias}' on '{comp_key}' conflicts with canonical company "
+                            f"'{seen_identifiers[norm_alias]}'."
+                        ),
+                        received_value=alias,
+                        remedy="Remove or rename the conflicting alias so company resolution is unambiguous.",
+                    )
+                elif norm_alias in seen_aliases and seen_aliases[norm_alias] != str(comp_key):
+                    result.add_error(
+                        company=str(comp_key),
+                        field="aliases",
+                        error_type="duplicate_company",
+                        message=(
+                            f"Alias '{alias}' on '{comp_key}' is already claimed by "
+                            f"'{seen_aliases[norm_alias]}'."
+                        ),
+                        received_value=alias,
+                        remedy="Ensure each alias maps to at most one company entry.",
+                    )
+                else:
+                    seen_aliases[norm_alias] = str(comp_key)
+
+
     # 2. Determine Schema Type
     schema_type = detect_schema_type(data)
     result.schema_type = schema_type
+
+    if schema_type != "single_company":
+        detect_duplicate_identifiers_and_aliases(data, result)
 
     if schema_type == "single_company":
         result.company_count = 1

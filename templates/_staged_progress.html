@@ -1,0 +1,59 @@
+{# Reusable staged progress bar and non-JS static note component (#2944) #}
+
+{% macro render_staged_progress_bar(bar_id="analysisStagesBar") %}
+<ol class="staged-progress-bar list-unstyled d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap ps-0" id="{{ bar_id }}" aria-label="Analysis stages">
+  <li class="d-inline-flex align-items-center">
+    <span class="badge rounded-pill bg-primary text-white px-3 py-1 staged-pill"
+          data-ordered-stage="reading_file"
+          data-stage-pill="extracting"
+          data-stage-state="active"
+          aria-current="step">Reading file</span>
+  </li>
+  <li class="text-muted small" aria-hidden="true">
+    <i class="fa-solid fa-chevron-right"></i>
+  </li>
+  <li class="d-inline-flex align-items-center">
+    <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+          data-ordered-stage="checking_structure"
+          data-stage-state="pending">Checking structure</span>
+  </li>
+  <li class="text-muted small" aria-hidden="true">
+    <i class="fa-solid fa-chevron-right"></i>
+  </li>
+  <li class="d-inline-flex align-items-center">
+    <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+          data-ordered-stage="analysing_ai"
+          data-stage-pill="analysing"
+          data-stage-state="pending">Analysing with AI</span>
+  </li>
+  <li class="text-muted small" aria-hidden="true">
+    <i class="fa-solid fa-chevron-right"></i>
+  </li>
+  <li class="d-inline-flex align-items-center">
+    <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+          data-ordered-stage="building_report"
+          data-stage-pill="building report"
+          data-stage-state="pending">Building report</span>
+  </li>
+</ol>
+{% endmacro %}
+
+{% macro render_nojs_analysis_note(note_id="analysisNoJsNote") %}
+<noscript>
+  <div class="alert alert-info border-info-subtle rounded-3 mt-3 text-start" role="status" aria-live="polite" id="{{ note_id }}">
+    <p class="fw-semibold mb-1">
+      <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+      Placement analysis typically takes 10 to 30 seconds
+    </p>
+    <p class="small mb-2">
+      JavaScript is turned off, so live step progress cannot be updated while your request runs. After you submit, please wait once for your report page to load rather than clicking again.
+    </p>
+    <ol class="small mb-0 ps-3">
+      <li>Reading file</li>
+      <li>Checking structure</li>
+      <li>Analysing with AI</li>
+      <li>Building report</li>
+    </ol>
+  </div>
+</noscript>
+{% endmacro %}

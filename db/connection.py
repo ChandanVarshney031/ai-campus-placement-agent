@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import logging
 import os
 import sqlite3
-from typing import Any, Generator, Optional
+from typing import Any, Generator, List, Optional
 
 import config
 from utils.persistent_db import (
@@ -32,6 +32,133 @@ from utils.persistent_db import (
 )
 
 logger = logging.getLogger(__name__)
+
+_UNSET = object()
+_TRACKED_CONNECTIONS_ATTR = "_managed_db_connections"
+
+
+def _active_flask_globals() -> Optional[Any]:
+    """Return ``flask.g`` when executing inside an active Flask app/request context."""
+    try:
+        import flask
+
+        has_app_ctx = getattr(flask, "has_app_context", None)
+        if callable(has_app_ctx) and has_app_ctx():
+            return getattr(flask, "g", None)
+    except Exception:
+        pass
+    return None
+
+
+def track_connection(conn: Any) -> Any:
+    """Register a connection with the active Flask app context for teardown cleanup."""
+    if conn is None:
+        return conn
+    g_obj = _active_flask_globals()
+    if g_obj is None:
+        return conn
+    tracked = getattr(g_obj, _TRACKED_CONNECTIONS_ATTR, None)
+    if tracked is None:
+        tracked = []
+        setattr(g_obj, _TRACKED_CONNECTIONS_ATTR, tracked)
+    if not any(existing is conn for existing in tracked):
+        tracked.append(conn)
+    return conn
+
+
+def get_tracked_request_connections() -> List[Any]:
+    """Return a copy of connections tracked in the active Flask app context."""
+    g_obj = _active_flask_globals()
+    if g_obj is None:
+        return []
+    tracked = getattr(g_obj, _TRACKED_CONNECTIONS_ATTR, None)
+    return list(tracked) if tracked else []
+
+
+def close_request_connections(exception: Optional[BaseException] = None) -> int:
+    """Roll back (on error) and close all connections opened during the request context."""
+    g_obj = _active_flask_globals()
+    if g_obj is None:
+        return 0
+    tracked = getattr(g_obj, _TRACKED_CONNECTIONS_ATTR, None)
+    if not tracked:
+        return 0
+    setattr(g_obj, _TRACKED_CONNECTIONS_ATTR, [])
+    closed_count = 0
+    for conn in reversed(tracked):
+        if exception is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        try:
+            conn.close()
+            closed_count += 1
+        except Exception:
+            pass
+    return closed_count
+
+
+def open_sqlite_connection(
+    database: Any,
+    *,
+    timeout: Optional[float] = None,
+    factory: Optional[Any] = None,
+    uri: bool = False,
+    check_same_thread: bool = True,
+    isolation_level: Any = _UNSET,
+    row_factory: Any = _UNSET,
+    busy_timeout_ms: Optional[int] = None,
+    wal_mode: bool = False,
+    synchronous_normal: bool = False,
+    track_request: bool = True,
+    ensure_parent_dir: bool = False,
+) -> sqlite3.Connection:
+    """Open a SQLite connection via one centralized helper with FK enforcement and teardown tracking."""
+    target = os.fspath(database) if isinstance(database, os.PathLike) else database
+    if ensure_parent_dir and not uri and str(target) != ":memory:":
+        parent_dir = os.path.dirname(os.path.abspath(str(target)))
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+
+    resolved_busy_ms = _resolve_sqlite_busy_timeout_ms(busy_timeout_ms)
+    resolved_timeout = (
+        float(timeout)
+        if timeout is not None
+        else max(float(getattr(config, "SQLITE_CONNECTION_TIMEOUT", 10.0)), resolved_busy_ms / 1000.0)
+    )
+
+    connect_kwargs: dict[str, Any] = {"timeout": resolved_timeout}
+    if uri:
+        connect_kwargs["uri"] = True
+    if not check_same_thread:
+        connect_kwargs["check_same_thread"] = False
+    if factory is not None:
+        connect_kwargs["factory"] = factory
+    if isolation_level is not _UNSET:
+        connect_kwargs["isolation_level"] = isolation_level
+
+    conn = sqlite3.connect(target, **connect_kwargs)
+    try:
+        enable_sqlite_foreign_keys(conn)
+        if row_factory is not _UNSET:
+            conn.row_factory = row_factory
+        if busy_timeout_ms is not None:
+            conn.execute("PRAGMA busy_timeout = " + str(int(busy_timeout_ms)))
+        if wal_mode:
+            mode_row = conn.execute("PRAGMA journal_mode").fetchone()
+            current_mode = str(mode_row[0]).lower() if mode_row else ""
+            if current_mode not in ("wal", "memory"):
+                conn.execute("PRAGMA journal_mode = WAL")
+        if synchronous_normal:
+            conn.execute("PRAGMA synchronous = NORMAL")
+    except Exception:
+        conn.close()
+        raise
+
+    if track_request:
+        track_connection(conn)
+    return conn
 
 
 def _resolve_sqlite_busy_timeout_ms(busy_timeout_ms: Optional[int] = None) -> int:
@@ -104,7 +231,7 @@ def create_connection(db_path: Optional[str] = None) -> Any:
             info = validate_database_url(env_url)
             if info["engine"] == "postgres":
                 if is_persistent_database_configured():
-                    return connect_postgres(env_url)
+                    return track_connection(connect_postgres(env_url))
             elif info["engine"] == "sqlite":
                 target_path = info["path"]
         elif db_path is not None:
@@ -118,9 +245,16 @@ def create_connection(db_path: Optional[str] = None) -> Any:
     try:
         try:
             from utils.performance_monitor import MonitoredConnection
-            conn = sqlite3.connect(target_path, timeout=connect_timeout, factory=MonitoredConnection)
+            conn = open_sqlite_connection(
+                target_path,
+                timeout=connect_timeout,
+                factory=MonitoredConnection,
+            )
         except Exception:
-            conn = sqlite3.connect(target_path, timeout=connect_timeout)
+            conn = open_sqlite_connection(
+                target_path,
+                timeout=connect_timeout,
+            )
         return configure_sqlite_connection(conn, busy_timeout_ms=busy_ms)
     except sqlite3.Error as exc:
         raise DatabaseConnectionError(
@@ -159,7 +293,10 @@ def transaction(
             yield cursor
             conn.commit()
         except Exception as e:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except Exception as rollback_err:
+                logger.warning(f"Error rolling back transaction during cleanup: {rollback_err}")
             logger.debug(f"Transaction rolled back due to error: {e}")
             raise e
 
@@ -193,11 +330,13 @@ def connect_service_db(
         return create_connection(None)
 
     target = db_path or default_path or getattr(config, "DATABASE_PATH", "placement_agent.db")
-    if str(target) != ":memory:":
-        os.makedirs(os.path.dirname(os.path.abspath(str(target))), exist_ok=True)
     busy_ms = _resolve_sqlite_busy_timeout_ms()
     connect_timeout = max(float(getattr(config, "SQLITE_CONNECTION_TIMEOUT", 10.0)), busy_ms / 1000.0)
-    conn = sqlite3.connect(target, timeout=connect_timeout)
+    conn = open_sqlite_connection(
+        target,
+        timeout=connect_timeout,
+        ensure_parent_dir=True,
+    )
     return configure_sqlite_connection(conn, busy_timeout_ms=busy_ms)
 
 
@@ -206,6 +345,10 @@ __all__ = [
     "DatabaseConnectionError",
     "configure_sqlite_connection",
     "enable_sqlite_foreign_keys",
+    "track_connection",
+    "get_tracked_request_connections",
+    "close_request_connections",
+    "open_sqlite_connection",
     "connect_service_db",
     "create_connection",
     "get_connection",

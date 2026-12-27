@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Question Difficulty Disagreements (Moderator) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Question Difficulty Disagreements</h1>
+      <p class="text-muted small mb-0">
+        Inspect questions where students strongly split between <strong>Too Easy</strong> and <strong>Too Hard</strong>—often a sign of ambiguous wording or mislabeled difficulty.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/moderation" class="btn btn-outline-secondary btn-sm">Moderation Queue</a>
+      <a href="/admin/question-disagreements{% if not show_all %}?show=all{% endif %}" class="btn btn-outline-primary btn-sm">
+        {% if show_all %}Show Disagreements Only{% else %}Show All Rated Questions{% endif %}
+      </a>
+    </div>
+  </div>
+
+  <div id="modDiffAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <section class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h5 fw-bold mb-0">Flagged Questions ({{ items|length }})</h2>
+      <span class="badge bg-light text-secondary border">Threshold: Disagreement Index &ge; 0.45 with &ge; 4 votes</span>
+    </div>
+    <div class="card-body p-0">
+      {% if not items %}
+      <div class="p-4 text-center text-muted small">
+        No questions currently exceed the large-disagreement threshold.
+      </div>
+      {% else %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0" id="disagreementTable">
+          <thead class="table-light">
+            <tr>
+              <th>Question &amp; Bank</th>
+              <th>Nominal &rarr; Displayed</th>
+              <th>Confidence</th>
+              <th>Vote Split (Easy / Right / Hard)</th>
+              <th>Disagreement</th>
+              <th class="text-end">Moderator Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            <tr data-question-id="{{ item.question_id }}">
+              <td>
+                <div class="fw-semibold">{{ item.question_text }}</div>
+                <div class="text-muted">{{ item.source_bank }} · <code>{{ item.question_id }}</code></div>
+              </td>
+              <td>
+                <span class="badge bg-secondary-subtle text-dark">{{ item.nominal_difficulty }}</span>
+                &rarr;
+                <span class="badge {% if item.is_adjusted %}bg-primary{% else %}bg-light text-dark border{% endif %}">{{ item.displayed_difficulty }}</span>
+              </td>
+              <td>
+                <span class="badge {% if item.confidence_level == 'high' %}bg-success{% elif item.confidence_level == 'medium' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                  {{ item.confidence_level|capitalize }} ({{ item.confidence_pct }}%)
+                </span>
+              </td>
+              <td>
+                <span class="badge bg-success-subtle text-success">{{ item.counts.too_easy }} Easy</span>
+                <span class="badge bg-secondary-subtle text-dark">{{ item.counts.about_right }} Right</span>
+                <span class="badge bg-danger-subtle text-danger">{{ item.counts.too_hard }} Hard</span>
+                <span class="text-muted ms-1">({{ item.total_votes }} total)</span>
+              </td>
+              <td>
+                <span class="badge {% if item.large_disagreement %}bg-danger{% else %}bg-light text-dark border{% endif %}">
+                  {{ "%.2f"|format(item.disagreement_index) }}
+                </span>
+                <div class="text-muted">{{ item.moderation_status }}</div>
+              </td>
+              <td class="text-end text-nowrap">
+                <div class="d-inline-flex gap-1">
+                  <select class="form-select form-select-sm mod-override-select" style="width: auto;" aria-label="Override difficulty for {{ item.question_id }}">
+                    <option value="Easy" {% if item.displayed_difficulty == 'Easy' %}selected{% endif %}>Easy</option>
+                    <option value="Medium" {% if item.displayed_difficulty == 'Medium' %}selected{% endif %}>Medium</option>
+                    <option value="Hard" {% if item.displayed_difficulty == 'Hard' %}selected{% endif %}>Hard</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-outline-primary btn-mod-override" data-qid="{{ item.question_id }}">Set</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary btn-mod-dismiss" data-qid="{{ item.question_id }}">Dismiss</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger btn-mod-reset" data-qid="{{ item.question_id }}">Reset</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const table = document.getElementById("disagreementTable");
+    const alertEl = document.getElementById("modDiffAlert");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
+    if (!table) return;
+
+    async function sendModAction(qid, payload) {
+      const resp = await fetch(`/api/admin/question-disagreements/${encodeURIComponent(qid)}/action`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (alertEl) {
+        alertEl.className = resp.ok && data.success ? "alert alert-success" : "alert alert-danger";
+        alertEl.textContent = resp.ok && data.success ? `Updated ${qid}. Reload page to refresh list.` : (data.message || "Action failed.");
+      }
+    }
+
+    table.addEventListener("click", (evt) => {
+      const row = evt.target.closest("tr[data-question-id]");
+      if (!row) return;
+      const qid = row.getAttribute("data-question-id");
+      if (evt.target.closest(".btn-mod-override")) {
+        const sel = row.querySelector(".mod-override-select");
+        sendModAction(qid, { action: "override", override_difficulty: sel ? sel.value : "Medium" });
+      } else if (evt.target.closest(".btn-mod-dismiss")) {
+        sendModAction(qid, { action: "dismiss" });
+      } else if (evt.target.closest(".btn-mod-reset")) {
+        sendModAction(qid, { action: "reset_votes" });
+      }
+    });
+  });
+</script>
+{% endblock %}

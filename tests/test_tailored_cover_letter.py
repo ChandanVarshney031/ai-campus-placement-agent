@@ -13,11 +13,8 @@ Covers all acceptance criteria:
 
 import io
 import json
-import tempfile
-from pathlib import Path
 import pytest
 
-import config
 from app import app
 from utils.database import init_db, save_analysis
 from agents.outreach_agent import (
@@ -31,21 +28,14 @@ from agents.outreach_agent import (
 
 
 @pytest.fixture
-def test_client(monkeypatch):
-    """Provides a Flask test client with an isolated SQLite database."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        test_db = Path(tmpdir) / "test_placement.db"
-        monkeypatch.setattr(config, "DATABASE_PATH", test_db)
-        monkeypatch.setattr(config, "UPLOAD_FOLDER", Path(tmpdir) / "uploads")
-        monkeypatch.setattr(config, "REPORT_FOLDER", Path(tmpdir) / "reports")
-        config.UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-        config.REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
-        init_db()
+def test_client(isolated_storage_paths):
+    """Provides a Flask test client with an isolated SQLite database and folders."""
+    init_db()
 
-        app.config["TESTING"] = True
-        app.config["WTF_CSRF_ENABLED"] = False
-        with app.test_client() as client:
-            yield client
+    app.config["TESTING"] = True
+    app.config["WTF_CSRF_ENABLED"] = False
+    with app.test_client() as client:
+        yield client
 
 
 @pytest.fixture

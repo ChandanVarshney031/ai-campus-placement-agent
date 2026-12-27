@@ -1,0 +1,442 @@
+{% extends "base.html" %}
+{% block title %}Reusable Answer Blocks Library – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private to Your Account &bull; Pre-filled from Resume &bull; Included in Data Export
+      </span>
+      <h1 class="h2 fw-bold mb-1">Portal Answer Blocks Library</h1>
+      <p class="text-muted mb-0">
+        Save named, copy-ready snippets for <strong>About Me</strong>, <strong>Key Strengths</strong>, <strong>Projects</strong>, <strong>Notice Period</strong>, and custom portal questions so you never retype them across job applications.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" id="btnRegenerateAllBlocks" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Regenerate from Resume
+      </button>
+      <a href="/applications" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i>Applications
+      </a>
+      <a href="/api/student/data-export/download?format=json" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-export me-1" aria-hidden="true"></i>Data Export
+      </a>
+    </div>
+  </div>
+
+  <div id="answerBlocksAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Create / Edit Block Form -->
+    <div class="col-lg-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="answerBlockFormHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="answerBlockFormHeading">
+            <i class="fa-solid fa-pen-to-square text-primary me-2" aria-hidden="true"></i>Create Answer Block
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="answerBlockForm" class="d-flex flex-column gap-3">
+            <input type="hidden" id="blockEditId" value="">
+
+            <div>
+              <label for="blockTitleInput" class="form-label small fw-semibold">Block Name <span class="text-danger">*</span></label>
+              <input type="text" id="blockTitleInput" name="title" class="form-control form-control-sm" maxlength="120" placeholder="e.g., About Me, Leadership Highlight, Why This Role" required>
+            </div>
+
+            <div>
+              <label for="blockCategorySelect" class="form-label small fw-semibold">Category</label>
+              <select id="blockCategorySelect" name="category" class="form-select form-select-sm">
+                {% for cat in categories %}
+                <option value="{{ cat }}">{{ category_labels.get(cat, cat|title) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div>
+              <label for="blockContentInput" class="form-label small fw-semibold">Answer Text <span class="text-danger">*</span></label>
+              <textarea id="blockContentInput" name="content" class="form-control form-control-sm" rows="6" maxlength="5000" placeholder="Write or paste reusable portal text..." required></textarea>
+              <div class="form-text small">
+                Saving or editing automatically updates the <strong>Last Reviewed</strong> date.
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" id="btnSaveAnswerBlock" class="btn btn-primary rounded-pill px-4">
+                <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Block
+              </button>
+              <button type="button" id="btnCancelBlockEdit" class="btn btn-outline-secondary rounded-pill px-3 d-none">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <div class="card border-0 shadow-sm rounded-4 mt-3">
+        <div class="card-body small text-muted">
+          <div class="fw-semibold text-dark mb-1">
+            <i class="fa-solid fa-file-lines text-primary me-1" aria-hidden="true"></i>Resume Sync Status
+          </div>
+          {% if has_resume_data %}
+          <span class="text-success fw-semibold">Linked to your latest resume data</span> — use <strong>Regenerate from Resume</strong> anytime after uploading a new resume.
+          {% else %}
+          No uploaded resume found yet. Analyze a resume on the home page, then click <strong>Regenerate from Resume</strong> to pre-fill blocks automatically.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Library of Copy-Ready Blocks -->
+    <div class="col-lg-8">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-layer-group text-success me-2" aria-hidden="true"></i>Your Saved Blocks
+        </h2>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <label for="filterBlockCategory" class="small fw-semibold text-muted mb-0">Filter:</label>
+          <select id="filterBlockCategory" class="form-select form-select-sm" style="width: auto;">
+            <option value="all" {% if current_category == 'all' %}selected{% endif %}>All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if current_category == cat %}selected{% endif %}>{{ category_labels.get(cat, cat|title) }}</option>
+            {% endfor %}
+          </select>
+          <span class="badge bg-light text-dark border" id="answerBlocksCountBadge">{{ blocks|length }} blocks</span>
+        </div>
+      </div>
+
+      <div id="answerBlocksList" class="d-flex flex-column gap-3">
+        {% for b in blocks %}
+        <article class="card border-0 shadow-sm rounded-4 answer-block-card" data-block-id="{{ b.id }}" data-category="{{ b.category }}">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <h3 class="h6 fw-bold mb-0 text-dark">{{ b.title }}</h3>
+                <span class="badge bg-secondary-subtle text-secondary rounded-pill">{{ b.category_label }}</span>
+                {% if b.is_prefilled %}
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill">Resume Pre-filled</span>
+                {% endif %}
+              </div>
+              <span class="badge bg-light text-secondary border rounded-pill" title="Last reviewed timestamp">
+                <i class="fa-regular fa-calendar-check me-1" aria-hidden="true"></i>Last reviewed: <span class="block-reviewed-date">{{ b.last_reviewed_date }}</span>
+              </span>
+            </div>
+
+            <pre class="bg-light border rounded-3 p-3 small text-dark mb-3 answer-block-content" style="white-space: pre-wrap; font-family: inherit;">{{ b.content }}</pre>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 btn-copy-block" data-block-id="{{ b.id }}">
+                <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy
+              </button>
+              <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 btn-review-block" data-block-id="{{ b.id }}">
+                <i class="fa-solid fa-check me-1" aria-hidden="true"></i>Mark Reviewed
+              </button>
+              {% if b.can_regenerate %}
+              <button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 btn-regen-block" data-block-id="{{ b.id }}">
+                <i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Regenerate
+              </button>
+              {% endif %}
+              <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 btn-edit-block" data-block='{{ b|tojson }}'>
+                <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Edit
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 ms-auto btn-delete-block" data-block-id="{{ b.id }}">
+                <i class="fa-solid fa-trash-can me-1" aria-hidden="true"></i>Delete
+              </button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+        {% if not blocks %}
+        <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted" id="emptyBlocksState">
+          No answer blocks in this category yet. Create a block on the left or regenerate defaults from your resume.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("answerBlockForm");
+    const formHeading = document.getElementById("answerBlockFormHeading");
+    const editIdInput = document.getElementById("blockEditId");
+    const titleInput = document.getElementById("blockTitleInput");
+    const categorySelect = document.getElementById("blockCategorySelect");
+    const contentInput = document.getElementById("blockContentInput");
+    const saveBtn = document.getElementById("btnSaveAnswerBlock");
+    const cancelBtn = document.getElementById("btnCancelBlockEdit");
+    const listEl = document.getElementById("answerBlocksList");
+    const countBadge = document.getElementById("answerBlocksCountBadge");
+    const alertEl = document.getElementById("answerBlocksAlert");
+    const filterSelect = document.getElementById("filterBlockCategory");
+    const regenAllBtn = document.getElementById("btnRegenerateAllBlocks");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function showNotice(message, level) {
+      if (!alertEl) return;
+      alertEl.className = "alert alert-" + (level || "info") + " rounded-3";
+      alertEl.textContent = message;
+      alertEl.classList.remove("d-none");
+    }
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function resetFormMode() {
+      editIdInput.value = "";
+      titleInput.value = "";
+      categorySelect.value = "general";
+      contentInput.value = "";
+      if (formHeading) {
+        formHeading.innerHTML = '<i class="fa-solid fa-pen-to-square text-primary me-2" aria-hidden="true"></i>Create Answer Block';
+      }
+      saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Block';
+      cancelBtn.classList.add("d-none");
+    }
+
+    function renderBlocks(blocks) {
+      const activeFilter = filterSelect ? filterSelect.value : "all";
+      const visible = (blocks || []).filter(function (b) {
+        return activeFilter === "all" || b.category === activeFilter;
+      });
+      if (countBadge) {
+        countBadge.textContent = visible.length + " block" + (visible.length === 1 ? "" : "s");
+      }
+      if (!visible.length) {
+        listEl.innerHTML =
+          '<div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted" id="emptyBlocksState">' +
+          "No answer blocks match this category. Create one on the left or switch filter." +
+          "</div>";
+        return;
+      }
+
+      listEl.innerHTML = visible
+        .map(function (b) {
+          const encoded = escapeHtml(JSON.stringify(b));
+          const prefillBadge = b.is_prefilled
+            ? '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill">Resume Pre-filled</span>'
+            : "";
+          const regenBtn = b.can_regenerate
+            ? '<button type="button" class="btn btn-outline-info btn-sm rounded-pill px-3 btn-regen-block" data-block-id="' +
+              escapeHtml(b.id) +
+              '"><i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Regenerate</button>'
+            : "";
+          return (
+            '<article class="card border-0 shadow-sm rounded-4 answer-block-card" data-block-id="' +
+            escapeHtml(b.id) +
+            '" data-category="' +
+            escapeHtml(b.category) +
+            '">' +
+            '<div class="card-body">' +
+            '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">' +
+            '<div class="d-flex flex-wrap align-items-center gap-2">' +
+            '<h3 class="h6 fw-bold mb-0 text-dark">' +
+            escapeHtml(b.title) +
+            "</h3>" +
+            '<span class="badge bg-secondary-subtle text-secondary rounded-pill">' +
+            escapeHtml(b.category_label || b.category) +
+            "</span>" +
+            prefillBadge +
+            "</div>" +
+            '<span class="badge bg-light text-secondary border rounded-pill">' +
+            '<i class="fa-regular fa-calendar-check me-1" aria-hidden="true"></i>Last reviewed: <span class="block-reviewed-date">' +
+            escapeHtml(b.last_reviewed_date) +
+            "</span></span></div>" +
+            '<pre class="bg-light border rounded-3 p-3 small text-dark mb-3 answer-block-content" style="white-space: pre-wrap; font-family: inherit;">' +
+            escapeHtml(b.content) +
+            "</pre>" +
+            '<div class="d-flex flex-wrap gap-2">' +
+            '<button type="button" class="btn btn-primary btn-sm rounded-pill px-3 btn-copy-block" data-block-id="' +
+            escapeHtml(b.id) +
+            '"><i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy</button>' +
+            '<button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 btn-review-block" data-block-id="' +
+            escapeHtml(b.id) +
+            '"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Mark Reviewed</button>' +
+            regenBtn +
+            '<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 btn-edit-block" data-block="' +
+            encoded +
+            '"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Edit</button>' +
+            '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 ms-auto btn-delete-block" data-block-id="' +
+            escapeHtml(b.id) +
+            '"><i class="fa-solid fa-trash-can me-1" aria-hidden="true"></i>Delete</button>' +
+            "</div></div></article>"
+          );
+        })
+        .join("");
+    }
+
+    async function copyBlockText(text, btn) {
+      if (typeof window.copyWithFeedback === "function") {
+        await window.copyWithFeedback(text, btn, "Copied");
+        showNotice("Copied answer block to clipboard.", "success");
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        showNotice("Copied answer block to clipboard.", "success");
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showNotice("Copied answer block to clipboard.", "success");
+      }
+    }
+
+    let currentBlocks = {{ blocks|tojson }};
+
+    if (filterSelect) {
+      filterSelect.addEventListener("change", function () {
+        renderBlocks(currentBlocks);
+      });
+    }
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", resetFormMode);
+    }
+
+    if (form) {
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const editId = editIdInput.value.trim();
+        const url = editId
+          ? "/api/answer-blocks/" + encodeURIComponent(editId)
+          : "/api/answer-blocks";
+        const method = editId ? "PUT" : "POST";
+        const resp = await fetch(url, {
+          method: method,
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            title: titleInput.value,
+            category: categorySelect.value,
+            content: contentInput.value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showNotice(data.message || "Could not save answer block.", "danger");
+          return;
+        }
+        currentBlocks = data.blocks || currentBlocks;
+        renderBlocks(currentBlocks);
+        resetFormMode();
+        showNotice(editId ? "Answer block updated and marked reviewed today." : "Answer block created privately.", "success");
+      });
+    }
+
+    if (regenAllBtn) {
+      regenAllBtn.addEventListener("click", async function () {
+        const resp = await fetch("/api/answer-blocks/regenerate", {
+          method: "POST",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showNotice(data.message || "Could not regenerate blocks.", "danger");
+          return;
+        }
+        currentBlocks = data.blocks || currentBlocks;
+        renderBlocks(currentBlocks);
+        showNotice("Pre-filled answer blocks regenerated from your latest resume data.", "success");
+      });
+    }
+
+    document.addEventListener("click", async function (evt) {
+      const copyBtn = evt.target.closest(".btn-copy-block");
+      if (copyBtn) {
+        const card = copyBtn.closest(".answer-block-card");
+        const contentEl = card ? card.querySelector(".answer-block-content") : null;
+        if (contentEl) {
+          await copyBlockText(contentEl.textContent || "", copyBtn);
+        }
+        return;
+      }
+
+      const editBtn = evt.target.closest(".btn-edit-block");
+      if (editBtn) {
+        const b = JSON.parse(editBtn.getAttribute("data-block") || "{}");
+        editIdInput.value = b.id || "";
+        titleInput.value = b.title || "";
+        categorySelect.value = b.category || "general";
+        contentInput.value = b.content || "";
+        if (formHeading) {
+          formHeading.innerHTML = '<i class="fa-solid fa-pen text-primary me-2" aria-hidden="true"></i>Edit Answer Block';
+        }
+        saveBtn.innerHTML = '<i class="fa-solid fa-check me-1" aria-hidden="true"></i>Update Block';
+        cancelBtn.classList.remove("d-none");
+        titleInput.focus();
+        return;
+      }
+
+      const reviewBtn = evt.target.closest(".btn-review-block");
+      if (reviewBtn) {
+        const blockId = reviewBtn.getAttribute("data-block-id");
+        const resp = await fetch("/api/answer-blocks/" + encodeURIComponent(blockId) + "/review", {
+          method: "POST",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          currentBlocks = data.blocks || currentBlocks;
+          renderBlocks(currentBlocks);
+          showNotice("Marked block as reviewed today.", "success");
+        }
+        return;
+      }
+
+      const regenBtn = evt.target.closest(".btn-regen-block");
+      if (regenBtn) {
+        const blockId = regenBtn.getAttribute("data-block-id");
+        const resp = await fetch("/api/answer-blocks/" + encodeURIComponent(blockId) + "/regenerate", {
+          method: "POST",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          currentBlocks = data.blocks || currentBlocks;
+          renderBlocks(currentBlocks);
+          showNotice("Regenerated block from your latest resume data.", "success");
+        }
+        return;
+      }
+
+      const delBtn = evt.target.closest(".btn-delete-block");
+      if (delBtn) {
+        const blockId = delBtn.getAttribute("data-block-id");
+        const resp = await fetch("/api/answer-blocks/" + encodeURIComponent(blockId), {
+          method: "DELETE",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          currentBlocks = data.blocks || [];
+          renderBlocks(currentBlocks);
+          showNotice("Answer block deleted.", "info");
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

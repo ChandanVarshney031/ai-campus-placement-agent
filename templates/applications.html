@@ -7,6 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Job Application Tracker – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
+  {% include "_theme_head.html" %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -35,6 +36,9 @@
       </a>
       <a href="/timeline" class="btn btn-outline-primary btn-sm rounded-pill px-3">
         <i class="fa-solid fa-timeline me-1"></i> Timeline
+      </a>
+      <a href="/weekly-targets" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-fire me-1"></i> Weekly Targets
       </a>
       <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
         <i class="fa-solid fa-lightbulb me-1"></i> Reflections
@@ -71,6 +75,11 @@
       <a href="/drive-day-checklist" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm">
         <i class="fa-solid fa-clipboard-check me-1"></i> Drive Checklist
       </a>
+      <a href="/boolean-job-search" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+        <i class="fa-solid fa-magnifying-glass-plus me-1"></i> Boolean Search
+      <a href="/careers-watcher" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+        <i class="fa-solid fa-radar me-1"></i> Careers Watcher
+      </a>
       <button class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal"
         data-bs-target="#importApplicationsModal">
         <i class="fa-solid fa-file-import me-1"></i> Import CSV
@@ -84,6 +93,85 @@
 </nav>
 
 <main class="container pb-5">
+  <!-- Applications Hub: Pipeline, Deadlines, Active Offers & Drive-Day Tools -->
+  <section class="mb-4 pt-3" id="applicationsHubSection" aria-labelledby="applicationsHubHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h1 class="h4 fw-bold mb-0" id="applicationsHubHeading">
+          <i class="fa-solid fa-briefcase text-primary me-2" aria-hidden="true"></i>Applications Hub
+        </h1>
+        <p class="small text-muted mb-0">Unified view of your pipeline, upcoming deadlines, active offers, and drive-day tools.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/drive-day-checklist" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+          <i class="fa-solid fa-clipboard-check me-1"></i>Drive-Day Checklist
+        </a>
+        <a href="/offer-comparison" class="btn btn-sm btn-outline-success rounded-pill px-3">
+          <i class="fa-solid fa-scale-balanced me-1"></i>Offer Comparison
+        </a>
+        <a href="/ctc-calculator" class="btn btn-sm btn-outline-info rounded-pill px-3">
+          <i class="fa-solid fa-calculator me-1"></i>CTC Calculator
+        </a>
+        <a href="/calendar" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+          <i class="fa-solid fa-calendar-days me-1"></i>Calendar
+        </a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Active Offers Card -->
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-success-subtle">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <span class="fw-semibold text-success"><i class="fa-solid fa-trophy me-1"></i>Active Offers</span>
+            <span class="badge bg-success-subtle text-success">{{ stage_counts.Selected if stage_counts is defined else 0 }}</span>
+          </div>
+          <div class="card-body small">
+            {% set offer_apps = applications | selectattr('status', 'in', ['Selected', 'Offered']) | list if applications else [] %}
+            {% if offer_apps %}
+              <ul class="list-group list-group-flush">
+                {% for app in offer_apps[:4] %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span><strong>{{ app.company_name }}</strong> &mdash; {{ app.role_title }}</span>
+                  <a href="/offer-comparison?company={{ app.company_name|urlencode }}&app_id={{ app.id }}" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2">
+                    Evaluate offer
+                  </a>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-muted mb-0">No active offers yet. Offers in the <strong>Selected</strong> stage appear here with one-click evaluation.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Upcoming Deadlines Card -->
+      <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-warning-subtle">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <span class="fw-semibold text-warning-emphasis"><i class="fa-regular fa-clock me-1"></i>Upcoming Deadlines</span>
+            <a href="/calendar" class="small text-decoration-none">Open Calendar</a>
+          </div>
+          <div class="card-body small">
+            {% set deadline_apps = applications | selectattr('deadline_date') | list if applications else [] %}
+            {% if deadline_apps %}
+              <ul class="list-group list-group-flush">
+                {% for app in deadline_apps[:4] %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span><strong>{{ app.company_name }}</strong> ({{ app.role_title }})</span>
+                  <span class="badge bg-warning-subtle text-warning-emphasis">{{ app.deadline_date }}</span>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="text-muted mb-0">No upcoming deadlines recorded. Add a deadline when tracking an application.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <h1 class="h3 mb-1">Campus Placement Application Tracker</h1>
@@ -1876,6 +1964,95 @@
   </script>
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
 <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+  <!-- Kanban Drag-and-Drop, WIP Limits, Audit Log, Mobile Swipe & URL State Persistence -->
+  <script>
+    (function () {
+      const stages = ["Applied", "Assessment", "Interview", "Selected", "Rejected"];
+      const DEFAULT_WIP_LIMIT = 5;
+      const auditEntries = [];
+
+      function syncUrlView(viewMode) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("view", viewMode);
+          window.history.replaceState({}, "", url.toString());
+        } catch (e) {}
+      }
+
+      document.querySelectorAll('[data-view-toggle]').forEach((btn) => {
+        btn.addEventListener("click", () => syncUrlView(btn.getAttribute("data-view-toggle")));
+      });
+
+      function recordAudit(company, fromStage, toStage) {
+        const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        auditEntries.unshift(`${company}: ${fromStage} -> ${toStage} (${ts})`);
+        const logEl = document.getElementById("kanbanAuditLog");
+        if (logEl) {
+          logEl.innerHTML = auditEntries.slice(0, 5).map((e) => `<li>${e}</li>`).join("");
+        }
+      }
+
+      // Wire drag-and-drop on kanban columns
+      document.querySelectorAll(".kanban-cards-wrapper[data-stage]").forEach((col) => {
+        col.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          col.classList.add("bg-primary-subtle");
+        });
+        col.addEventListener("dragleave", () => col.classList.remove("bg-primary-subtle"));
+        col.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          col.classList.remove("bg-primary-subtle");
+          const appId = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+          const targetStage = col.getAttribute("data-stage");
+          if (appId && targetStage && typeof window.handleStatusUpdate === "function") {
+            recordAudit(`App #${appId}`, "Previous", targetStage);
+            await window.handleStatusUpdate(appId, targetStage);
+          }
+        });
+      });
+
+      // Make cards draggable & support mobile swipe fallback
+      document.addEventListener("DOMContentLoaded", () => {
+        const urlView = new URLSearchParams(window.location.search).get("view");
+        if (urlView === "kanban") {
+          const kbBtn = document.querySelector('[data-view-toggle="kanban"]');
+          if (kbBtn) kbBtn.click();
+        }
+        document.querySelectorAll(".kanban-card").forEach((card) => {
+          card.setAttribute("draggable", "true");
+          card.addEventListener("dragstart", (e) => {
+            const id = card.id.replace("kanban-card-", "");
+            if (e.dataTransfer) e.dataTransfer.setData("text/plain", id);
+          });
+          let touchStartX = 0;
+          card.addEventListener("touchstart", (e) => {
+            if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+          }, { passive: true });
+          card.addEventListener("touchend", async (e) => {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(dx) < 60) return;
+            const col = card.closest(".kanban-cards-wrapper[data-stage]");
+            const curStage = col ? col.getAttribute("data-stage") : "";
+            const idx = stages.indexOf(curStage);
+            const nextIdx = dx > 0 ? Math.min(stages.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (idx !== -1 && nextIdx !== idx && typeof window.handleStatusUpdate === "function") {
+              const id = card.id.replace("kanban-card-", "");
+              recordAudit(`App #${id}`, curStage, stages[nextIdx]);
+              await window.handleStatusUpdate(id, stages[nextIdx]);
+            }
+          }, { passive: true });
+        });
+        // Check WIP limits
+        document.querySelectorAll(".kanban-cards-wrapper[data-stage]").forEach((col) => {
+          const count = col.querySelectorAll(".kanban-card").length;
+          if (count > DEFAULT_WIP_LIMIT) {
+            col.setAttribute("data-wip-exceeded", "true");
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 
 </html>

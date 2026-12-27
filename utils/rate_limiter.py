@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple, Callable, Any
 from functools import wraps
 from flask import request, jsonify, flash, redirect, url_for, make_response, render_template
 import logging
+from db.connection import open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +140,7 @@ class SharedRateLimiter(InMemoryRateLimiter):
         self._init_db()
 
     def _connect(self) -> _sqlite3.Connection:
-        conn = _sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None)
+        conn = open_sqlite_connection(self.db_path, timeout=10.0, isolation_level=None)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA journal_mode=WAL;")
         return conn

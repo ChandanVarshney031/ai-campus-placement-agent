@@ -369,12 +369,21 @@
           const statusLabel = detail.isCorrect ? "Correct" : "Needs Review";
           const safeUrl = escapeTextHtml(detail.resourceUrl);
           const safeTitle = escapeTextHtml(detail.resourceTitle || detail.resourceUrl);
+          const qObj = filteredQuestions.find((item) => item.id === detail.questionId);
           box.innerHTML =
             `<div class="fw-bold mb-1">${statusLabel} &bull; Explanation:</div>` +
             `<div class="mb-2">${escapeTextHtml(detail.explanation)}</div>` +
             `<div><strong>Resource:</strong> ` +
             `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeTitle}</a>` +
             "</div>";
+          if (
+            qObj &&
+            typeof window !== "undefined" &&
+            window.QuestionDifficultyWidget &&
+            typeof window.QuestionDifficultyWidget.mount === "function"
+          ) {
+            window.QuestionDifficultyWidget.mount(box, qObj);
+          }
         });
         announce(`Quick quiz scored: ${result.correctCount} out of ${result.total}.`);
       });
@@ -421,6 +430,13 @@
         }
         if (spokenFeedbackBox) {
           spokenFeedbackBox.classList.remove("d-none");
+          if (
+            typeof window !== "undefined" &&
+            window.QuestionDifficultyWidget &&
+            typeof window.QuestionDifficultyWidget.mount === "function"
+          ) {
+            window.QuestionDifficultyWidget.mount(spokenFeedbackBox, q);
+          }
         }
         announce(`Explanation revealed. Covered ${evaluation.coveragePct}% of key concepts.`);
       });

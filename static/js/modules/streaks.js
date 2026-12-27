@@ -138,6 +138,30 @@ export function initStreakTracker() {
       loadCalendar(now.getFullYear(), now.getMonth() + 1);
     });
   }
+
+  const tzSelect = document.getElementById("streakTimezoneSelect");
+  if (tzSelect) {
+    tzSelect.addEventListener("change", async () => {
+      const selectedTz = tzSelect.value;
+      if (!selectedTz) return;
+      try {
+        const res = await fetch("/api/user/timezone", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({ timezone_id: selectedTz, auto_detect: false }),
+        });
+        const data = await res.json();
+        if (data && data.success) {
+          window.location.reload();
+        }
+      } catch (err) {
+        console.error("Failed to update user timezone:", err);
+      }
+    });
+  }
 }
 
 /**

@@ -31,6 +31,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from db.connection import open_sqlite_connection
 
 if TYPE_CHECKING:
     from bs4 import BeautifulSoup
@@ -399,7 +400,7 @@ def run_audits(
         init_db(temp_db_path)
 
         # Seed test user
-        conn = sqlite3.connect(temp_db_path)
+        conn = open_sqlite_connection(temp_db_path)
         conn.execute("PRAGMA foreign_keys = ON")
         cur = conn.cursor()
         pw_hash = generate_password_hash(DEFAULT_TEST_PASSWORD)

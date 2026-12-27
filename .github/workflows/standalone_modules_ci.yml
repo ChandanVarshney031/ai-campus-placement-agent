@@ -52,12 +52,23 @@ jobs:
             requirements.txt
             requirements-lock.txt
 
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-standalone-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
       - name: Install project and CI dependencies
         run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements-lock.txt ]; then pip install --require-hashes --no-deps -r requirements-lock.txt; fi
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install pytest black flake8
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            if [ -f requirements-lock.txt ]; then .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt; fi
+            if [ -f requirements.txt ]; then .venv-ci/bin/pip install -r requirements.txt; fi
+            .venv-ci/bin/pip install pytest pytest-xdist black flake8
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Verify code formatting (black --check)
         run: |
@@ -110,9 +121,23 @@ jobs:
               print(f"[OK] Validated {jf}")
           PY
 
-      - name: Execute standalone unit & Blueprint route tests (pytest)
+      - name: Execute standalone unit & Blueprint route tests (pytest-xdist)
         env:
           FLASK_ENV: testing
           PYTHONPATH: .
         run: |
-          pytest -v --tb=short
+          pytest -v -n auto --dist loadscope --tb=short --durations=10 --junitxml=junit-standalone.xml \
+            --ignore=tests/test_playwright_student_journey.py
+
+      - name: Publish Slowest Tests to Job Summary
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          if [ -f junit-standalone.xml ]; then
+            python scripts/ci_test_summary.py \
+              --junit-xml junit-standalone.xml \
+              --top 10 \
+              --title "Standalone Modules CI Tests" \
+              --summary-file "$GITHUB_STEP_SUMMARY"
+          fi

@@ -15,11 +15,8 @@ Verifies:
 
 import json
 import re
-import tempfile
-from pathlib import Path
 import pytest
 from app import app
-import config
 from utils.database import (
     init_db,
     save_analysis,
@@ -29,18 +26,14 @@ from utils.database import (
 
 
 @pytest.fixture
-def test_app_client(monkeypatch):
-    """Test client configured with an isolated temporary SQLite database."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        test_db = Path(tmpdir) / "test_interview_drafts.db"
-        monkeypatch.setattr(config, "DATABASE_PATH", str(test_db))
-        monkeypatch.setattr(config, "BASE_DIR", str(tmpdir))
-        init_db()
+def test_app_client(isolated_storage_paths):
+    """Test client configured with the shared isolated temporary storage fixture."""
+    init_db()
 
-        app.config["TESTING"] = True
-        app.config["ENFORCE_LOGIN_IN_TESTS"] = False
-        with app.test_client() as client:
-            yield client
+    app.config["TESTING"] = True
+    app.config["ENFORCE_LOGIN_IN_TESTS"] = False
+    with app.test_client() as client:
+        yield client
 
 
 # ==============================================================================

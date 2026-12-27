@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
     <title>GitHub Profile & Repository Readiness Auditor – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+    {% include "_theme_head.html" %}
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
@@ -135,7 +136,13 @@ Paste your repository's README.md markdown here to inspect missing sections..." 
                 </div>
             </div>
         </section>
-    </main>
+      <section class="container my-3 d-print-none">
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-0">
+      <span><strong>GitHub Review Hub:</strong> Analyze overall GitHub profile activity and language stats.</span>
+      <a href="/github-analyzer" class="btn btn-sm btn-outline-primary rounded-pill px-3">Open Profile Analyzer</a>
+    </div>
+  </section>
+</main>
 
     <script src="{{ url_for('static', filename='js/github_auditor.js') }}"></script>
 </body>

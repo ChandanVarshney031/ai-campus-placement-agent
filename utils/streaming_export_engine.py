@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 SUPPORTED_STREAM_FORMATS: Tuple[str, ...] = ("csv", "ndjson", "markdown")
 
@@ -226,7 +227,7 @@ def iter_sqlite_table_rows(
         if not os.path.exists(target_db):
             return
 
-        conn = sqlite3.connect(target_db)
+        conn = open_sqlite_connection(target_db)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
         try:

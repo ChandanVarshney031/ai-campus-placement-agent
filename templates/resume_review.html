@@ -7,6 +7,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Review & Correct Resume Details – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
+  {% include "_theme_head.html" %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
@@ -164,6 +165,44 @@
         <div>
           <h6 class="fw-bold mb-0 text-success-emphasis">All Core Sections Successfully Extracted!</h6>
           <span class="small text-secondary">Review your information below, make any custom tweaks if desired, and proceed to placement readiness analysis.</span>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Collapsible Not Recognised / Unassigned Text Blocks Area (#2951) -->
+    {% if review_data.unassigned_blocks and review_data.unassigned_blocks.has_unassigned and review_data.unassigned_blocks.blocks %}
+    <div class="review-section-card p-4 mb-4" id="notRecognisedCard" role="region" aria-label="Not recognised resume text blocks">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h6 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-circle-question text-secondary me-2"></i>Not recognised
+            <span class="badge bg-secondary-subtle text-dark border rounded-pill ms-2 px-2 py-1 small">
+              {{ review_data.unassigned_blocks.blocks|length }} block{{ 's' if review_data.unassigned_blocks.blocks|length != 1 else '' }}
+            </span>
+          </h6>
+          <p class="small text-secondary mb-0">{{ review_data.unassigned_blocks.explanation }}</p>
+        </div>
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 collapsed"
+                data-bs-toggle="collapse"
+                data-bs-target="#notRecognisedCollapse"
+                aria-expanded="false"
+                aria-controls="notRecognisedCollapse">
+          View unrecognised text
+        </button>
+      </div>
+      <div class="collapse mt-3" id="notRecognisedCollapse">
+        <div class="d-flex flex-column gap-2">
+          {% for block in review_data.unassigned_blocks.blocks %}
+          <div class="p-3 rounded-3 bg-light border">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-semibold text-dark small">{{ block.heading or 'Unassigned block' }}</span>
+              <span class="badge bg-white text-secondary border small">{{ block.reason }}</span>
+            </div>
+            <pre class="mb-0 small text-secondary" style="white-space: pre-wrap; word-break: break-word;">{{ block.text }}</pre>
+          </div>
+          {% endfor %}
         </div>
       </div>
     </div>

@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Portal Answer Shortener – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-scissors me-1" aria-hidden="true"></i>Rule-Based Offline Mode &bull; Preserves Original Text &bull; Dropped-Fact Warnings
+      </span>
+      <h1 class="h2 fw-bold mb-1">Portal Short-Answer Length Shortener</h1>
+      <p class="text-muted mb-0">
+        Paste any long answer and fit strict <strong>100</strong>, <strong>250</strong>, or <strong>500</strong> character limits (or a custom word limit) while keeping key points and inspecting anything removed.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/bullet-quantifier" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Quantify Bullets
+      </a>
+    </div>
+  </div>
+
+  <div id="shortenerErrorAlert" class="alert alert-danger d-none" role="alert"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Original Answer (Never Overwritten) + Limit Controls -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="originalAnswerHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="originalAnswerHeading">
+            <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>1. Original Answer (Never Overwritten)
+          </h2>
+          <span class="badge bg-light text-secondary border" id="originalCountBadge">0 chars &bull; 0 words</span>
+        </div>
+        <div class="card-body">
+          <form id="answerShortenerForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="originalAnswerInput" class="form-label small fw-semibold">Paste your full answer <span class="text-danger">*</span></label>
+              <textarea
+                id="originalAnswerInput"
+                name="original_text"
+                class="form-control"
+                rows="8"
+                maxlength="8000"
+                placeholder="Paste your 'About Me', project highlight, or 'Why this company' draft here..."
+                required
+              ></textarea>
+            </div>
+
+            <div>
+              <span class="form-label small fw-semibold d-block mb-1">Character Limit Presets</span>
+              <div class="d-flex flex-wrap gap-2" role="group" aria-label="Character limit presets">
+                {% for preset in preset_char_limits %}
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill preset-limit-btn {% if preset == 250 %}active{% endif %}" data-limit-type="chars" data-limit-value="{{ preset }}">
+                  {{ preset }} chars
+                </button>
+                {% endfor %}
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill preset-limit-btn" data-limit-type="words" data-limit-value="35">
+                  35 words
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill preset-limit-btn" data-limit-type="words" data-limit-value="75">
+                  75 words
+                </button>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-sm-6">
+                <label for="limitTypeSelect" class="form-label small fw-semibold">Limit Unit</label>
+                <select id="limitTypeSelect" name="limit_type" class="form-select form-select-sm">
+                  <option value="chars" selected>Characters (max chars)</option>
+                  <option value="words">Words (max words)</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label for="limitValueInput" class="form-label small fw-semibold">Target Limit</label>
+                <input type="number" id="limitValueInput" name="limit_value" class="form-control form-control-sm" value="250" min="3" max="5000" required>
+              </div>
+            </div>
+
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="useAiShortenerCheck">
+              <label class="form-check-label small text-muted" for="useAiShortenerCheck">
+                Try AI phrasing when configured (always falls back cleanly to rule-based shortening without AI)
+              </label>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" id="btnShortenAnswer" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                <i class="fa-solid fa-compress me-1" aria-hidden="true"></i>Shorten to Fit Limit
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Shortened Output + Warnings + Removed Points -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="shortenedResultHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="shortenedResultHeading">
+            <i class="fa-solid fa-check-double text-success me-2" aria-hidden="true"></i>2. Shortened Output
+          </h2>
+          <span class="badge bg-light text-secondary border" id="shortenedCountBadge">Waiting for input</span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div id="shortenerWarningsBox" class="alert alert-warning d-none mb-0 small" role="status" aria-live="polite">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Important Facts Check</div>
+            <ul id="shortenerWarningsList" class="mb-0 ps-3"></ul>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="shortenedAnswerOutput" class="form-label small fw-semibold mb-0">Portal-Ready Version</label>
+              <button type="button" id="btnCopyShortened" class="btn btn-outline-primary btn-sm rounded-pill px-3" disabled>
+                <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Shortened
+              </button>
+            </div>
+            <textarea
+              id="shortenedAnswerOutput"
+              class="form-control bg-light"
+              rows="6"
+              placeholder="Your shortened version will appear here while keeping your original answer untouched on the left."
+              readonly
+            ></textarea>
+          </div>
+
+          <div class="p-3 rounded-3 bg-light border">
+            <div class="fw-semibold small text-dark mb-2">
+              <i class="fa-solid fa-list-ul text-secondary me-1" aria-hidden="true"></i>Removed Points Summary
+            </div>
+            <ul id="removedPointsList" class="small text-muted mb-0 ps-3">
+              <li>Submit an answer to see what points or filler phrases were trimmed.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("answerShortenerForm");
+    const origInput = document.getElementById("originalAnswerInput");
+    const origBadge = document.getElementById("originalCountBadge");
+    const limitTypeSelect = document.getElementById("limitTypeSelect");
+    const limitValueInput = document.getElementById("limitValueInput");
+    const useAiCheck = document.getElementById("useAiShortenerCheck");
+    const errAlert = document.getElementById("shortenerErrorAlert");
+    const shortOutput = document.getElementById("shortenedAnswerOutput");
+    const shortBadge = document.getElementById("shortenedCountBadge");
+    const copyBtn = document.getElementById("btnCopyShortened");
+    const warningsBox = document.getElementById("shortenerWarningsBox");
+    const warningsList = document.getElementById("shortenerWarningsList");
+    const removedList = document.getElementById("removedPointsList");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function updateOriginalCounts() {
+      const txt = (origInput.value || "").trim();
+      const chars = txt.length;
+      const words = txt ? txt.split(/\s+/).length : 0;
+      origBadge.textContent = chars + " chars • " + words + " words";
+    }
+
+    if (origInput) {
+      origInput.addEventListener("input", updateOriginalCounts);
+    }
+
+    document.querySelectorAll(".preset-limit-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll(".preset-limit-btn").forEach(function (b) {
+          b.classList.remove("active");
+        });
+        btn.classList.add("active");
+        limitTypeSelect.value = btn.getAttribute("data-limit-type") || "chars";
+        limitValueInput.value = btn.getAttribute("data-limit-value") || "250";
+      });
+    });
+
+    if (form) {
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        errAlert.classList.add("d-none");
+
+        const resp = await fetch("/api/answer-shortener/shorten", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            original_text: origInput.value,
+            limit_type: limitTypeSelect.value,
+            limit_value: Number(limitValueInput.value),
+            use_ai: Boolean(useAiCheck && useAiCheck.checked),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          errAlert.textContent = data.message || "Could not shorten answer.";
+          errAlert.classList.remove("d-none");
+          return;
+        }
+
+        shortOutput.value = data.shortened_text || "";
+        copyBtn.disabled = !shortOutput.value;
+        const unitLabel = data.limit_type === "words" ? "words" : "chars";
+        const usedVal = data.limit_type === "words" ? data.shortened_words : data.shortened_chars;
+        shortBadge.className = "badge bg-success-subtle text-success border border-success-subtle";
+        shortBadge.textContent =
+          usedVal + " / " + data.limit_value + " " + unitLabel + " (" + data.method_used + ")";
+
+        if (data.warnings && data.warnings.length) {
+          warningsList.innerHTML = "";
+          data.warnings.forEach(function (w) {
+            const li = document.createElement("li");
+            li.textContent = w;
+            warningsList.appendChild(li);
+          });
+          warningsBox.classList.remove("d-none");
+        } else {
+          warningsBox.classList.add("d-none");
+        }
+
+        removedList.innerHTML = "";
+        if (data.removed_points && data.removed_points.length) {
+          data.removed_points.forEach(function (pt) {
+            const li = document.createElement("li");
+            li.textContent = pt;
+            removedList.appendChild(li);
+          });
+        } else {
+          const li = document.createElement("li");
+          li.textContent = data.already_fits
+            ? "Original text already fits within the chosen limit — nothing removed."
+            : "Only minor filler wording was tightened; all core points remain.";
+          removedList.appendChild(li);
+        }
+      });
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async function () {
+        const text = shortOutput.value || "";
+        if (!text) return;
+        if (typeof window.copyWithFeedback === "function") {
+          await window.copyWithFeedback(text, copyBtn, "Copied");
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = "Copied!";
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

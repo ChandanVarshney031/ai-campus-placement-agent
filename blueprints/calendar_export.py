@@ -35,6 +35,8 @@ def api_preview_calendar_schedule():
                 "start": ev["start_dt"].strftime("%Y-%m-%d %H:%M"),
                 "end": ev["end_dt"].strftime("%Y-%m-%d %H:%M"),
                 "location": ev["location"],
+                "status": ev.get("status", "CONFIRMED"),
+                "sequence": ev.get("sequence", 0),
                 "reminder_minutes": ev["reminder_minutes"],
             }
             for ev in events

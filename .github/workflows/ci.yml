@@ -29,17 +29,31 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements.txt
+
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-diag-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
+      - name: Install Dependencies
+        run: |
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-ci/bin/pip install -r requirements.txt
+            .venv-ci/bin/pip install pytest pytest-cov pytest-xdist hypothesis flake8
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Verify Runtime Pin & Hashed Lockfile
         run: |
           python utils/lockfile_validator.py
-
-      - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
-          pip install -r requirements.txt
-          pip install pytest pytest-cov hypothesis flake8
 
       - name: Run Linting & Deprecation Policy Checks
         run: |
@@ -62,12 +76,28 @@ jobs:
         run: |
           pytest tests/test_resume_text_properties.py --hypothesis-seed=20261212 -v
 
-      - name: Run Full Test Suite
+      - name: Run Full Test Suite (Parallel with pytest-xdist)
         env:
           FLASK_SECRET_KEY: ci-test-secret-key
           RATE_LIMIT_ENABLED: "false"
         run: |
-          pytest -v
+          pytest -v -n auto --dist loadscope --durations=10 --junitxml=junit-diagnostics.xml \
+            --ignore=tests/test_playwright_student_journey.py \
+            --ignore=tests/test_accessibility.py \
+            --ignore=tests/test_resume_text_properties.py
+
+      - name: Publish Slowest Tests to Job Summary
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          if [ -f junit-diagnostics.xml ]; then
+            python scripts/ci_test_summary.py \
+              --junit-xml junit-diagnostics.xml \
+              --top 10 \
+              --title "Diagnostics Suite (pytest-xdist)" \
+              --summary-file "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Run CI Pipeline Validator
         run: |
@@ -141,12 +171,23 @@ jobs:
             requirements.txt
             requirements-lock.txt
 
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-lint-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
       - name: Install Dependencies & Linters
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
-          pip install -r requirements.txt
-          pip install flake8 black isort mypy
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-ci/bin/pip install -r requirements.txt
+            .venv-ci/bin/pip install flake8 black isort mypy
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Run Flake8 Critical Error Check
         run: |
@@ -265,11 +306,22 @@ jobs:
             requirements.txt
             requirements-lock.txt
 
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-syntax-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
       - name: Install Runtime Requirements
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
-          pip install -r requirements.txt
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-ci/bin/pip install -r requirements.txt
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Compile Core Modules
         run: |
@@ -321,19 +373,46 @@ jobs:
             requirements.txt
             requirements-lock.txt
 
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py${{ matrix.python-version }}-matrix-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
       - name: Install Project Dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
-          pip install -r requirements.txt
-          pip install pytest pytest-cov hypothesis
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-ci/bin/pip install -r requirements.txt
+            .venv-ci/bin/pip install pytest pytest-cov pytest-xdist hypothesis
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
-      - name: Execute Automated Test Suite
+      - name: Execute Automated Test Suite (Parallel with pytest-xdist)
         run: |
-          pytest --cov-config=.coveragerc --cov=agents --cov=utils --cov-report=term-missing --cov-report=xml:coverage.xml
+          pytest -n auto --dist loadscope --durations=10 --junitxml=junit-matrix.xml \
+            --cov-config=.coveragerc --cov=agents --cov=utils \
+            --cov-report=term-missing --cov-report=xml:coverage.xml \
+            --ignore=tests/test_playwright_student_journey.py
         env:
           FLASK_SECRET_KEY: ci-matrix-secret-key-2026
           TESTING: 'true'
+
+      - name: Publish Slowest Tests to Job Summary
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          if [ -f junit-matrix.xml ]; then
+            python scripts/ci_test_summary.py \
+              --junit-xml junit-matrix.xml \
+              --top 10 \
+              --title "Automated Test Matrix (Python ${{ matrix.python-version }})" \
+              --summary-file "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Check Coverage Threshold & Publish Summary
         if: matrix.python-version == '3.11'
@@ -432,12 +511,23 @@ jobs:
             requirements.txt
             requirements-lock.txt
 
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-postgres-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
+
       - name: Install Project Dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
-          pip install -r requirements.txt
-          pip install pytest pytest-cov
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-ci/bin/pip install -r requirements.txt
+            .venv-ci/bin/pip install pytest pytest-cov
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Run Cross-Backend & Repository Tests Against PostgreSQL
         env:
@@ -446,7 +536,20 @@ jobs:
           RATE_LIMIT_ENABLED: 'false'
           DATABASE_URL: postgresql://placement:placement_ci_password@localhost:5432/placement_agent_test
         run: |
-          pytest tests/test_postgresql_backend.py tests/test_db_repositories.py tests/test_serverless_db_persistence.py tests/test_routes.py tests/test_job_tracker_pipeline.py -v --no-cov
+          pytest tests/test_postgresql_backend.py tests/test_db_repositories.py tests/test_serverless_db_persistence.py tests/test_routes.py tests/test_job_tracker_pipeline.py -v --no-cov --durations=10 --junitxml=junit-postgres.xml
+
+      - name: Publish Slowest PostgreSQL Tests to Job Summary
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          if [ -f junit-postgres.xml ]; then
+            python scripts/ci_test_summary.py \
+              --junit-xml junit-postgres.xml \
+              --top 10 \
+              --title "PostgreSQL Integration Tests" \
+              --summary-file "$GITHUB_STEP_SUMMARY"
+          fi
 
   playwright-e2e:
     name: Playwright UI Smoke Tests (E2E)
@@ -797,6 +900,10 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements.txt
 
       - name: Run Unused CSS Selector Report & Gate
         env:
@@ -817,12 +924,22 @@ jobs:
             unused-css-report.json
             unused-css-report.md
           retention-days: 14
-          cache: 'pip'
+
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-ci
+          key: venv-${{ runner.os }}-py3.11-template-${{ hashFiles('requirements-lock.txt', 'requirements.txt') }}-v1
 
       - name: Install Minimal Dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes --no-deps -r requirements-lock.txt
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-ci
+            .venv-ci/bin/python -m pip install --upgrade pip
+            .venv-ci/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-ci/bin" >> "$GITHUB_PATH"
 
       - name: Check Template Syntax & url_for() Endpoints
         run: |
@@ -831,3 +948,41 @@ jobs:
       - name: Run Template Audit Tests
         run: |
           python -m unittest tests/test_template_syntax_and_url_for_2308.py -v
+
+  mutation-testing:
+    name: Mutation Testing (Informational Scoring & Parsing) (#2440)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Run Scoring & Resume Parsing Mutation Suite (Informational)
+        env:
+          FLASK_SECRET_KEY: ci-mutation-testing-secret-key
+          RATE_LIMIT_ENABLED: "false"
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/run_mutation_testing.py \
+            --report mutation-report.json \
+            --markdown mutation-report.md \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Mutation Testing Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-testing-report
+          path: |
+            mutation-report.json
+            mutation-report.md
+          retention-days: 14

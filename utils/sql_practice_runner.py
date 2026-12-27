@@ -4,6 +4,7 @@ import re
 import sqlite3
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from db.connection import open_sqlite_connection
 
 MAX_QUERY_LENGTH = 4000
 MAX_RESULT_ROWS = 200
@@ -230,7 +231,7 @@ def _execute_in_isolated_memory_db(
     `set_authorizer`), enforces a VM instruction & wall-clock timeout via
     `set_progress_handler`, and returns `(columns, rows, elapsed_ms)`.
     """
-    conn = sqlite3.connect(":memory:")
+    conn = open_sqlite_connection(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
     try:
         for ddl_or_seed in setup_sql:

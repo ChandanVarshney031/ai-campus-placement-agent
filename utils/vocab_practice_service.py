@@ -17,7 +17,9 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from config import Config
+from utils.user_timezone_service import get_user_reference_date
 from utils.utc_datetime import parse_utc_datetime, utc_now
+from db.connection import open_sqlite_connection
 
 _DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "vocabulary_words.json"
 INTERVAL_LADDER_DAYS = (1, 3, 7, 14, 30)
@@ -39,7 +41,7 @@ def load_vocab_bank(data_path: Optional[Path] = None) -> Dict[str, Any]:
 def _open_vocab_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     ensure_vocab_tables(conn)
@@ -263,9 +265,16 @@ def get_daily_vocab_quiz(
     now: Optional[datetime] = None,
     db_path: Optional[str] = None,
     data_path: Optional[Path] = None,
+    timezone_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Assemble an adaptive daily quiz prioritizing overdue SRS reviews before unseen words."""
     current_time = now or utc_now()
+    local_quiz_date, resolved_tz = get_user_reference_date(
+        student_id,
+        now_utc=current_time,
+        timezone_override=timezone_name,
+        db_path=db_path,
+    )
     catalog = get_vocab_catalog(
         student_id=student_id,
         category=category,
@@ -312,7 +321,8 @@ def get_daily_vocab_quiz(
 
     return {
         "scored_without_ai": True,
-        "quiz_date": current_time.date().isoformat(),
+        "quiz_date": local_quiz_date.isoformat(),
+        "timezone": resolved_tz,
         "category": (category or "all").strip().lower(),
         "quiz_items": quiz_items,
         "student_stats": catalog["student_stats"],
@@ -359,6 +369,7 @@ def record_vocab_quiz_answer(
     now: Optional[datetime] = None,
     db_path: Optional[str] = None,
     data_path: Optional[Path] = None,
+    timezone_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Score one quiz answer offline and update SRS intervals + per-student streak."""
     bank = load_vocab_bank(data_path)
@@ -444,13 +455,19 @@ def record_vocab_quiz_answer(
         old_answered = int(stats_row["total_answered"]) if stats_row else 0
         old_right = int(stats_row["total_correct"]) if stats_row else 0
 
+        local_today, resolved_tz = get_user_reference_date(
+            student_id,
+            now_utc=current_time,
+            timezone_override=timezone_name,
+            db_path=db_path,
+        )
         new_daily, new_longest = _update_daily_streak(
             old_daily,
             old_longest,
             old_date,
-            current_time.date(),
+            local_today,
         )
-        today_iso = current_time.date().isoformat()
+        today_iso = local_today.isoformat()
         conn.execute(
             """
             INSERT INTO vocab_student_stats (
@@ -499,6 +516,7 @@ def record_vocab_quiz_answer(
             "current_streak": new_daily,
             "longest_streak": new_longest,
             "last_practice_date": today_iso,
+            "timezone": resolved_tz,
             "total_answered": old_answered + 1,
             "total_correct": old_right + (1 if is_correct else 0),
         },

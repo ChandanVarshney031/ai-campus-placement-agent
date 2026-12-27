@@ -13,7 +13,7 @@ import sqlite3
 import uuid
 from typing import Any, Dict, List, Optional
 
-from db.connection import get_connection, is_postgres_connection, transaction
+from db.connection import get_connection, is_postgres_connection, transaction, open_sqlite_connection
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ def create_database_backup(
                 "use pg_dump or your managed PostgreSQL snapshot mechanism instead."
             )
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
-        dest_conn = sqlite3.connect(backup_destination_path)
+        dest_conn = open_sqlite_connection(backup_destination_path)
         dest_conn.execute("PRAGMA foreign_keys = ON")
         try:
             with dest_conn:

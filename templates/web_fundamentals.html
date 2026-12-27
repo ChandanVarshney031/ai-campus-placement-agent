@@ -169,5 +169,6 @@
 
 <script id="wfQuestionBankJson" type="application/json">{{ questions|tojson }}</script>
 <script id="wfTopicsJson" type="application/json">{{ catalog.topics|tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='js/modules/question_difficulty_widget.js') }}"></script>
 <script src="{{ url_for('static', filename='js/web_fundamentals.js') }}"></script>
 {% endblock %}

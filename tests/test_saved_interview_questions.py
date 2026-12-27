@@ -11,7 +11,6 @@ Acceptance Criteria Tested:
 
 import pytest
 import json
-import config
 from utils.database import (
     init_db,
     save_interview_bookmark,
@@ -26,11 +25,8 @@ from app import app
 
 
 @pytest.fixture
-def test_client(tmp_path, monkeypatch):
+def test_client(isolated_storage_paths):
     """Sets up an isolated test database and Flask test client."""
-    test_db = tmp_path / "test_saved_questions_846.db"
-    monkeypatch.setattr(config, "DATABASE_PATH", str(test_db))
-    monkeypatch.setattr(config, "BASE_DIR", str(tmp_path))
     init_db()
 
     app.config["TESTING"] = True

@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.submission_guard import extract_submission_token, submission_guard
 from utils.feature_flags import require_feature_flag
 from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
@@ -240,6 +241,12 @@ from utils.pdf_metadata_service import (
 )
 
 from utils.simple_english_settings import resolve_request_simple_english
+from utils.output_language_settings import (
+    get_preferred_output_language,
+    get_supported_output_languages,
+    resolve_request_output_language,
+    set_preferred_output_language,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -362,8 +369,22 @@ def index() -> str:
         except Exception as e:
             logger.warning(f"Could not load stored resumes for index view: {e}")
 
+    preferred_output_language = get_preferred_output_language(
+        student_id=student_id, session_store=flask_session
+    )
+    supported_output_languages = get_supported_output_languages()
+
+    daily_mission = None
+    if student_id:
+        try:
+            from utils.daily_mission_service import build_daily_mission
+            daily_mission = build_daily_mission(student_id)
+        except Exception as dm_err:
+            logger.warning(f"Could not build daily mission for dashboard: {dm_err}")
+
     return render_template(
         "index.html",
+        daily_mission=daily_mission,
         companies=companies_list,
         role_templates=role_templates,
         core_branch_tracks=core_branch_tracks,
@@ -372,8 +393,39 @@ def index() -> str:
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
         prefill_job_description=(request.args.get("job_description") or "")[:JOB_DESCRIPTION_MAX_CHARS],
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
-        walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
+        walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False)),
+        preferred_output_language=preferred_output_language,
+        supported_output_languages=supported_output_languages,
     )
+
+
+@analysis_bp.route("/api/preferences/output-language", methods=["GET", "POST"])
+def api_output_language_preference():
+    """Get or update the remembered output language for explanations (#2953)."""
+    student_id = flask_session.get("user_id")
+    if request.method == "GET":
+        lang = get_preferred_output_language(student_id=student_id, session_store=flask_session)
+        return jsonify(
+            {
+                "success": True,
+                "output_language": lang,
+                "supported_languages": get_supported_output_languages(),
+            }
+        ), 200
+
+    payload = request.get_json(silent=True) or {}
+    requested = (
+        payload.get("output_language")
+        or payload.get("language")
+        or request.form.get("output_language")
+        or "en"
+    )
+    saved = set_preferred_output_language(
+        requested,
+        student_id=student_id,
+        session_store=flask_session,
+    )
+    return jsonify({"success": True, "output_language": saved}), 200
 
 
 @analysis_bp.route("/privacy", methods=["GET"])
@@ -452,6 +504,40 @@ def _check_resume_language_gate(req, resume_text: str) -> Optional[Dict[str, Any
     }
 
 
+def _duplicate_analysis_response(claim, *, prefer_json: bool):
+    """Return the cached/single response when a duplicate analysis submission arrives (#2938)."""
+    if claim.status == "completed":
+        if prefer_json and claim.result_payload is not None:
+            payload = dict(claim.result_payload)
+            payload["duplicate_ignored"] = True
+            return jsonify(payload), claim.status_code
+        if prefer_json:
+            target_url = claim.redirect_url or (
+                url_for("dashboard", analysis_id=claim.analysis_id) if claim.analysis_id else url_for("index")
+            )
+            return jsonify({
+                "success": True,
+                "analysis_id": claim.analysis_id,
+                "redirect_url": target_url,
+                "duplicate_ignored": True,
+            }), claim.status_code
+        if claim.redirect_url:
+            return redirect(claim.redirect_url)
+        if claim.analysis_id:
+            return redirect(url_for("dashboard", analysis_id=claim.analysis_id))
+        return redirect(url_for("index"))
+
+    if prefer_json:
+        return jsonify({
+            "success": True,
+            "status": "in_progress",
+            "duplicate_ignored": True,
+            "message": "Your analysis request is already being processed.",
+        }), 202
+    flash("Your analysis request is already being processed.", "info")
+    return redirect(url_for("index"))
+
+
 @analysis_bp.route("/analyze", methods=["POST"])
 @rate_limit(scope="analyze_submission", is_api=False)
 def analyze():
@@ -461,6 +547,24 @@ def analyze():
     Supports optional ?async=true query parameter or AJAX calls for background execution.
     """
     file_uuid = None
+    json_body = request.get_json(silent=True) if request.is_json else None
+    sub_token = extract_submission_token(request, json_body=json_body)
+    token_owner = str(flask_session.get("user_id") or "")
+    prefer_json = bool(
+        request.args.get("async") == "true"
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.is_json
+        or "application/json" in (request.headers.get("Accept") or "")
+    )
+    claim = (
+        submission_guard.claim(sub_token, scope="analyze", owner_id=token_owner)
+        if sub_token
+        else None
+    )
+    if claim is not None and claim.is_duplicate:
+        return _duplicate_analysis_response(claim, prefer_json=prefer_json)
+    claimed_here = bool(sub_token and claim is not None and claim.acquired)
+    token_completed = False
     try:
         # Validate privacy & third-party AI processing consent (#304)
         if not _has_privacy_consent(request):
@@ -678,11 +782,25 @@ def analyze():
                 batch_companies = [c.strip() for c in raw_comp.split(",") if c.strip()]
 
         simple_english = resolve_request_simple_english(student_id)
+        explicit_output_lang = (
+            request.form.get("output_language")
+            or request.form.get("response_language")
+            or request.args.get("output_language")
+        )
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=explicit_output_lang,
+        )
 
         if request.form.get("batch_mode") == "true" or (batch_companies and len(batch_companies) > 1):
             if not batch_companies:
                 batch_companies = [selected_company] if selected_company != "General" else ["Google", "Microsoft", "Amazon", "TCS"]
-            batch_kwargs = {"simple_english": True} if simple_english else {}
+            batch_kwargs = {}
+            if simple_english:
+                batch_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                batch_kwargs["response_language"] = output_language
             batch_payload = run_batch_company_comparison(
                 resume_text=extracted_resume_text,
                 companies=batch_companies,
@@ -714,30 +832,40 @@ def analyze():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = (
-            compute_analysis_hash(
-                extracted_resume_text,
-                job_description,
-                selected_company,
-                simple_english=True,
-            )
-            if simple_english
-            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        input_hash = compute_analysis_hash(
+            extracted_resume_text,
+            job_description,
+            selected_company,
+            simple_english=bool(simple_english),
+            response_language=output_language,
         )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
             if cached_record:
                 logger.info(f"Analysis cache hit for hash {input_hash[:12]}... (analysis_id={cached_record['id']})")
+                redirect_target = url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
+                cached_payload = {
+                    "success": True,
+                    "cached": True,
+                    "status": "cached",
+                    "analysis_id": cached_record["id"],
+                    "redirect_url": redirect_target,
+                }
+                if claimed_here:
+                    submission_guard.complete(
+                        sub_token,
+                        scope="analyze",
+                        owner_id=token_owner,
+                        result_payload=cached_payload,
+                        status_code=200,
+                        redirect_url=redirect_target,
+                        analysis_id=cached_record["id"],
+                    )
+                    token_completed = True
                 if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({
-                        "success": True,
-                        "cached": True,
-                        "status": "cached",
-                        "analysis_id": cached_record["id"],
-                        "redirect_url": url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
-                    }), 200
-                return redirect(url_for("dashboard", analysis_id=cached_record["id"], from_cache="1"))
+                    return jsonify(cached_payload), 200
+                return redirect(redirect_target)
 
         # Check for asynchronous execution request (#2080)
         wants_async_job = (
@@ -755,7 +883,11 @@ def analyze():
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
-            async_kwargs = {"simple_english": True} if simple_english else {}
+            async_kwargs = {}
+            if simple_english:
+                async_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                async_kwargs["response_language"] = output_language
             start_async_analysis(
                 task=task,
                 coordinator_agent=coordinator_agent,
@@ -771,10 +903,11 @@ def analyze():
                 stored_resume_id=stored_resume_id,
                 stored_resume_label=stored_resume_label,
                 pdf_link_audit=pdf_link_audit,
+                **async_kwargs,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
-            return jsonify({
+            async_payload = {
                 "success": True,
                 "status": "started",
                 "stage": task.stage,
@@ -786,13 +919,29 @@ def analyze():
                 "status_url": f"/api/analysis/status/{task.task_id}",
                 "cancel_url": f"/api/analysis/cancel/{task.task_id}",
                 "jd_truncation": jd_truncation_meta
-            }), 202
+            }
+            if claimed_here:
+                submission_guard.complete(
+                    sub_token,
+                    scope="analyze",
+                    owner_id=token_owner,
+                    result_payload=async_payload,
+                    status_code=202,
+                    redirect_url=url_for("dashboard", analysis_id=file_uuid),
+                    analysis_id=file_uuid,
+                )
+                token_completed = True
+            return jsonify(async_payload), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
         is_basic_analysis = False
         fallback_notice = None
         try:
-            analyze_kwargs = {"simple_english": True} if simple_english else {}
+            analyze_kwargs = {}
+            if simple_english:
+                analyze_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                analyze_kwargs["response_language"] = output_language
             analysis_payload = coordinator_agent.analyze(
                 resume_text=extracted_resume_text,
                 job_description=job_description,
@@ -833,6 +982,11 @@ def analyze():
                 analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(extracted_resume_text)
             except Exception as tpl_phrase_err:
                 logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
+            try:
+                from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                analysis_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(extracted_resume_text)
+            except Exception as unassigned_err:
+                logger.warning(f"Non-blocking unassigned blocks detection error: {unassigned_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -847,6 +1001,12 @@ def analyze():
             student_id=student_id,
             stored_resume_id=stored_resume_id,
             stored_resume_label=stored_resume_label
+        )
+        _maybe_record_role_benchmark_score(
+            analysis_id=file_uuid,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=is_basic_analysis,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -869,16 +1029,30 @@ def analyze():
         if isinstance(analysis_payload, dict) and analysis_payload.get("security_warning"):
             flash(analysis_payload["security_warning"], "warning")
 
-        if request.is_json:
-            return jsonify({
-                "success": True,
-                "is_basic_analysis": is_basic_analysis,
-                "analysis_id": file_uuid,
-                "analysis_label": analysis_payload.get("analysis_label", "basic analysis (AI unavailable)") if is_basic_analysis else "full",
-                "redirect_url": url_for("dashboard", analysis_id=file_uuid)
-            }), 200
+        redirect_target = url_for("dashboard", analysis_id=file_uuid)
+        sync_payload = {
+            "success": True,
+            "is_basic_analysis": is_basic_analysis,
+            "analysis_id": file_uuid,
+            "analysis_label": analysis_payload.get("analysis_label", "basic analysis (AI unavailable)") if is_basic_analysis else "full",
+            "redirect_url": redirect_target,
+        }
+        if claimed_here:
+            submission_guard.complete(
+                sub_token,
+                scope="analyze",
+                owner_id=token_owner,
+                result_payload=sync_payload,
+                status_code=200,
+                redirect_url=redirect_target,
+                analysis_id=file_uuid,
+            )
+            token_completed = True
 
-        return redirect(url_for("dashboard", analysis_id=file_uuid))
+        if request.is_json:
+            return jsonify(sync_payload), 200
+
+        return redirect(redirect_target)
 
     except (RequestEntityTooLarge, ValueError) as ve:
         if isinstance(ve, RequestEntityTooLarge):
@@ -922,6 +1096,8 @@ def analyze():
         flash(friendly_message, "error")
         return redirect(url_for("index"))
     finally:
+        if claimed_here and not token_completed:
+            submission_guard.release(sub_token, scope="analyze", owner_id=token_owner)
         # Delete temporary uploaded files after analysis finishes or fails (#500)
         if file_uuid:
             try:
@@ -939,6 +1115,18 @@ def start_analysis_async():
     Validates resume text/file and schedules multi-agent processing in ThreadPoolExecutor.
     Returns task_id, stream_url (SSE), and status_url.
     """
+    json_body = request.get_json(silent=True) if request.is_json else None
+    sub_token = extract_submission_token(request, json_body=json_body)
+    token_owner = str(flask_session.get("user_id") or "")
+    claim = (
+        submission_guard.claim(sub_token, scope="analyze_api_start", owner_id=token_owner)
+        if sub_token
+        else None
+    )
+    if claim is not None and claim.is_duplicate:
+        return _duplicate_analysis_response(claim, prefer_json=True)
+    claimed_here = bool(sub_token and claim is not None and claim.acquired)
+    token_completed = False
     try:
         # Validate privacy & third-party AI processing consent (#304)
         if not _has_privacy_consent(request):
@@ -1109,29 +1297,49 @@ def start_analysis_async():
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         simple_english = resolve_request_simple_english(student_id)
-        input_hash = (
-            compute_analysis_hash(
-                extracted_resume_text,
-                job_description,
-                selected_company,
-                simple_english=True,
-            )
-            if simple_english
-            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        explicit_output_lang = (
+            request.form.get("output_language")
+            or request.form.get("response_language")
+            or request.args.get("output_language")
+        )
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=explicit_output_lang,
+        )
+        input_hash = compute_analysis_hash(
+            extracted_resume_text,
+            job_description,
+            selected_company,
+            simple_english=bool(simple_english),
+            response_language=output_language,
         )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
             if cached_record:
                 logger.info(f"API start cache hit for hash {input_hash[:12]}... (analysis_id={cached_record['id']})")
-                return jsonify({
+                redirect_target = url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
+                cached_payload = {
                     "success": True,
                     "cached": True,
                     "status": "cached",
                     "task_id": None,
                     "analysis_id": cached_record["id"],
-                    "redirect_url": url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
-                }), 200
+                    "redirect_url": redirect_target,
+                }
+                if claimed_here:
+                    submission_guard.complete(
+                        sub_token,
+                        scope="analyze_api_start",
+                        owner_id=token_owner,
+                        result_payload=cached_payload,
+                        status_code=200,
+                        redirect_url=redirect_target,
+                        analysis_id=cached_record["id"],
+                    )
+                    token_completed = True
+                return jsonify(cached_payload), 200
 
         task = create_analysis_task(
             company_name=selected_company,
@@ -1142,7 +1350,11 @@ def start_analysis_async():
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
 
-        async_kwargs = {"simple_english": True} if simple_english else {}
+        async_kwargs = {}
+        if simple_english:
+            async_kwargs["simple_english"] = True
+        if output_language and output_language != "en":
+            async_kwargs["response_language"] = output_language
         start_async_analysis(
             task=task,
             coordinator_agent=coordinator_agent,
@@ -1157,12 +1369,13 @@ def start_analysis_async():
             pdf_metadata_hygiene=pdf_metadata_hygiene,
             stored_resume_id=stored_resume_id,
             stored_resume_label=stored_resume_label,
-            pdf_link_audit=pdf_link_audit
+            pdf_link_audit=pdf_link_audit,
+            **async_kwargs,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
 
-        return jsonify({
+        start_payload = {
             "success": True,
             "status": "started",
             "stage": task.stage,
@@ -1175,7 +1388,19 @@ def start_analysis_async():
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
             "format_compatibility": format_compatibility,
             "pdf_link_audit": pdf_link_audit
-        }), 202
+        }
+        if claimed_here:
+            submission_guard.complete(
+                sub_token,
+                scope="analyze_api_start",
+                owner_id=token_owner,
+                result_payload=start_payload,
+                status_code=202,
+                redirect_url=url_for("dashboard", analysis_id=file_uuid),
+                analysis_id=file_uuid,
+            )
+            token_completed = True
+        return jsonify(start_payload), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
         if isinstance(ve, RequestEntityTooLarge):
@@ -1193,6 +1418,9 @@ def start_analysis_async():
         logger.error(f"Failed to start async analysis: {str(e)}")
         friendly_message = format_ai_error_for_user(e)
         return jsonify({"success": False, "error": friendly_message}), 500
+    finally:
+        if claimed_here and not token_completed:
+            submission_guard.release(sub_token, scope="analyze_api_start", owner_id=token_owner)
 
 
 @analysis_bp.route("/api/analysis/stream/<task_id>")
@@ -1385,7 +1613,16 @@ def rerun_analysis(analysis_id: str):
         is_basic = False
         fallback_notice = None
         try:
-            analyze_kwargs = {"simple_english": True} if simple_english else {}
+            output_language = resolve_request_output_language(
+                student_id=student_id,
+                session_store=flask_session,
+                explicit_value=request.form.get("output_language") or request.args.get("output_language"),
+            )
+            analyze_kwargs = {}
+            if simple_english:
+                analyze_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                analyze_kwargs["response_language"] = output_language
             analysis_payload = coordinator_agent.analyze(
                 resume_text=resume_text,
                 job_description=job_description,
@@ -1413,6 +1650,12 @@ def rerun_analysis(analysis_id: str):
             job_description=job_description,
             results_dict=analysis_payload,
             student_id=student_id
+        )
+        _maybe_record_role_benchmark_score(
+            analysis_id=new_analysis_id,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=is_basic,
         )
 
         # Do not cache basic fallback analyses (#849)
@@ -1739,7 +1982,16 @@ def api_confirm_resume_analysis():
     # Trigger multi-agent placement analysis using the reviewed information
     try:
         simple_english = resolve_request_simple_english(student_id)
-        analyze_kwargs = {"simple_english": True} if simple_english else {}
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=payload.get("output_language") or payload.get("response_language"),
+        )
+        analyze_kwargs = {}
+        if simple_english:
+            analyze_kwargs["simple_english"] = True
+        if output_language and output_language != "en":
+            analyze_kwargs["response_language"] = output_language
         analysis_payload = coordinator_agent.analyze(
             resume_text=reconstructed_resume_text,
             job_description=job_description,
@@ -1754,6 +2006,12 @@ def api_confirm_resume_analysis():
             job_description=job_description,
             results_dict=analysis_payload,
             student_id=student_id
+        )
+        _maybe_record_role_benchmark_score(
+            analysis_id=file_uuid,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=False,
         )
 
         # Update cache to indicate review completed
@@ -2345,6 +2603,28 @@ def dashboard(analysis_id: str) -> str:
                 "advisory_only": True,
             }
 
+    # Collect unassigned / unrecognised resume text blocks (#2951) deterministically
+    unassigned_blocks = None
+    if isinstance(analysis_record.get("results"), dict):
+        unassigned_blocks = analysis_record["results"].get("unassigned_blocks")
+    if not isinstance(unassigned_blocks, dict):
+        try:
+            from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+            unassigned_blocks = extract_unassigned_resume_blocks(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as unassigned_err:
+            logger.warning(f"Error collecting unassigned resume blocks: {unassigned_err}")
+            unassigned_blocks = {
+                "has_unassigned": False,
+                "count": 0,
+                "blocks": [],
+                "explanation": "",
+                "summary_message": "",
+                "ai_reused": False,
+                "deterministic_only": True,
+            }
+
     # Resolve optional degree-track default context (#2371; None when unset)
     selected_degree_track = None
     degree_skill_gap = None
@@ -2546,6 +2826,25 @@ def dashboard(analysis_id: str) -> str:
         due_contact_followups = []
 
     # Prepare ATS Score Confidence Indicator (#598)
+    ats_peer_percentile = None
+    try:
+        from utils.ats_percentile_service import (
+            get_anonymized_bucket_percentile,
+            sync_latest_ats_contribution_if_opted_in,
+        )
+        ra_score = (results.get("resume_analysis") or {}).get("ats_score")
+        bd_score = (results.get("ats_breakdown") or {}).get("total_score")
+        eff_ats = bd_score if bd_score is not None else ra_score
+        if current_uid and eff_ats is not None:
+            sync_latest_ats_contribution_if_opted_in(student_id=str(current_uid), ats_score=eff_ats)
+        if eff_ats is not None:
+            ats_peer_percentile = get_anonymized_bucket_percentile(
+                ats_score=eff_ats,
+                student_id=str(current_uid) if current_uid else None,
+            )
+    except Exception as pct_err:
+        logger.warning(f"Error computing anonymized ATS peer percentile: {pct_err}")
+
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
         ats_confidence = calculate_ats_score_confidence(
@@ -2625,6 +2924,35 @@ def dashboard(analysis_id: str) -> str:
             except Exception as srf_rm_err:
                 logger.warning(f"Error enriching roadmap_reschedule with skill refresh: {srf_rm_err}")
 
+    try:
+        from utils.roadmap_checkpoint_service import attach_checkpoints_to_roadmap
+        _cp_owner = str(current_uid or "").strip() or None
+        if isinstance(initial_timeline_roadmap, dict) and initial_timeline_roadmap.get("plan"):
+            attach_checkpoints_to_roadmap(
+                initial_timeline_roadmap["plan"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+        if isinstance(roadmap_reschedule, dict) and roadmap_reschedule.get("plan"):
+            attach_checkpoints_to_roadmap(
+                roadmap_reschedule["plan"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+        if isinstance(analysis_record.get("results"), dict) and isinstance(
+            analysis_record["results"].get("learning_roadmap"), list
+        ):
+            attach_checkpoints_to_roadmap(
+                analysis_record["results"]["learning_roadmap"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+    except Exception as cp_err:
+        logger.warning(f"Error attaching roadmap week checkpoints: {cp_err}")
+
     from utils.comparison_state_helper import classify_comparison_state
     _jm = (analysis_record.get("results") or {}).get("job_match") or {}
     _matched_skills = _jm.get("matching_skills") or _jm.get("matched_skills") or []
@@ -2652,8 +2980,40 @@ def dashboard(analysis_id: str) -> str:
         except Exception as end_err:
             logger.warning(f"Error loading approved endorsements for dashboard: {end_err}")
 
+    role_benchmark = None
+    benchmark_opted_in = True
+    try:
+        from db.coding_practice import get_student_profile
+        from utils.role_score_benchmark_service import (
+            extract_score_from_analysis,
+            get_role_benchmark_percentile,
+            is_student_benchmark_opted_in,
+        )
+
+        bench_owner = str(current_uid or analysis_record.get("student_id") or student_id or "default_student").strip()
+        prof = get_student_profile(bench_owner) or {}
+        role_pref = (analysis_record.get("results") or {}).get("role_preparation") or (analysis_record.get("results") or {}).get("role_prep") or {}
+        bench_role = (
+            (role_pref.get("role_title") if isinstance(role_pref, dict) else None)
+            or prof.get("target_role")
+            or "Software Engineer"
+        )
+        bench_year = prof.get("grad_year")
+        bench_score = extract_score_from_analysis(analysis_record.get("results"))
+        if bench_score is not None:
+            role_benchmark = get_role_benchmark_percentile(
+                target_role=bench_role,
+                candidate_score=bench_score,
+                grad_year=bench_year,
+            )
+        benchmark_opted_in = is_student_benchmark_opted_in(bench_owner)
+    except Exception as bench_err:
+        logger.warning(f"Error computing role score benchmark for dashboard: {bench_err}")
+
     return render_template(
         "dashboard.html",
+        role_benchmark=role_benchmark,
+        benchmark_opted_in=benchmark_opted_in,
         dashboard_layout=dashboard_layout,
         result_provenance=result_provenance,
         comparison_state=comparison_state,
@@ -2720,10 +3080,30 @@ def dashboard(analysis_id: str) -> str:
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
         template_phrase_audit=template_phrase_audit,
+        unassigned_blocks=unassigned_blocks,
         course_tracker_summary=course_tracker_summary,
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
         degree_skill_gap=degree_skill_gap,
+        draft_source_payload={
+            "analysis_id": analysis_id,
+            "original_text": (
+                (keyword_highlighter or {}).get("raw_resume_text")
+                or (analysis_record.get("results") or {}).get("extracted_resume_text")
+                or analysis_record.get("resume_text")
+                or ""
+            ),
+            "suggestions": [
+                {
+                    "id": f"sug-{idx}",
+                    "section": b.get("section", "experience"),
+                    "original_bullet": b.get("original_bullet", ""),
+                    "suggested_rewrite": b.get("suggested_rewrite", ""),
+                }
+                for idx, b in enumerate((bullet_rewrites or {}).get("bullets") or [])
+            ],
+        },
+        ats_peer_percentile=ats_peer_percentile,
     )
 
     return jsonify({
@@ -4192,6 +4572,177 @@ def get_bullet_rewrites_api(analysis_id: str):
     except Exception as e:
         logger.error(f"Error in bullet-rewrites API: {e}")
         return jsonify({"error": str(e), "has_bullets": False, "bullets": []}), 500
+
+
+def _maybe_record_role_benchmark_score(
+    analysis_id: str,
+    student_id: Optional[str],
+    results_dict: Dict[str, Any],
+    is_basic: bool = False,
+) -> None:
+    """Safely records an anonymized `(role, year, score)` benchmark entry if opted in (#2719)."""
+    if is_basic or not isinstance(results_dict, dict):
+        return
+    try:
+        from db.coding_practice import get_student_profile
+        from utils.role_score_benchmark_service import (
+            extract_score_from_analysis,
+            record_anonymized_score_contribution,
+        )
+
+        score_val = extract_score_from_analysis(results_dict)
+        if score_val is None:
+            return
+        prof = get_student_profile(student_id or "default_student") or {}
+        role_pref = results_dict.get("role_preparation") or results_dict.get("role_prep") or {}
+        target_role = (
+            (role_pref.get("role_title") if isinstance(role_pref, dict) else None)
+            or prof.get("target_role")
+            or "Software Engineer"
+        )
+        record_anonymized_score_contribution(
+            analysis_id=analysis_id,
+            student_id=student_id,
+            target_role=target_role,
+            score=score_val,
+            grad_year=prof.get("grad_year"),
+        )
+    except Exception as exc:
+        logger.debug(f"Non-blocking role benchmark contribution skipped: {exc}")
+
+
+@analysis_bp.route("/api/benchmark/role-percentile", methods=["GET"])
+def api_get_role_benchmark_percentile():
+    """Returns anonymized aggregate distribution and percentile by role & year (#2719)."""
+    from utils.role_score_benchmark_service import get_role_benchmark_percentile
+
+    target_role = request.args.get("role", "Software Engineer")
+    grad_year = request.args.get("year")
+    raw_score = request.args.get("score")
+    if raw_score is None:
+        return jsonify({"success": False, "error": "score query parameter is required."}), 400
+    try:
+        score_val = float(raw_score)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "score must be numeric."}), 400
+
+    res = get_role_benchmark_percentile(
+        target_role=target_role,
+        candidate_score=score_val,
+        grad_year=grad_year,
+    )
+    return jsonify({"success": True, **res}), 200
+
+
+@analysis_bp.route("/api/settings/benchmark-opt-in", methods=["GET", "POST"])
+def api_benchmark_opt_in_setting():
+    """Gets or updates the signed-in student's anonymized score benchmark opt-in/out preference (#2719)."""
+    uid = (
+        flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or flask_session.get("student_id")
+    )
+    if not uid and current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        uid = "default_student"
+    if not uid:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.role_score_benchmark_service import (
+        is_student_benchmark_opted_in,
+        set_student_benchmark_opt_in,
+    )
+
+    if request.method == "GET":
+        return jsonify({"success": True, "opted_in": is_student_benchmark_opted_in(str(uid))}), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    raw_opt = payload.get("opted_in")
+    opted_in = (
+        raw_opt.strip().lower() in ("1", "true", "yes", "on")
+        if isinstance(raw_opt, str)
+        else bool(raw_opt)
+    )
+    result = set_student_benchmark_opt_in(str(uid), opted_in)
+    return jsonify({"success": True, **result}), 200
+@analysis_bp.route("/api/resume/draft/<analysis_id>", methods=["POST"])
+def api_generate_revised_resume_draft(analysis_id: str):
+    """
+    Generates a non-destructive revised plain-text resume draft applying ONLY
+    accepted rewrite suggestions (#2720). Never overwrites the original resume.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/draft/<analysis_id>/download", methods=["POST"])
+def api_download_revised_resume_draft(analysis_id: str):
+    """Downloads the revised resume draft as plain text without modifying original data (#2720)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return Response(
+        result["revised_text"],
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=revised_resume_draft_{analysis_id}.txt"},
+    )
 
 
 @analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
@@ -7205,6 +7756,28 @@ def api_check_header_contacts():
     resume_text = payload.get("resume_text") or ""
     result = check_header_contacts(resume_text)
     return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/insights/skills", methods=["GET"])
+def competency_heatmap_view():
+    """Renders the /insights/skills competency heatmap across all skill domains."""
+    from utils.competency_heatmap_service import build_competency_heatmap
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    target_role = (request.args.get("target_role") or "Software Engineer").strip()
+    heatmap = build_competency_heatmap(student_id=student_id, target_role=target_role)
+    return render_template("competency_heatmap.html", heatmap=heatmap)
+
+
+@analysis_bp.route("/api/insights/skills", methods=["GET"])
+def api_competency_heatmap():
+    """JSON API for /insights/skills competency heatmap."""
+    from utils.competency_heatmap_service import build_competency_heatmap
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    target_role = (request.args.get("target_role") or "Software Engineer").strip()
+    heatmap = build_competency_heatmap(student_id=student_id, target_role=target_role)
+    return jsonify({"success": True, **heatmap}), 200
 
 
 

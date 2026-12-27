@@ -6,6 +6,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Campus Placement Peer Leaderboard – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
+  {% include "_theme_head.html" %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
@@ -188,7 +189,7 @@
       <div class="col-md-3 col-6">
         <div class="card glass-card p-3 border-0 text-center h-100">
           <div class="text-primary mb-1"><i class="fa-solid fa-users fa-2x"></i></div>
-          <h3 class="fw-bold mb-0 text-dark">{{ stats.total_students }}</h3>
+          <h3 class="fw-bold mb-0 text-dark">{{ stats.total_students_display|default(stats.total_students) }}</h3>
           <small class="text-secondary fw-semibold">Ranked Students</small>
         </div>
       </div>
@@ -209,7 +210,7 @@
       <div class="col-md-3 col-6">
         <div class="card glass-card p-3 border-0 text-center h-100">
           <div class="text-warning mb-1"><i class="fa-solid fa-crown fa-2x"></i></div>
-          <h3 class="fw-bold mb-0 text-warning">{{ stats.platinum_count }}</h3>
+          <h3 class="fw-bold mb-0 text-warning">{{ stats.platinum_count_display|default(stats.platinum_count) }}</h3>
           <small class="text-secondary fw-semibold">Platinum Achievers</small>
         </div>
       </div>

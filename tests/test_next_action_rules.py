@@ -23,7 +23,6 @@ import datetime as dt
 from datetime import datetime, timezone, timedelta
 import pytest
 
-import config
 from app import app
 from utils.database import (
     init_db,
@@ -42,14 +41,11 @@ from utils.next_action_rules import (
 
 
 @pytest.fixture(autouse=True)
-def setup_test_db(tmp_path, monkeypatch):
+def setup_test_db(isolated_storage_paths):
     """Initializes an isolated SQLite database for each test run."""
-    test_db = str(tmp_path / "test_next_action.db")
-    monkeypatch.setattr(config, "DATABASE_PATH", test_db)
-    monkeypatch.setattr(config, "BASE_DIR", str(tmp_path))
     init_db()
     ensure_dismissals_table()
-    return test_db
+    return str(isolated_storage_paths.db_path)
 
 
 @pytest.fixture

@@ -38,6 +38,13 @@ def cloud_fundamentals_page():
         selected_difficulty = "all"
         questions = filter_cloud_fundamentals_questions(include_answers=True)
 
+    try:
+        from utils.question_difficulty_calibration_service import enrich_questions_with_difficulty
+
+        enrich_questions_with_difficulty(questions)
+    except Exception:
+        pass
+
     return render_template(
         "cloud_fundamentals.html",
         catalog=catalog,

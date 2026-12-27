@@ -1,0 +1,338 @@
+{
+  "guide_id": "campus_role_explainers",
+  "title": "Day-in-the-Life Tech Role Explainers",
+  "subtitle": "Look past job titles: compare daily tasks, core tools, growth trajectories, and common misconceptions before targeting a role.",
+  "last_reviewed": "2026-12-24",
+  "roles": [
+    {
+      "id": "software_engineer",
+      "title": "Software Engineer (SDE)",
+      "category": "Engineering",
+      "one_liner": "Designs, builds, tests, and maintains user-facing features and internal services across the software lifecycle.",
+      "typical_tasks": [
+        "Break down product specs into small pull requests and design API contracts or UI flows.",
+        "Write production application code alongside automated unit and integration tests.",
+        "Review teammates' pull requests for correctness, edge cases, and maintainability.",
+        "Debug production logs, reproduce customer bugs, and ship incremental fixes."
+      ],
+      "tools": ["Git", "VS Code / IntelliJ", "Docker", "PostgreSQL", "Postman", "GitHub Actions"],
+      "skills": ["Data Structures & Algorithms", "Python / Java", "SQL", "REST APIs", "Unit Testing"],
+      "growth_path": [
+        "Junior / Associate Software Engineer (SDE-1)",
+        "Software Engineer (SDE-2)",
+        "Senior Software Engineer",
+        "Staff Engineer or Engineering Manager"
+      ],
+      "misconceptions": [
+        {
+          "myth": "90% of the job is solving competitive programming puzzles from scratch.",
+          "reality": "Most daily work involves reading existing codebases, integrating APIs cleanly, debugging edge cases, and writing clear tests."
+        },
+        {
+          "myth": "You work silently alone with headphones all week.",
+          "reality": "Design reviews, pair debugging, sprint planning, and PR feedback require frequent written and spoken collaboration."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=software_developer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "data_analyst",
+      "title": "Data Analyst",
+      "category": "Data & Analytics",
+      "one_liner": "Turns messy operational and product data into trustworthy metrics, dashboards, and clear business recommendations.",
+      "typical_tasks": [
+        "Write multi-table SQL queries and data-cleaning pipelines to inspect conversion, retention, or revenue trends.",
+        "Build and refresh interactive dashboards in Power BI or Tableau for product and operations teams.",
+        "Validate metric anomalies by checking tracking events, null rates, and upstream ETL jobs.",
+        "Present concise insights and experiment readouts (A/B tests) to non-technical stakeholders."
+      ],
+      "tools": ["SQL (Postgres / BigQuery)", "Excel", "Power BI / Tableau", "Python (Pandas)", "Jupyter", "Git"],
+      "skills": ["SQL Window Functions", "Statistics & A/B Testing", "Data Cleaning", "Data Visualization", "Business Communication"],
+      "growth_path": [
+        "Junior Data Analyst",
+        "Data Analyst / BI Analyst",
+        "Senior Analytics Engineer or Senior Data Analyst",
+        "Lead Product Analyst or Analytics Manager"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Data analysts spend all day training deep neural networks.",
+          "reality": "Most impact comes from clean SQL definitions, reliable KPI dashboards, and asking sharper business questions."
+        },
+        {
+          "myth": "Real datasets are clean CSV files ready for charts.",
+          "reality": "Expect duplicate rows, timezone mismatches, missing IDs, and clarifying metric definitions before charting."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=data_analyst",
+      "skill_gap_role_id": "data_analyst",
+      "skill_gap_url": "/history?role=data_analyst"
+    },
+    {
+      "id": "qa_engineer",
+      "title": "QA & Test Automation Engineer (SDET)",
+      "category": "Quality & Reliability",
+      "one_liner": "Prevents customer-facing regressions by designing test strategies, automating end-to-end suites, and hardening release quality.",
+      "typical_tasks": [
+        "Convert feature specs and bug history into edge-case test plans and reproducible bug reports.",
+        "Build and stabilize automated browser and API test suites (Playwright, Selenium, Pytest).",
+        "Investigate flaky CI checks, race conditions, and environment parity issues before releases.",
+        "Verify security boundaries, accessibility checks, and regression sign-offs during deployments."
+      ],
+      "tools": ["Playwright / Selenium", "Pytest / JUnit", "Postman", "GitHub Actions", "Chrome DevTools", "Jira"],
+      "skills": ["Test Automation", "API & Contract Testing", "Python / JavaScript", "Debugging", "Edge-Case Analysis"],
+      "growth_path": [
+        "Associate QA / Test Engineer",
+        "SDET / QA Automation Engineer",
+        "Senior SDET / Quality Architect",
+        "Head of Quality Engineering or Release Engineering Lead"
+      ],
+      "misconceptions": [
+        {
+          "myth": "QA engineers only click buttons manually without writing code.",
+          "reality": "Modern SDETs write maintainable automation frameworks, mock servers, and CI performance/regression gates."
+        },
+        {
+          "myth": "QA is a dead-end track away from engineering.",
+          "reality": "Quality engineering feeds directly into Staff SDET, DevOps/Platform, and backend engineering leadership."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=qa_engineer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "devops_engineer",
+      "title": "DevOps / Site Reliability Engineer",
+      "category": "Cloud & Infrastructure",
+      "one_liner": "Automates build pipelines, cloud infrastructure, observability, and incident resilience so engineering teams ship safely.",
+      "typical_tasks": [
+        "Maintain CI/CD pipelines so code tests, security scans, and rollouts execute automatically.",
+        "Provision and version cloud infrastructure using Infrastructure-as-Code (Terraform, Docker, Kubernetes).",
+        "Configure alerts, dashboards, and latency/error SLOs to catch outages before users notice.",
+        "Lead blameless post-incident reviews and automate fixes for recurring operational bottlenecks."
+      ],
+      "tools": ["Linux", "Docker", "Kubernetes", "Terraform", "GitHub Actions", "Prometheus / Grafana"],
+      "skills": ["Linux & Networking", "CI/CD Automation", "Containers & Orchestration", "Scripting (Python / Bash)", "Observability"],
+      "growth_path": [
+        "Junior DevOps / Cloud Associate",
+        "DevOps / SRE Engineer",
+        "Senior Platform / Reliability Engineer",
+        "Principal Infrastructure Architect"
+      ],
+      "misconceptions": [
+        {
+          "myth": "DevOps just means manually restarting crashed servers at night.",
+          "reality": "Strong SRE teams replace manual firefighting with automated rollbacks, declarative infra, and resilient alerting."
+        },
+        {
+          "myth": "You never write code in DevOps.",
+          "reality": "You regularly write Python/Go automation tooling, Terraform modules, and CI pipeline scripts."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=devops_engineer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "support_engineer",
+      "title": "Technical Support Engineer",
+      "category": "Customer Engineering & Operations",
+      "one_liner": "Diagnoses live customer technical issues, reads API/application logs, ships reproducible bug reports, and helps users succeed.",
+      "typical_tasks": [
+        "Triage customer tickets involving API errors, authentication failures, webhook drops, or configuration bugs.",
+        "Reproduce issues in sandbox environments using curl, SQL queries, and browser network traces.",
+        "Escalate verified root-cause findings with clean logs and minimal repros to core engineering teams.",
+        "Write troubleshooting playbooks, FAQ updates, and small diagnostic helper scripts to cut repeat tickets."
+      ],
+      "tools": ["Postman / curl", "SQL", "Chrome DevTools", "Sentry / Log Viewers", "Zendesk / Jira", "Python"],
+      "skills": ["HTTP & API Debugging", "SQL Diagnostics", "Linux / Logs Reading", "Clear Technical Writing", "Customer Empathy"],
+      "growth_path": [
+        "Associate Technical Support Engineer",
+        "Senior Support / Solutions Engineer",
+        "Customer Reliability Engineer or TAM",
+        "Solutions Architect, Product Specialist, or Backend Engineer"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Technical support is non-technical call-center scripting.",
+          "reality": "SaaS and developer-tool support engineers inspect JSON payloads, SQL states, TLS handshakes, and stack traces daily."
+        },
+        {
+          "myth": "You cannot transition into SWE or Product from support.",
+          "reality": "Deep product knowledge makes support engineers top internal candidates for Solutions Engineering, PM, and SWE."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=support_engineer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "backend_engineer",
+      "title": "Backend Engineer",
+      "category": "Engineering",
+      "one_liner": "Builds reliable APIs, data models, background workers, and authentication boundaries that power applications at scale.",
+      "typical_tasks": [
+        "Design database schemas, indexes, and transactional workflows for consistency and speed.",
+        "Implement REST/GraphQL endpoints with input validation, rate limiting, and structured error handling.",
+        "Build asynchronous background jobs for emails, exports, webhooks, and heavy file processing.",
+        "Profile slow SQL queries, eliminate N+1 loops, and tune caching strategies."
+      ],
+      "tools": ["Python / Java / Go", "PostgreSQL / MySQL", "Redis", "Docker", "Postman", "Pytest"],
+      "skills": ["API Design", "Relational Databases & Indexing", "Caching & Queues", "Concurrency", "Security Basics"],
+      "growth_path": [
+        "Junior Backend Developer",
+        "Backend Engineer",
+        "Senior Backend / Distributed Systems Engineer",
+        "Principal / Staff Backend Architect"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Backend engineering is mostly writing complex sorting algorithms.",
+          "reality": "It is primarily schema modeling, failure handling, idempotency, SQL optimization, and maintainable service boundaries."
+        },
+        {
+          "myth": "Latency only matters for million-QPS companies.",
+          "reality": "Even small campus or SaaS apps stall immediately from unindexed joins and missing request timeouts."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=backend_engineer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "frontend_engineer",
+      "title": "Frontend / Web Engineer",
+      "category": "Engineering",
+      "one_liner": "Crafts fast, accessible, responsive web interfaces connecting design systems cleanly with backend APIs.",
+      "typical_tasks": [
+        "Build reusable UI components with semantic HTML, responsive CSS layouts, and TypeScript/JavaScript.",
+        "Manage client state, optimistic updates, error boundaries, and graceful loading skeletons.",
+        "Test keyboard navigation, contrast ratios, screen-reader labels, and mobile viewport behavior.",
+        "Optimize Core Web Vitals, bundle sizes, and unnecessary re-renders."
+      ],
+      "tools": ["TypeScript / JavaScript", "React", "HTML5 / CSS3", "Vite / Webpack", "Vitest / Playwright", "Chrome DevTools"],
+      "skills": ["Semantic HTML & Accessibility", "Modern CSS Layout", "DOM & Async JS", "Component Architecture", "Client Performance"],
+      "growth_path": [
+        "Junior Frontend Developer",
+        "Frontend Engineer",
+        "Senior Frontend / UI Systems Engineer",
+        "Staff Frontend Architect or Design Engineering Lead"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Frontend is only picking button colors and centering boxes.",
+          "reality": "Production frontends manage complex async state machines, accessibility compliance, caching, and browser rendering budgets."
+        },
+        {
+          "myth": "Frameworks remove the need to understand vanilla JS and HTML.",
+          "reality": "Debugging closures, event bubbling, CORS, and semantic forms depends directly on core web fundamentals."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=web_developer",
+      "skill_gap_role_id": "web_developer",
+      "skill_gap_url": "/history?role=web_developer"
+    },
+    {
+      "id": "ml_engineer",
+      "title": "Machine Learning Engineer",
+      "category": "Data & Analytics",
+      "one_liner": "Trains, evaluates, packages, and monitors predictive and NLP/AI models integrated into real software products.",
+      "typical_tasks": [
+        "Curate training/evaluation datasets, catch label leakage, and build reproducible validation splits.",
+        "Train baseline statistical models before tuning neural/LLM pipelines against latency and cost limits.",
+        "Wrap model inference behind typed FastAPI/Docker services with fallback rules and metrics logging.",
+        "Monitor model drift, precision/recall tradeoffs, and edge-case failure slices in production."
+      ],
+      "tools": ["Python", "PyTorch / Scikit-learn", "Pandas / NumPy", "FastAPI", "Docker", "MLflow / Weights & Biases"],
+      "skills": ["Applied Statistics & ML", "Data Pipelines", "Python Engineering", "Model Evaluation", "API Deployment"],
+      "growth_path": [
+        "Junior ML / AI Engineer",
+        "Machine Learning Engineer",
+        "Senior Applied Scientist / MLOps Engineer",
+        "Principal ML Architect"
+      ],
+      "misconceptions": [
+        {
+          "myth": "ML engineers only call `model.fit()` in notebooks.",
+          "reality": "Over 70% of production ML work is data quality, evaluation harnesses, API serving, latency budgets, and monitoring."
+        },
+        {
+          "myth": "Always start with the largest deep learning model.",
+          "reality": "Strong ML engineers benchmark simple baselines first to verify signal, speed, and explainability."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=ml_engineer",
+      "skill_gap_role_id": "data_analyst",
+      "skill_gap_url": "/history?role=data_analyst"
+    },
+    {
+      "id": "cloud_engineer",
+      "title": "Cloud Platform Engineer",
+      "category": "Cloud & Infrastructure",
+      "one_liner": "Designs secure cloud networking, IAM permissions, managed storage, and cost-efficient compute environments.",
+      "typical_tasks": [
+        "Configure VPCs, subnets, TLS load balancers, and least-privilege IAM roles for application workloads.",
+        "Set up automated backups, object lifecycle policies, and secrets rotation across staging and prod.",
+        "Audit cloud billing dashboards to right-size instances and eliminate idle storage/network spend.",
+        "Support development teams with golden deployment templates and compliance guardrails."
+      ],
+      "tools": ["AWS / GCP / Azure", "Terraform", "Docker", "Linux", "CloudWatch / Stackdriver", "Git"],
+      "skills": ["Cloud Networking & DNS", "IAM & Security Hygiene", "Infrastructure as Code", "Storage & Backup Design", "Cost Optimization"],
+      "growth_path": [
+        "Cloud Support / Junior Cloud Engineer",
+        "Cloud Platform Engineer",
+        "Senior Cloud Architect",
+        "Principal Infrastructure & Security Lead"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Cloud engineering just means clicking through the AWS web console.",
+          "reality": "Teams rely on version-controlled Terraform/Pulumi templates so environments stay repeatable and auditable."
+        },
+        {
+          "myth": "Cloud security is handled solely by a separate security team.",
+          "reality": "S3 bucket permissions, VPC ingress rules, and secret management are core daily responsibilities."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=cloud_engineer",
+      "skill_gap_role_id": "software_developer",
+      "skill_gap_url": "/history?role=software_developer"
+    },
+    {
+      "id": "product_analyst",
+      "title": "Product & Business Analyst",
+      "category": "Customer Engineering & Operations",
+      "one_liner": "Connects user behavior data, customer interviews, and funnel metrics to help product teams decide what to build next.",
+      "typical_tasks": [
+        "Map user onboarding and drop-off funnels using SQL and event analytics.",
+        "Write clear PRDs, acceptance criteria, and edge-case walkthroughs alongside engineers and designers.",
+        "Design A/B experiment hypotheses and interpret conversion impact without p-hacking.",
+        "Synthesize support tickets and usability feedback into prioritized backlog improvements."
+      ],
+      "tools": ["SQL", "Excel / Sheets", "Mixpanel / Amplitude", "Figma", "Jira / Linear", "Notion"],
+      "skills": ["Funnel & Cohort Analysis", "Product Thinking", "SQL & Spreadsheets", "Structured Writing", "Stakeholder Alignment"],
+      "growth_path": [
+        "Associate Business / Product Analyst",
+        "Product Analyst / Associate Product Manager",
+        "Product Manager",
+        "Senior PM / Group Product Manager"
+      ],
+      "misconceptions": [
+        {
+          "myth": "Product analysts only make slide decks without touching technical data.",
+          "reality": "Writing SQL queries, reading API constraints, and validating tracking schemas are essential daily tasks."
+        },
+        {
+          "myth": "Good product sense means copying competitor features.",
+          "reality": "Effective analysts isolate root user friction with evidence before proposing minimal solutions."
+        }
+      ],
+      "roadmap_url": "/study-planner?role=product_analyst",
+      "skill_gap_role_id": "data_analyst",
+      "skill_gap_url": "/history?role=data_analyst"
+    }
+  ]
+}

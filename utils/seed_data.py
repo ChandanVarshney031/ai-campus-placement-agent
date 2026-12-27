@@ -32,6 +32,7 @@ import sqlite3
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+from db.connection import open_sqlite_connection
 
 # Ensure project root is in sys.path when script is invoked directly
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -93,7 +94,7 @@ def get_seed_status(db_path: Optional[Union[str, Path]] = None) -> Dict[str, Any
     if not target.exists():
         return {"database_exists": False, "target_path": str(target), "counts": {}}
 
-    conn = sqlite3.connect(target)
+    conn = open_sqlite_connection(target)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -185,7 +186,7 @@ def reset_seed_data(
     if reset_all:
         from utils.sql_safety import require_valid_identifier
 
-        conn = sqlite3.connect(target)
+        conn = open_sqlite_connection(target)
         conn.execute("PRAGMA foreign_keys = ON")
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
@@ -200,7 +201,7 @@ def reset_seed_data(
         init_db(target)
         return {"all_tables_reset": len(tables), "message": f"Completely reset all tables in {target.name}."}
 
-    conn = sqlite3.connect(target)
+    conn = open_sqlite_connection(target)
     conn.execute("PRAGMA foreign_keys = ON")
     cursor = conn.cursor()
     deleted_counts: Dict[str, int] = {}
@@ -266,7 +267,7 @@ def seed_development_data(
     if reset_first:
         reset_seed_data(target)
 
-    conn = sqlite3.connect(target)
+    conn = open_sqlite_connection(target)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()

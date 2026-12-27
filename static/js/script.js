@@ -587,6 +587,17 @@ function initInterviewDraftLogoutCleanup() {
  * defaulting to the system preference (prefers-color-scheme) (#158).
  */
 function getPreferredTheme() {
+  try {
+    const sessPref = sessionStorage.getItem("themePreference");
+    if (sessPref === "dark" || sessPref === "light") {
+      return sessPref;
+    }
+    if (sessPref === "system") {
+      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    }
+  } catch (e) {
+    // Ignore storage errors
+  }
   const storedTheme = localStorage.getItem("theme");
   if (storedTheme === "dark" || storedTheme === "light") {
     return storedTheme;
@@ -599,6 +610,7 @@ function getPreferredTheme() {
 
 function setTheme(theme) {
   document.documentElement.setAttribute("data-bs-theme", theme);
+  document.documentElement.style.colorScheme = theme;
   const toggleBtns = document.querySelectorAll(".theme-toggle-btn");
   toggleBtns.forEach((btn) => updateThemeIcon(btn, theme));
 }
@@ -614,6 +626,7 @@ function initThemeToggle() {
       const activeTheme = document.documentElement.getAttribute("data-bs-theme") || "light";
       const newTheme = activeTheme === "dark" ? "light" : "dark";
       localStorage.setItem("theme", newTheme);
+      try { sessionStorage.setItem("themePreference", newTheme); } catch (err) {}
       setTheme(newTheme);
     });
   });
@@ -2049,7 +2062,21 @@ function initFormUpload() {
     if (progressTitle) progressTitle.textContent = "Coordinating AI Agents";
     if (progressSubtitle) progressSubtitle.textContent = "Orchestrating multi-agent analysis in progress...";
     const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-    if (progressAnnouncer) progressAnnouncer.textContent = "Multi-agent placement analysis started. Please stand by.";
+    const stagesBar = document.getElementById("analysisStagesBar");
+    if (window.StagedProgress) {
+      window.StagedProgress.updateStageBar(stagesBar, "reading_file", "in_progress");
+      if (progressAnnouncer) {
+        window.StagedProgress.announceStatus(progressAnnouncer, {
+          status: "in_progress",
+          stageKey: "reading_file",
+          stepName: "Reading resume",
+          lastAnnouncementKey: "",
+        });
+      }
+    } else if (progressAnnouncer) {
+      progressAnnouncer.setAttribute("aria-live", "polite");
+      progressAnnouncer.textContent = "Stage 1 of 4: Reading file. Multi-agent placement analysis started.";
+    }
     if (analysisProgressBar) {
       analysisProgressBar.style.width = "5%";
       analysisProgressBar.setAttribute("aria-valuenow", "5");
@@ -2429,6 +2456,8 @@ function initFormUpload() {
     if (progressOverlay) progressOverlay.classList.remove("d-none");
 
     let eventSource = null;
+    let currentOrderedStageKey = "reading_file";
+    let lastAnnouncementKey = "";
 
     function handleMilestone(milestone) {
       const step = milestone.step;
@@ -2488,16 +2517,28 @@ function initFormUpload() {
         progressSubtitle.textContent = message;
       }
 
-      // Announce progress to screen readers via aria-live region (#470)
+      // Announce progress to screen readers via aria-live region (#470, #2944)
       const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-      if (progressAnnouncer) {
-        if (status === "completed" || step === "completed") {
-          progressAnnouncer.textContent = "Analysis complete! Redirecting to your dashboard...";
-        } else if (status === "error" || step === "error") {
-          const failedStepName = milestone.failed_step || stepName;
-          progressAnnouncer.textContent = `Analysis error during ${failedStepName}: ${message}`;
-        } else if (stepName) {
-          progressAnnouncer.textContent = `Current step: ${stepName} (${progress}%). ${message}`;
+      const stagesBar = document.getElementById("analysisStagesBar");
+      const sp = window.StagedProgress;
+      if (status !== "error" && step !== "error" && status !== "cancelled" && step !== "cancelled") {
+        const nextStageKey = sp
+          ? sp.resolveStageKey(step, status, milestone.ordered_stage)
+          : currentOrderedStageKey;
+        currentOrderedStageKey = nextStageKey;
+        if (sp) {
+          sp.updateStageBar(stagesBar, nextStageKey, status === "completed" ? "completed" : "in_progress");
+          lastAnnouncementKey = sp.announceStatus(progressAnnouncer, {
+            status: status === "completed" || step === "completed" ? "completed" : "in_progress",
+            stageKey: nextStageKey,
+            stepName: stepNamesMap[step] || stepName,
+            lastAnnouncementKey,
+          });
+        } else if (progressAnnouncer) {
+          progressAnnouncer.textContent =
+            status === "completed" || step === "completed"
+              ? "Analysis complete! Redirecting to your dashboard..."
+              : `Current step: ${stepName} (${progress}%). ${message}`;
         }
       }
 
@@ -2575,18 +2616,54 @@ function initFormUpload() {
           eventSource = null;
         }
         const failedStepName = milestone.failed_step || milestone.current_step_name || stepNamesMap[step];
-        showPipelineError(milestone.message || "An unexpected error occurred during multi-agent analysis.", failedStepName, step);
+        const failedStageName = milestone.failed_stage || (
+          window.StagedProgress
+            ? window.StagedProgress.STAGE_LABELS[
+                window.StagedProgress.resolveStageKey(step, "error", milestone.failed_stage_key || currentOrderedStageKey)
+              ]
+            : undefined
+        );
+        showPipelineError(milestone.message || "An unexpected error occurred during multi-agent analysis.", failedStepName, step, failedStageName);
       }
     }
 
-    function showPipelineError(errMsg, failedStepName, failedStepKey) {
+    function showPipelineError(errMsg, failedStepName, failedStepKey, explicitFailedStage) {
       enableSubmitButton();
       if (progressSpinner) progressSpinner.classList.add("d-none");
       const stepLabel = failedStepName || "Resume Analysis";
+      const sp = window.StagedProgress;
+      const stagesBar = document.getElementById("analysisStagesBar");
+
+      const matchedStageKey = sp
+        ? (explicitFailedStage ? sp.resolveStageFromLabel(explicitFailedStage) : "") ||
+          (failedStepKey && failedStepKey.startsWith("step") ? sp.resolveStageKey(failedStepKey, "error") : "") ||
+          sp.resolveStageFromLabel(stepLabel)
+        : "";
+      const resolvedStageKey = matchedStageKey || currentOrderedStageKey;
+      const failedStageLabel = explicitFailedStage || (sp && matchedStageKey ? sp.STAGE_LABELS[matchedStageKey] : "") || stepLabel;
+
+      if (sp) {
+        sp.updateStageBar(stagesBar, resolvedStageKey, "failed");
+      }
+
+      const formattedErrMsg = sp
+        ? sp.formatFailureMessage(failedStageLabel, stepLabel, errMsg)
+        : `Failed during stage "${failedStageLabel}": ${errMsg}`;
 
       const progressAnnouncer = document.getElementById("progressLiveAnnouncer");
-      if (progressAnnouncer) {
-        progressAnnouncer.textContent = `Analysis error during ${stepLabel}: ${errMsg}`;
+      if (sp && progressAnnouncer) {
+        lastAnnouncementKey = sp.announceStatus(progressAnnouncer, {
+          status: "error",
+          stageKey: resolvedStageKey,
+          failedStageLabel,
+          stepName: stepLabel,
+          message: errMsg,
+          lastAnnouncementKey,
+        });
+      } else if (progressAnnouncer) {
+        progressAnnouncer.setAttribute("aria-live", "assertive");
+        progressAnnouncer.setAttribute("role", "alert");
+        progressAnnouncer.textContent = formattedErrMsg;
       }
 
       // Highlight the failed step in the progress list if identifiable
@@ -2617,13 +2694,16 @@ function initFormUpload() {
       }
 
       if (progressErrorStepName) {
-        progressErrorStepName.textContent = stepLabel;
+        progressErrorStepName.textContent =
+          failedStageLabel && failedStageLabel.toLowerCase() !== stepLabel.toLowerCase()
+            ? `${failedStageLabel} — ${stepLabel}`
+            : failedStageLabel;
       }
 
       // Errors never discard content that was already shown (#764)
-      let displayMsg = errMsg;
+      let displayMsg = formattedErrMsg;
       if (receivedSections.size > 0) {
-        displayMsg = `${errMsg} (${receivedSections.size} section(s) generated before this issue are kept below).`;
+        displayMsg = `${formattedErrMsg} (${receivedSections.size} section(s) generated before this issue are kept below).`;
         if (progressSubtitle) {
           progressSubtitle.textContent = `Interrupted, but ${receivedSections.size} completed section(s) are preserved below.`;
         }
@@ -4173,6 +4253,9 @@ function initMockInterview() {
   // -------------------------------------------------------------
   chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submitBtn && submitBtn.disabled) {
+      return;
+    }
 
     const answer = answerInput.value ? answerInput.value.trim() : "";
     if (!answer) {
@@ -4223,10 +4306,13 @@ function initMockInterview() {
     // Reset session timer counters for next answer
     answerTypingStartTime = null;
 
-    // Disable inputs during evaluation
+    // Disable inputs during evaluation with visible busy state (#2938)
     answerInput.disabled = true;
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span>`;
+    submitBtn.classList.add("disabled");
+    submitBtn.setAttribute("aria-disabled", "true");
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Evaluating...`;
 
     // Append user answer bubble
     appendChatBubble(answer || "<i>(No answer provided)</i>", "user");
@@ -4239,17 +4325,21 @@ function initMockInterview() {
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";
       const sessionId = chatForm.getAttribute("data-session-id") || analysisId;
+      const subTokenEl = document.getElementById("interviewSubmissionToken");
+      const subToken = subTokenEl ? subTokenEl.value : "";
       const response = await fetch(`/interview/${analysisId}/submit`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
+          ...(subToken ? { "X-Submission-Token": subToken } : {}),
         },
         body: JSON.stringify({
           session_id: sessionId,
           answer: answer,
           question_index: questionIndex,
           is_retry: isRetrySubmission,
+          submission_token: subToken,
           speech_metrics: finalSpeechMetrics,
           is_timed: isAnswerTimed,
           time_taken_seconds: timeTakenSeconds,
@@ -4262,9 +4352,18 @@ function initMockInterview() {
       const result = await response.json();
       loaderBubble.remove();
 
+      if (subTokenEl) {
+        subTokenEl.value = (result && result.next_submission_token)
+          ? result.next_submission_token
+          : `iv_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      }
+
       // Clean up retry banner and form state after submission
       document.getElementById("retryAlertBanner")?.remove();
       chatForm.removeAttribute("data-is-retry");
+      submitBtn.classList.remove("disabled");
+      submitBtn.removeAttribute("aria-disabled");
+      submitBtn.removeAttribute("aria-busy");
       submitBtn.innerHTML = "Submit Answer";
 
       if (result.error) {
@@ -4628,6 +4727,7 @@ function initMockInterview() {
               </div>
             </div>
             <div class="fw-semibold text-dark fs-6 lh-base">${nextQ.question}</div>
+            ${nextQ.target_requirement ? `<div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">${nextQ.requirement_category || "JD Requirement"}</span><strong>Targets JD Requirement:</strong> ${nextQ.target_requirement}</div>` : ""}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");
           chatForm.setAttribute("data-question-index", nextQ.index);

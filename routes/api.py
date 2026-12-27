@@ -127,7 +127,11 @@ def health_check():
     try:
         conn = get_db_connection()
         conn.execute("SELECT 1").fetchone()
-        db_engine = getattr(config, "DB_TYPE", "sqlite")
+        try:
+            from utils.persistent_db import get_persistence_status
+            db_engine = get_persistence_status().get("backend", "sqlite")
+        except Exception:
+            db_engine = getattr(config, "DB_TYPE", "sqlite")
         checks["database"] = {"status": "healthy", "engine": db_engine}
     except Exception as db_err:
         all_healthy = False
@@ -649,3 +653,49 @@ def api_csp_report_endpoint():
     except Exception:
         logger.exception("Unexpected error recording CSP violation report")
         return jsonify({"success": False, "error": "Failed to store CSP violation report."}), 500
+
+
+@api_bp.route("/api/analytics/group-counters", methods=["GET"], endpoint="api_privacy_group_counters")
+def api_privacy_group_counters():
+    """
+    Returns aggregate group/feature counters subject to threshold suppression and
+    granularity rounding. Raw exact integers are included only for authorized admins (#2942).
+    """
+    from routes.admin import _is_admin_request_authorized
+    from utils.cohort_analytics import CohortAnalyticsService
+    from utils.feature_usage_service import get_privacy_safe_feature_counters
+    from utils.privacy_counter_service import (
+        format_privacy_counter,
+        get_privacy_counter_policy,
+    )
+
+    is_admin = _is_admin_request_authorized()
+    days = request.args.get("days", 30, type=int)
+    department = (request.args.get("department") or "").strip() or None
+    raw_year = (request.args.get("graduation_year") or "").strip()
+    grad_year = int(raw_year) if raw_year.isdigit() else None
+
+    feature_counters = get_privacy_safe_feature_counters(
+        days=days,
+        is_admin=is_admin,
+    )
+    cohort_view = CohortAnalyticsService().get_leaderboard_view(
+        department=department if department and department.lower() != "all" else None,
+        grad_year=grad_year,
+        is_admin=is_admin,
+    )
+    cohort_counters = cohort_view.get("stats", {}).get("privacy_counters", {})
+    if not cohort_counters:
+        cohort_counters = {
+            "total_students": format_privacy_counter(0, is_admin=is_admin),
+            "platinum_count": format_privacy_counter(0, is_admin=is_admin),
+        }
+
+    return jsonify({
+        "success": True,
+        "is_admin": is_admin,
+        "policy": get_privacy_counter_policy(),
+        "cohort_counters": cohort_counters,
+        "feature_counters": feature_counters["features"],
+        "total_feature_events": feature_counters["total_events"],
+    }), 200

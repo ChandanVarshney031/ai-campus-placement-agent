@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ guide.title }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Main navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="/internships" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Find Internships
+        </a>
+        <a href="/city-savings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-city me-1" aria-hidden="true"></i> City Living Costs
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1" aria-hidden="true"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
+    <!-- Hero Banner -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mb-4 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            <i class="fa-solid fa-indian-rupee-sign me-1" aria-hidden="true"></i> Internship Offer Reality Check (#2713)
+          </span>
+          <h1 class="h2 fw-bold mb-2">{{ guide.title }}</h1>
+          <p class="text-secondary small mb-0">{{ guide.approximate_label }}</p>
+        </div>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-2 small" id="stipendLastReviewedBadge">
+          <i class="fa-regular fa-calendar-check text-success me-1" aria-hidden="true"></i>
+          Last reviewed: {{ guide.last_reviewed }} (Approximate Ranges)
+        </span>
+      </div>
+
+      <!-- Check College Rules Notice -->
+      <div class="alert alert-info border-info-subtle rounded-3 mt-4 mb-0 small d-flex align-items-start gap-2" id="collegeInternshipRulesNotice" role="note">
+        <i class="fa-solid fa-building-columns text-primary mt-1 flex-shrink-0" aria-hidden="true"></i>
+        <div>
+          <strong class="text-dark">Check Your College Internship Rules:</strong> {{ guide.college_rules_note }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Calculator & Editable Message Row -->
+    <div class="row g-4 mb-4">
+      <!-- Net Monthly Stipend Gain / Loss Calculator -->
+      <div class="col-lg-6">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" id="stipendCalculatorCard" aria-labelledby="calculatorHeading">
+          <h2 class="h5 fw-bold mb-1" id="calculatorHeading">
+            <i class="fa-solid fa-calculator text-primary me-2" aria-hidden="true"></i>Net Monthly Gain / Loss Calculator
+          </h2>
+          <p class="small text-muted mb-3">Compare monthly stipend + reimbursements against living, daily travel, and amortized relocation expenses.</p>
+
+          <form id="stipendCalculatorForm" class="row g-3">
+            <div class="col-sm-6">
+              <label for="inputMonthlyStipend" class="form-label small fw-semibold">Monthly Stipend (₹)</label>
+              <input type="number" min="0" step="500" class="form-control form-control-sm" id="inputMonthlyStipend" value="25000">
+            </div>
+            <div class="col-sm-6">
+              <label for="inputMonthlyReimbursement" class="form-label small fw-semibold">Monthly Reimbursements (₹)</label>
+              <input type="number" min="0" step="250" class="form-control form-control-sm" id="inputMonthlyReimbursement" value="0">
+            </div>
+            <div class="col-sm-6">
+              <label for="inputMonthlyLiving" class="form-label small fw-semibold">Monthly Rent &amp; Food (₹)</label>
+              <input type="number" min="0" step="500" class="form-control form-control-sm" id="inputMonthlyLiving" value="14000">
+            </div>
+            <div class="col-sm-6">
+              <label for="inputMonthlyTravel" class="form-label small fw-semibold">Monthly Local Travel (₹)</label>
+              <input type="number" min="0" step="250" class="form-control form-control-sm" id="inputMonthlyTravel" value="2500">
+            </div>
+            <div class="col-sm-6">
+              <label for="inputOneTimeRelocation" class="form-label small fw-semibold">One-Time Relocation Travel (₹)</label>
+              <input type="number" min="0" step="500" class="form-control form-control-sm" id="inputOneTimeRelocation" value="6000">
+            </div>
+            <div class="col-sm-3">
+              <label for="inputOtherMonthly" class="form-label small fw-semibold">Other / mo (₹)</label>
+              <input type="number" min="0" step="250" class="form-control form-control-sm" id="inputOtherMonthly" value="0">
+            </div>
+            <div class="col-sm-3">
+              <label for="inputDurationMonths" class="form-label small fw-semibold">Months</label>
+              <input type="number" min="1" max="24" class="form-control form-control-sm" id="inputDurationMonths" value="2">
+            </div>
+          </form>
+
+          <div class="p-3 rounded-4 border bg-light mt-4" id="stipendCalculatorOutput" aria-live="polite">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-semibold text-secondary">Estimated Monthly Outcome</span>
+              <span class="badge bg-success text-white rounded-pill px-3 py-1 small" id="calcOutcomeBadge">{{ initial_calc.outcome_label }}</span>
+            </div>
+            <div class="h3 fw-bold text-dark mb-2" id="calcNetMonthlyValue">+₹{{ initial_calc.net_monthly_balance|int }} / month</div>
+            <div class="row g-2 small text-secondary pt-2 border-top">
+              <div class="col-4">Inflow/mo: <strong class="text-dark" id="calcTotalInflow">₹{{ initial_calc.total_monthly_inflow|int }}</strong></div>
+              <div class="col-4">Costs/mo: <strong class="text-dark" id="calcTotalCost">₹{{ initial_calc.total_monthly_cost|int }}</strong></div>
+              <div class="col-4">Total: <strong class="text-dark" id="calcTotalDurationNet">₹{{ initial_calc.total_duration_net|int }}</strong></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Editable Message Template -->
+      <div class="col-lg-6">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" id="stipendMessageTemplateCard" aria-labelledby="messageTemplateHeading">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0" id="messageTemplateHeading">
+              <i class="fa-solid fa-envelope-open-text text-primary me-2" aria-hidden="true"></i>Editable Outreach Message Template
+            </h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnResetStipendTemplate">Reset Text</button>
+          </div>
+
+          <div class="mb-2">
+            <label for="selectStipendTemplate" class="form-label small fw-semibold">Choose Scenario</label>
+            <select id="selectStipendTemplate" class="form-select form-select-sm">
+              {% for tpl in guide.message_templates %}
+                <option value="{{ tpl.id }}">{{ tpl.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label for="editableTemplateSubject" class="form-label small fw-semibold">Email Subject (Editable)</label>
+            <input type="text" id="editableTemplateSubject" class="form-control form-control-sm" value="{{ guide.message_templates[0].subject }}">
+          </div>
+
+          <div class="mb-3">
+            <label for="editableTemplateBody" class="form-label small fw-semibold">Message Draft (Editable)</label>
+            <textarea id="editableTemplateBody" class="form-control form-control-sm" rows="8">{{ guide.message_templates[0].body }}</textarea>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <small class="text-muted" id="templateCopyStatus" role="status" aria-live="polite">Edit the placeholders above and copy before sending.</small>
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" id="btnCopyStipendMessage">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Message
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Approximate Typical Stipend Ranges & What Is Reasonable to Ask For -->
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" id="stipendRangesCard" aria-labelledby="stipendRangesHeading">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0" id="stipendRangesHeading">
+              <i class="fa-solid fa-layer-group text-primary me-2" aria-hidden="true"></i>Typical Stipend Ranges (Approximate)
+            </h2>
+            <span class="badge bg-warning-subtle text-dark border rounded-pill small">Approximate &bull; Reviewed {{ guide.last_reviewed }}</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0" id="stipendRangesTable">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Company Tier</th>
+                  <th scope="col">Approximate Monthly Range</th>
+                  <th scope="col">Typical Expense Support &amp; Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for band in guide.stipend_ranges %}
+                  <tr>
+                    <td class="fw-semibold">{{ band.segment }}</td>
+                    <td class="text-primary fw-semibold">{{ band.monthly_range_inr }}</td>
+                    <td class="small text-secondary">{{ band.typical_reimbursements }} {{ band.notes }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-4">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" aria-labelledby="reasonableAsksHeading">
+          <h2 class="h5 fw-bold mb-3" id="reasonableAsksHeading">
+            <i class="fa-solid fa-comments-dollar text-success me-2" aria-hidden="true"></i>What Is Reasonable to Ask For
+          </h2>
+          <ul class="small text-secondary ps-3 mb-0">
+            {% for ask in guide.reasonable_asks %}
+              <li class="mb-2">{{ ask }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      </div>
+    </div>
+
+    <script id="stipendTemplatesData" type="application/json">{{ guide.message_templates|tojson }}</script>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/internship_stipend.js') }}"></script>
+</body>
+</html>

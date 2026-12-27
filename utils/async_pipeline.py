@@ -66,6 +66,20 @@ STEP_NAMES: Dict[str, str] = {
 
 ALL_STEPS: List[str] = ["step1", "step2", "step3", "step4", "step5", "step6"]
 
+ORDERED_STAGE_KEYS: Tuple[str, ...] = (
+    "reading_file",
+    "checking_structure",
+    "analysing_ai",
+    "building_report",
+)
+
+ORDERED_STAGE_LABELS: Dict[str, str] = {
+    "reading_file": "Reading file",
+    "checking_structure": "Checking structure",
+    "analysing_ai": "Analysing with AI",
+    "building_report": "Building report",
+}
+
 STAGE_LABELS: Dict[str, str] = {
     "extracting": "Extracting",
     "analysing": "Analysing",
@@ -74,6 +88,19 @@ STAGE_LABELS: Dict[str, str] = {
     "failed": "Failed",
     "cancelled": "Cancelled",
 }
+
+
+def resolve_ordered_stage(step: str) -> str:
+    """Maps a pipeline step code to one of the 4 ordered user-facing stages (#2944)."""
+    if step in ("step1", "queued"):
+        return "reading_file"
+    if step == "step2":
+        return "checking_structure"
+    if step in ("step3", "step4", "section_stream"):
+        return "analysing_ai"
+    if step in ("step5", "step6", "completed"):
+        return "building_report"
+    return "analysing_ai"
 
 
 def resolve_pipeline_stage(step: str, status: str) -> str:
@@ -121,8 +148,12 @@ class AnalysisTask:
         self.current_step = "step1"
         self.current_step_name = STEP_NAMES["step1"]
         self.stage = "extracting"
+        self.ordered_stage = "reading_file"
+        self.ordered_stage_label = ORDERED_STAGE_LABELS["reading_file"]
         self.completed_steps: List[str] = []
         self.failed_step: Optional[str] = None
+        self.failed_stage: Optional[str] = None
+        self.failed_stage_key: Optional[str] = None
         self.analysis_id: Optional[str] = None
         self.redirect_url: Optional[str] = None
         self.error_message: Optional[str] = None
@@ -216,6 +247,14 @@ class AnalysisTask:
             self.progress = progress
             self.status = status
             self.stage = resolve_pipeline_stage(step, status)
+            if status in ("queued", "in_progress"):
+                self.ordered_stage = resolve_ordered_stage(step)
+                self.ordered_stage_label = ORDERED_STAGE_LABELS.get(
+                    self.ordered_stage, ORDERED_STAGE_LABELS["analysing_ai"]
+                )
+            elif status == "completed":
+                self.ordered_stage = "building_report"
+                self.ordered_stage_label = ORDERED_STAGE_LABELS["building_report"]
 
             if status == "completed":
                 self.analysis_id = event_data.get("analysis_id")
@@ -224,6 +263,13 @@ class AnalysisTask:
                 self.expires_at = time.time() + self.ttl_seconds
             elif status == "error":
                 self.failed_step = (extra or {}).get("failed_step") or STEP_NAMES.get(step, self.current_step_name)
+                failed_key = (extra or {}).get("failed_stage_key") or (
+                    resolve_ordered_stage(step) if step in STEP_NAMES or step in ("queued", "section_stream") else self.ordered_stage
+                )
+                self.failed_stage_key = failed_key
+                self.failed_stage = (extra or {}).get("failed_stage") or ORDERED_STAGE_LABELS.get(
+                    failed_key, "Analysing with AI"
+                )
                 self.error_message = message
                 self.expires_at = time.time() + self.ttl_seconds
             elif status == "cancelled":
@@ -233,10 +279,15 @@ class AnalysisTask:
             event_data["job_id"] = self.task_id
             event_data["stage"] = self.stage
             event_data["stage_label"] = STAGE_LABELS.get(self.stage, self.stage.title())
+            event_data["ordered_stage"] = self.ordered_stage
+            event_data["ordered_stage_label"] = self.ordered_stage_label
             event_data["current_step_name"] = self.current_step_name
             event_data["completed_steps"] = list(self.completed_steps)
             if self.failed_step:
                 event_data["failed_step"] = self.failed_step
+            if self.failed_stage:
+                event_data["failed_stage"] = self.failed_stage
+                event_data["failed_stage_key"] = self.failed_stage_key
 
             self.milestones.append(event_data)
             self._condition.notify_all()
@@ -304,11 +355,18 @@ class AnalysisTask:
                 "status": self.status,
                 "stage": self.stage,
                 "stage_label": STAGE_LABELS.get(self.stage, self.stage.title()),
+                "ordered_stage": self.ordered_stage,
+                "ordered_stage_label": self.ordered_stage_label,
+                "ordered_stages": [
+                    {"key": k, "label": ORDERED_STAGE_LABELS[k]} for k in ORDERED_STAGE_KEYS
+                ],
                 "progress": self.progress,
                 "current_step": self.current_step,
                 "current_step_name": self.current_step_name,
                 "completed_steps": list(self.completed_steps),
                 "failed_step": self.failed_step,
+                "failed_stage": self.failed_stage,
+                "failed_stage_key": self.failed_stage_key,
                 "analysis_id": self.analysis_id,
                 "redirect_url": self.redirect_url,
                 "error_message": self.error_message,
@@ -443,6 +501,7 @@ def start_async_analysis(
     stored_resume_label: Optional[str] = None,
     pdf_link_audit: Optional[Dict[str, Any]] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> None:
     """
     Dispatches the multi-agent analysis to the background ThreadPoolExecutor.
@@ -469,6 +528,7 @@ def start_async_analysis(
         stored_resume_label,
         pdf_link_audit,
         simple_english,
+        response_language,
     )
 
 
@@ -488,6 +548,7 @@ def _run_analysis_pipeline(
     stored_resume_label: Optional[str] = None,
     pdf_link_audit: Optional[Dict[str, Any]] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> None:
     """
     Worker thread routine running the sequential multi-agent analysis pipeline.
@@ -555,6 +616,8 @@ def _run_analysis_pipeline(
                 }
                 if simple_english:
                     stream_kwargs["simple_english"] = True
+                if response_language and response_language != "en":
+                    stream_kwargs["response_language"] = response_language
                 analysis_payload = coordinator_agent.analyze_stream(**stream_kwargs)
             else:
                 analyze_kwargs = {
@@ -565,6 +628,8 @@ def _run_analysis_pipeline(
                 }
                 if simple_english:
                     analyze_kwargs["simple_english"] = True
+                if response_language and response_language != "en":
+                    analyze_kwargs["response_language"] = response_language
                 analysis_payload = coordinator_agent.analyze(**analyze_kwargs)
         except TypeError:
             if task.is_cancelled:
@@ -645,6 +710,12 @@ def _run_analysis_pipeline(
                     analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
                 except Exception as tpl_phrase_err:
                     logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
+            if "unassigned_blocks" not in analysis_payload:
+                try:
+                    from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                    analysis_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(resume_text)
+                except Exception as unassigned_err:
+                    logger.warning(f"Non-blocking unassigned blocks detection error: {unassigned_err}")
 
         # Persist completed analysis to SQLite database
         try:
@@ -722,6 +793,8 @@ def _run_analysis_pipeline(
         logger.error(f"Async pipeline worker failed for task {task.task_id}: {clean_exc}")
         friendly_error = format_ai_error_for_user(exc)
         current_step_name = task.current_step_name
+        failed_stage_key = resolve_ordered_stage(task.current_step)
+        failed_stage_label = ORDERED_STAGE_LABELS.get(failed_stage_key, "Analysing with AI")
 
         # Preserve any content already received and shown to the user (#764)
         has_partial = bool(task.completed_sections)
@@ -780,6 +853,11 @@ def _run_analysis_pipeline(
                     basic_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
                 except Exception as tpl_phrase_err:
                     logger.warning(f"Non-blocking template phrase fallback error: {tpl_phrase_err}")
+                try:
+                    from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                    basic_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(resume_text)
+                except Exception as unassigned_err:
+                    logger.warning(f"Non-blocking unassigned blocks fallback error: {unassigned_err}")
                 save_analysis_func(
                     analysis_id=analysis_id,
                     resume_filename=resume_filename,
@@ -795,12 +873,14 @@ def _run_analysis_pipeline(
         task.emit(
             step=task.current_step,
             agent="CoordinatorAgent",
-            message=f"Error during {current_step_name}: {friendly_error}",
+            message=f"Failed during {failed_stage_label} ({current_step_name}): {friendly_error}",
             progress=task.progress,
             status="error",
             extra={
                 "error_details": clean_exc,
                 "failed_step": current_step_name,
+                "failed_stage": failed_stage_label,
+                "failed_stage_key": failed_stage_key,
                 "step_name": current_step_name,
                 "has_partial_content": has_partial,
                 "completed_sections": list(task.completed_sections.keys()),

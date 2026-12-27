@@ -646,8 +646,46 @@ export function initSessionTimeout() {
     .catch(() => {});
 }
 
+export function initBrowserTimezoneSync() {
+  if (typeof window === "undefined" || typeof Intl === "undefined" || !Intl.DateTimeFormat) {
+    return;
+  }
+  let detectedTz = "";
+  try {
+    detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch (err) {
+    return;
+  }
+  if (!detectedTz) return;
+
+  try {
+    const storedKey = "agy_synced_browser_timezone";
+    if (window.sessionStorage && window.sessionStorage.getItem(storedKey) === detectedTz) {
+      return;
+    }
+    fetch("/api/user/timezone", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify({ timezone_id: detectedTz, auto_detect: true }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.success && window.sessionStorage) {
+          window.sessionStorage.setItem(storedKey, detectedTz);
+        }
+      })
+      .catch(() => {});
+  } catch (err) {
+    // Non-blocking browser timezone hint
+  }
+}
+
 export function initCommon() {
   initCsrfFetch();
+  initBrowserTimezoneSync();
   initThemeToggle();
   initMotionPreference();
   initBackToTop();
@@ -661,6 +699,7 @@ export function initCommon() {
 }
 
 export {
+  initBrowserTimezoneSync,
   initMotionPreference,
   isReducedMotion,
   getMotionPreference,

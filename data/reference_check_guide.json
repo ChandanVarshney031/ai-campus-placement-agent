@@ -1,0 +1,95 @@
+{
+  "last_reviewed": "2026-12-24",
+  "company_variation_disclaimer": "Reference check practices vary significantly by company, role level, and hiring region: some employers call referees directly before making a final offer, some use automated verification forms after a conditional offer, and others only verify previous HR employment dates without calling managers.",
+  "guide_sections": {
+    "choosing_referees": {
+      "title": "Choosing the Right Referees",
+      "points": [
+        {
+          "label": "Prioritize direct supervisors over titles",
+          "detail": "An internship manager, capstone project guide, or professor who directly observed your coding, problem-solving, and reliability gives far stronger specifics than a senior contact who barely knows your work."
+        },
+        {
+          "label": "Match referees to the target role",
+          "detail": "For engineering roles, include at least one technical lead or project supervisor; for research or analyst roles, pair a faculty guide with a team lead."
+        },
+        {
+          "label": "Avoid personal friends or relatives",
+          "detail": "Most employers discount family or purely social references—always stick to professional, academic, or community leadership contacts."
+        }
+      ]
+    },
+    "asking_permission": {
+      "title": "Asking Permission Before Listing Anyone",
+      "points": [
+        {
+          "label": "Always ask before sharing contact details",
+          "detail": "Never put someone's email or phone number on an application form without getting their explicit yes first."
+        },
+        {
+          "label": "Confirm willingness and timing",
+          "detail": "Make it easy for them to decline if they are traveling or overloaded, and verify which phone number or email they prefer recruiters to use."
+        },
+        {
+          "label": "Brief them immediately once they agree",
+          "detail": "Send a short briefing note with the role, company, 2–4 key projects or strengths to highlight, and the expected deadline."
+        }
+      ]
+    },
+    "what_employers_ask": {
+      "title": "What Employers Typically Ask Referees",
+      "points": [
+        {
+          "label": "Relationship, context, and dates",
+          "detail": "How long have you known the candidate, in what capacity did you work together, and were dates/responsibilities accurate?"
+        },
+        {
+          "label": "Core strengths and examples",
+          "detail": "Specific examples of technical ownership, learning speed, teamwork, and communication under deadlines."
+        },
+        {
+          "label": "Growth areas and rehire eligibility",
+          "detail": "What kind of support helps this candidate do their best work, and would you gladly work with or rehire them?"
+        }
+      ]
+    }
+  },
+  "relationship_options": {
+    "internship_manager": "Internship Manager / Team Lead",
+    "project_guide": "Academic Project / Capstone Guide",
+    "professor": "Course Professor / Lab Mentor",
+    "senior_peer": "Senior Teammate / Hackathons Lead"
+  },
+  "default_checklist": [
+    {
+      "id": "shortlist_referees",
+      "title": "Shortlist 2–3 relevant referees who know your recent work",
+      "hint": "Aim for at least one internship/project supervisor and one faculty mentor."
+    },
+    {
+      "id": "ask_permission",
+      "title": "Ask each referee for permission before listing their details",
+      "hint": "Confirm they feel comfortable giving a positive, specific reference."
+    },
+    {
+      "id": "verify_contact_channel",
+      "title": "Confirm preferred email, phone number, and timezone availability",
+      "hint": "Employers may use email surveys or short phone calls depending on company policy."
+    },
+    {
+      "id": "send_briefing_note",
+      "title": "Send a short briefing note with role, key points, and response deadline",
+      "hint": "Use the generator on this page to tailor bullets for each referee."
+    },
+    {
+      "id": "track_confirmation",
+      "title": "Verify each referee confirmed they are ready (or completed the form)",
+      "hint": "Check in politely only if the employer notes a reference is still pending near the deadline."
+    },
+    {
+      "id": "thank_referees",
+      "title": "Send a brief thank-you note once the check finishes",
+      "hint": "Keep referees updated on your outcome to preserve long-term mentorship relationships."
+    }
+  ]
+}

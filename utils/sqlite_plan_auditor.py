@@ -1,5 +1,6 @@
 import sqlite3
 from typing import Any, Dict, List, Optional, Sequence
+from db.connection import open_sqlite_connection
 
 PERSISTENT_TABLE_SCHEMAS: Dict[str, List[str]] = {
     "weekly_study_blocks": [
@@ -351,7 +352,7 @@ def audit_persistent_sqlite_query_plans(
     if not active_queries:
         raise SqlitePlanAuditorError("At least one production query contract must be provided.")
 
-    conn = sqlite3.connect(":memory:")
+    conn = open_sqlite_connection(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
     try:
         for table_name, ddl_list in active_schemas.items():

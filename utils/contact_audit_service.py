@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List, Optional
 
 
 _EMAIL_CANDIDATE_RE = re.compile(r"[^\s<>()\[\],;\"']+@(?:[^\s<>()\[\],;\"']+)?")
@@ -42,14 +42,34 @@ _PLACEHOLDER_SLUGS = frozenset({
 })
 
 
-def audit_contact_details(resume_text: str) -> Dict[str, Any]:
+def _format_extra_annotation_text(extra_annotations: Optional[Iterable[Any]]) -> str:
+    if not extra_annotations:
+        return ""
+    lines: List[str] = []
+    for item in extra_annotations:
+        if isinstance(item, dict):
+            uri = str(item.get("uri") or item.get("url") or "").strip()
+            label = str(item.get("display_text") or "").strip()
+            if uri:
+                lines.append(f"{label}: {uri}" if label and uri not in label else uri)
+        elif isinstance(item, str) and item.strip():
+            lines.append(item.strip())
+    return "\n".join(lines)
+
+
+def audit_contact_details(
+    resume_text: str,
+    extra_annotations: Optional[Iterable[Any]] = None,
+) -> Dict[str, Any]:
     """
     Validate presence and format of email, phone, LinkedIn, and GitHub links,
     and flag unprofessional emails or leftover placeholder text.
 
     Performs format checks strictly offline without making any network requests.
     """
-    text = (resume_text or "").strip()
+    extra_text = _format_extra_annotation_text(extra_annotations)
+    base_text = (resume_text or "").strip()
+    text = f"{base_text}\n{extra_text}".strip() if extra_text else base_text
     warnings: List[str] = []
     checks: Dict[str, Dict[str, Any]] = {}
 

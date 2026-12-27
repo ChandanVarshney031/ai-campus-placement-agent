@@ -1,7 +1,5 @@
 import pytest
 import json
-from unittest.mock import patch
-import config
 from app import app
 from utils.database import (
     init_db,
@@ -13,94 +11,90 @@ from utils.database import (
 
 
 @pytest.fixture
-def client(tmp_path):
-    test_db = tmp_path / "test_viewed_jobs.db"
-    with patch.object(config, "DATABASE_PATH", str(test_db)):
-        init_db()
-        app.config["TESTING"] = True
-        with app.test_client() as client:
-            yield client
+def client(isolated_storage_paths):
+    init_db()
+    app.config["TESTING"] = True
+    with app.test_client() as client:
+        yield client
 
 
-def test_database_recently_viewed_jobs_crud(tmp_path):
-    test_db = tmp_path / "test_db_crud.db"
-    with patch.object(config, "DATABASE_PATH", str(test_db)):
-        init_db()
-        student_a = "student_viewed_001"
-        student_b = "student_viewed_002"
+def test_database_recently_viewed_jobs_crud(isolated_storage_paths):
+    init_db()
+    student_a = "student_viewed_001"
+    student_b = "student_viewed_002"
 
-        # 1. Record viewed jobs for student A
-        j1 = record_viewed_job(
-            student_id=student_a,
-            job_id="job-101",
-            company_name="Google",
-            role_title="Software Engineering Intern",
-            location="Mountain View, CA",
-            salary_range="$45-55/hr",
-            apply_url="https://careers.google.com/jobs/101"
-        )
-        assert j1["company_name"] == "Google"
-        assert j1["role_title"] == "Software Engineering Intern"
+    # 1. Record viewed jobs for student A
+    j1 = record_viewed_job(
+        student_id=student_a,
+        job_id="job-101",
+        company_name="Google",
+        role_title="Software Engineering Intern",
+        location="Mountain View, CA",
+        salary_range="$45-55/hr",
+        apply_url="https://careers.google.com/jobs/101"
+    )
+    assert j1["company_name"] == "Google"
+    assert j1["role_title"] == "Software Engineering Intern"
 
-        j2 = record_viewed_job(
-            student_id=student_a,
-            job_id="job-102",
-            company_name="Microsoft",
-            role_title="Data Science Intern",
-            location="Redmond, WA",
-            salary_range="$42-50/hr",
-            apply_url="https://careers.microsoft.com/jobs/102"
-        )
-        assert j2["company_name"] == "Microsoft"
+    j2 = record_viewed_job(
+        student_id=student_a,
+        job_id="job-102",
+        company_name="Microsoft",
+        role_title="Data Science Intern",
+        location="Redmond, WA",
+        salary_range="$42-50/hr",
+        apply_url="https://careers.microsoft.com/jobs/102"
+    )
+    assert j2["company_name"] == "Microsoft"
 
-        # 2. Record viewed job for student B (isolation check)
-        j_b = record_viewed_job(
-            student_id=student_b,
-            job_id="job-201",
-            company_name="Amazon",
-            role_title="Cloud Support Associate",
-            location="Seattle, WA"
-        )
-        assert j_b["student_id"] == student_b
+    # 2. Record viewed job for student B (isolation check)
+    j_b = record_viewed_job(
+        student_id=student_b,
+        job_id="job-201",
+        company_name="Amazon",
+        role_title="Cloud Support Associate",
+        location="Seattle, WA"
+    )
+    assert j_b["student_id"] == student_b
 
-        # 3. Retrieve student A viewed jobs
-        history_a = get_recently_viewed_jobs(student_id=student_a)
-        assert len(history_a) == 2
-        # Most recently viewed job should come first
-        assert history_a[0]["job_id"] == "job-102"
-        assert history_a[1]["job_id"] == "job-101"
+    # 3. Retrieve student A viewed jobs
+    history_a = get_recently_viewed_jobs(student_id=student_a)
+    assert len(history_a) == 2
+    # Most recently viewed job should come first
+    assert history_a[0]["job_id"] == "job-102"
+    assert history_a[1]["job_id"] == "job-101"
 
-        # 4. Verify student B does not see student A's jobs
-        history_b = get_recently_viewed_jobs(student_id=student_b)
-        assert len(history_b) == 1
-        assert history_b[0]["job_id"] == "job-201"
+    # 4. Verify student B does not see student A's jobs
+    history_b = get_recently_viewed_jobs(student_id=student_b)
+    assert len(history_b) == 1
+    assert history_b[0]["job_id"] == "job-201"
 
-        # 5. Re-visiting job-101 updates timestamp and bumps to top
-        record_viewed_job(
-            student_id=student_a,
-            job_id="job-101",
-            company_name="Google",
-            role_title="Senior Software Engineering Intern",
-            location="Remote"
-        )
-        history_a_bumped = get_recently_viewed_jobs(student_id=student_a)
-        assert len(history_a_bumped) == 2
-        assert history_a_bumped[0]["job_id"] == "job-101"
-        assert history_a_bumped[0]["role_title"] == "Senior Software Engineering Intern"
+    # 5. Re-visiting job-101 updates timestamp and bumps to top
+    record_viewed_job(
+        student_id=student_a,
+        job_id="job-101",
+        company_name="Google",
+        role_title="Senior Software Engineering Intern",
+        location="Remote"
+    )
+    history_a_bumped = get_recently_viewed_jobs(student_id=student_a)
+    assert len(history_a_bumped) == 2
+    assert history_a_bumped[0]["job_id"] == "job-101"
+    assert history_a_bumped[0]["role_title"] == "Senior Software Engineering Intern"
 
-        # 6. Remove single job
-        removed = remove_recently_viewed_job(student_id=student_a, job_id="job-102")
-        assert removed is True
-        history_after_remove = get_recently_viewed_jobs(student_id=student_a)
-        assert len(history_after_remove) == 1
-        assert history_after_remove[0]["job_id"] == "job-101"
+    # 6. Remove single job
+    removed = remove_recently_viewed_job(student_id=student_a, job_id="job-102")
+    assert removed is True
+    history_after_remove = get_recently_viewed_jobs(student_id=student_a)
+    assert len(history_after_remove) == 1
+    assert history_after_remove[0]["job_id"] == "job-101"
 
-        # 7. Clear all for student A
-        cleared_count = clear_recently_viewed_jobs(student_id=student_a)
-        assert cleared_count == 1
-        assert len(get_recently_viewed_jobs(student_id=student_a)) == 0
-        # Student B's jobs remain untouched
-        assert len(get_recently_viewed_jobs(student_id=student_b)) == 1
+    # 7. Clear all for student A
+    cleared_count = clear_recently_viewed_jobs(student_id=student_a)
+    assert cleared_count == 1
+    assert len(get_recently_viewed_jobs(student_id=student_a)) == 0
+    # Student B's jobs remain untouched
+    assert len(get_recently_viewed_jobs(student_id=student_b)) == 1
 
 
 def test_recently_viewed_jobs_endpoints(client):

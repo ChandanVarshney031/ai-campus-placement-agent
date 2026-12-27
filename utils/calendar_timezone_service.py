@@ -39,6 +39,13 @@ except ImportError:
     dtz = _DateutilTzFallback()
 
 from utils.database import get_db_connection
+from utils.user_timezone_service import (
+    ensure_user_timezone_schema,
+    get_user_reference_date,
+    get_user_timezone,
+    set_user_timezone as _set_user_timezone,
+    sync_browser_timezone as _sync_browser_timezone,
+)
 from utils.utc_datetime import parse_utc_timestamp, utc_now
 
 logger = logging.getLogger(__name__)
@@ -65,18 +72,7 @@ def init_timezone_table() -> None:
     """Initialize table storing student timezone preferences."""
     conn = get_db_connection()
     try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS student_timezone_settings (
-                user_id TEXT PRIMARY KEY,
-                timezone_id TEXT NOT NULL DEFAULT 'UTC',
-                auto_detect BOOLEAN NOT NULL DEFAULT 1,
-                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        conn.commit()
+        ensure_user_timezone_schema(conn)
     finally:
         conn.close()
 
@@ -105,26 +101,15 @@ def is_valid_timezone(tz_id: str) -> bool:
         return False
 
 
-def get_student_timezone(user_id: Any) -> str:
+def get_student_timezone(
+    user_id: Any,
+    browser_timezone: Optional[str] = None,
+) -> str:
     """
     Retrieve configured timezone for a given student.
-    Returns 'UTC' if unconfigured or invalid.
+    Falls back to ``browser_timezone`` (persisted automatically when valid) or 'UTC'.
     """
-    init_timezone_table()
-    user_str = str(user_id)
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT timezone_id FROM student_timezone_settings WHERE user_id = ?",
-            (user_str,),
-        )
-        row = cursor.fetchone()
-        if row and row["timezone_id"] and is_valid_timezone(row["timezone_id"]):
-            return row["timezone_id"]
-        return DEFAULT_FALLBACK_TIMEZONE
-    finally:
-        conn.close()
+    return get_user_timezone(user_id, browser_timezone=browser_timezone)
 
 
 def set_student_timezone(
@@ -142,23 +127,10 @@ def set_student_timezone(
     if not is_valid_timezone(tz_clean):
         raise ValueError(f"Invalid IANA timezone identifier: {timezone_id}")
 
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO student_timezone_settings (user_id, timezone_id, auto_detect, last_updated)
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(user_id) DO UPDATE SET
-                timezone_id = excluded.timezone_id,
-                auto_detect = excluded.auto_detect,
-                last_updated = CURRENT_TIMESTAMP
-            """,
-            (user_str, tz_clean, 1 if auto_detect else 0),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    if auto_detect:
+        _sync_browser_timezone(user_str, tz_clean)
+    else:
+        _set_user_timezone(user_str, tz_clean, auto_detect=False, source="manual")
 
     return get_student_timezone_info(user_str)
 

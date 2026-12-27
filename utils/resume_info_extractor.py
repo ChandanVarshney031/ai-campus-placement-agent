@@ -701,6 +701,9 @@ def extract_resume_information(raw_text: str, filename: str = "", file_uuid: Opt
     else:
         quality = "poor"
 
+    from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+    unassigned_blocks = extract_unassigned_resume_blocks(raw_text)
+
     return {
         "file_uuid": file_uuid,
         "original_filename": filename or "Resume.pdf",
@@ -715,7 +718,8 @@ def extract_resume_information(raw_text: str, filename: str = "", file_uuid: Opt
         "experience": experience_list,
         "review_flags": review_flags,
         "total_review_items": total_review_items,
-        "overall_extraction_quality": quality
+        "overall_extraction_quality": quality,
+        "unassigned_blocks": unassigned_blocks,
     }
 
 

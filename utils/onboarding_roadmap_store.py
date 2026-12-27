@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 ONBOARDING_PHASES: Dict[str, Dict[str, Any]] = {
     "days_1_30": {
@@ -100,7 +101,7 @@ class OnboardingRoadmapError(Exception):
 def get_onboarding_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 

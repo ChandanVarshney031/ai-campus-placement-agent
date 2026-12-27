@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 DAYS_OF_WEEK: List[Dict[str, Any]] = [
     {"index": 0, "name": "Monday", "is_weekend": False},
@@ -68,7 +69,7 @@ class StudyPlannerError(Exception):
 def get_study_planner_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
@@ -428,6 +429,8 @@ def export_weekly_study_timetable(
                     f"DTEND:{dtend}",
                     f"SUMMARY:{summary}",
                     f"DESCRIPTION:{description}",
+                    f"STATUS:{'CANCELLED' if b.get('is_cancelled') else 'CONFIRMED'}",
+                    f"SEQUENCE:{max(0, int(b.get('sequence') or 0))}",
                     "RRULE:FREQ=WEEKLY;COUNT=4",
                     "END:VEVENT",
                 ]

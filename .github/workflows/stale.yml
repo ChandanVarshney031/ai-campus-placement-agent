@@ -1,0 +1,54 @@
+name: Mark Stale Issues and Pull Requests
+
+on:
+  schedule:
+    # Run daily at 03:15 UTC to review inactive issues and PRs
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stale-triage
+  cancel-in-progress: true
+
+jobs:
+  stale:
+    name: Mark & Close Inactive Issues and PRs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Triage inactive issues and pull requests
+        uses: actions/stale@5bef64f19d7facfb25b37b414482c7164d639639 # v9.1.0
+        with:
+          days-before-issue-stale: 30
+          days-before-pr-stale: 30
+          days-before-issue-close: 14
+          days-before-pr-close: 14
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          exempt-issue-labels: "pinned,security,good first issue"
+          exempt-pr-labels: "pinned,security"
+          remove-stale-when-updated: true
+          remove-issue-stale-when-updated: true
+          remove-pr-stale-when-updated: true
+          stale-issue-message: >
+            Hello! This issue has had no activity for 30 days and has been marked as `stale`.
+            If this is still relevant or you are actively working on it, please leave a quick comment or update — any new activity removes the `stale` label automatically.
+            Otherwise, it will be closed in 14 days to keep the issue tracker focused and welcoming for new contributors.
+          stale-pr-message: >
+            Hello! This pull request has had no activity for 30 days and has been marked as `stale`.
+            If you are still working on it, please push a commit or comment with a status update — any new activity removes the `stale` label automatically.
+            Otherwise, this PR will be closed in 14 days (you can reopen it whenever you are ready to continue).
+          close-issue-message: >
+            Closing this issue due to 14 additional days of inactivity after the `stale` warning.
+            If this issue is still needed, feel free to reopen it with updated context!
+          close-pr-message: >
+            Closing this pull request due to 14 additional days of inactivity after the `stale` warning.
+            Please feel free to reopen it or open a fresh PR whenever you are ready to resume.
+          operations-per-run: 60
+          ascending: true

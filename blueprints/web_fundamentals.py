@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, render_template, request
 
+from utils.question_difficulty_calibration_service import enrich_questions_with_difficulty
 from utils.web_fundamentals_service import (
     evaluate_explain_aloud,
     filter_web_fundamentals_questions,
@@ -37,6 +38,8 @@ def web_fundamentals_page():
         selected_topic = "all"
         selected_difficulty = "all"
         questions = filter_web_fundamentals_questions(include_answers=True)
+
+    enrich_questions_with_difficulty(questions)
 
     return render_template(
         "web_fundamentals.html",

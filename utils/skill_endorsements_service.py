@@ -24,6 +24,7 @@ import uuid
 
 from config import Config
 from utils.utc_datetime import utc_now_iso
+from db.connection import open_sqlite_connection
 
 ALLOWED_RELATIONSHIPS = (
     "Teacher / Professor",
@@ -48,7 +49,7 @@ class SkillEndorsementError(Exception):
 def _open_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     ensure_endorsement_tables(conn)

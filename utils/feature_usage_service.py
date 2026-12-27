@@ -425,3 +425,53 @@ def export_feature_usage_csv(
     for row in summary["daily_rows"]:
         writer.writerow([row["date"], row["feature_key"], row["feature_label"], row["count"]])
     return buf.getvalue()
+
+
+def get_privacy_safe_feature_counters(
+    days: int = 30,
+    feature: Optional[str] = None,
+    end_date: Optional[str] = None,
+    threshold: Optional[int] = None,
+    granularity: Optional[int] = None,
+    is_admin: bool = False,
+    db_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Returns aggregated feature counters formatted with threshold suppression (`fewer than N`)
+    and granularity rounding; raw integers are exposed only when `is_admin=True` (#2942).
+    """
+    from utils.privacy_counter_service import (
+        anonymize_group_counters,
+        format_privacy_counter,
+        get_privacy_counter_policy,
+    )
+
+    summary = get_feature_usage_summary(
+        days=days,
+        feature=feature,
+        end_date=end_date,
+        db_path=db_path,
+    )
+    return {
+        "enabled": summary["enabled"],
+        "days": summary["days"],
+        "start_date": summary["start_date"],
+        "end_date": summary["end_date"],
+        "total_events": format_privacy_counter(
+            summary["total_events"],
+            threshold=threshold,
+            granularity=granularity,
+            is_admin=is_admin,
+        ),
+        "features": anonymize_group_counters(
+            summary["totals_by_feature"],
+            threshold=threshold,
+            granularity=granularity,
+            is_admin=is_admin,
+        ),
+        "policy": get_privacy_counter_policy(
+            threshold=threshold,
+            granularity=granularity,
+        ),
+        "is_admin": bool(is_admin),
+    }

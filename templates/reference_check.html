@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Reference Checks, Briefing Notes & Confirmation Tracker – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-solid fa-user-check text-primary me-2" aria-hidden="true"></i>Reference Check Guide &amp; Briefing Tool
+      </h1>
+      <p class="text-muted mb-0">
+        Choose the right referees, ask permission professionally, generate tailored briefing notes, and track confirmations privately.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/reference-letter" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-envelope-open-text me-1" aria-hidden="true"></i>Reference Letter Helper
+      </a>
+      <a href="/offer-safety" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Offer Safety Guide
+      </a>
+    </div>
+  </div>
+
+  <!-- Company-variation disclaimer & student privacy notice -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7">
+      <div class="alert alert-info border-0 shadow-sm h-100 mb-0" role="note" id="companyVariationNotice">
+        <div class="fw-semibold mb-1">
+          <i class="fa-solid fa-building-circle-check me-1" aria-hidden="true"></i>Practices Vary by Company
+          <span class="badge bg-light text-dark border ms-2">Reviewed {{ state.guide.last_reviewed }}</span>
+        </div>
+        <p class="small mb-0">{{ state.guide.company_variation_disclaimer }}</p>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="alert alert-secondary border-0 shadow-sm h-100 mb-0" role="note" id="refereePrivacyNotice">
+        <div class="fw-semibold mb-1">
+          <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private to You
+        </div>
+        <p class="small mb-0">{{ state.privacy_notice }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="rcAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Guide sections: Choosing referees, Asking permission, What employers ask -->
+  <div class="row g-4 mb-4">
+    {% for sec_key in ['choosing_referees', 'asking_permission', 'what_employers_ask'] %}
+    {% set sec = state.guide.guide_sections[sec_key] %}
+    <div class="col-lg-4">
+      <section class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h6 fw-bold mb-0">{{ sec.title }}</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          {% for pt in sec.points %}
+          <div>
+            <div class="small fw-semibold">{{ pt.label }}</div>
+            <p class="small text-muted mb-0">{{ pt.detail }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Briefing Note Generator + Private Checklist -->
+  <div class="row g-4 mb-4">
+    <!-- Left: Briefing Form & Output -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm h-100">
+        <div class="card-header">
+          <h2 class="h5 mb-0">1. Generate &amp; Save Referee Briefing Note</h2>
+        </div>
+        <div class="card-body vstack gap-3">
+          <form id="refBriefingForm" class="vstack gap-3">
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="rcRefereeName" class="form-label small fw-semibold">Referee Name <span class="text-danger">*</span></label>
+                <input type="text" id="rcRefereeName" name="referee_name" class="form-control form-control-sm" placeholder="e.g., Dr. Ananya Kulkarni" required>
+              </div>
+              <div class="col-md-6">
+                <label for="rcRefereeTitle" class="form-label small fw-semibold">Referee Role / Title</label>
+                <input type="text" id="rcRefereeTitle" name="referee_title" class="form-control form-control-sm" placeholder="e.g., Engineering Manager">
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="rcRelationship" class="form-label small fw-semibold">Relationship</label>
+                <select id="rcRelationship" name="relationship" class="form-select form-select-sm">
+                  {% for r_key, r_label in state.guide.relationship_options.items() %}
+                  <option value="{{ r_label }}">{{ r_label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="rcContactNote" class="form-label small fw-semibold">Private Contact Note (email/phone — stays private)</label>
+                <input type="text" id="rcContactNote" name="contact_note" class="form-control form-control-sm" placeholder="e.g., Prefer work email before 5 PM">
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label for="rcTargetRole" class="form-label small fw-semibold">Target Role <span class="text-danger">*</span></label>
+                <input type="text" id="rcTargetRole" name="target_role" class="form-control form-control-sm" placeholder="e.g., Backend Engineer" required>
+              </div>
+              <div class="col-md-4">
+                <label for="rcTargetCompany" class="form-label small fw-semibold">Company</label>
+                <input type="text" id="rcTargetCompany" name="target_company" class="form-control form-control-sm" placeholder="e.g., Acme Systems">
+              </div>
+              <div class="col-md-4">
+                <label for="rcDeadline" class="form-label small fw-semibold">Reference Deadline <span class="text-danger">*</span></label>
+                <input type="date" id="rcDeadline" name="deadline" class="form-control form-control-sm" required>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-8">
+                <label for="rcKeyPoints" class="form-label small fw-semibold">Key Points to Highlight (one per line)</label>
+                <textarea id="rcKeyPoints" name="key_points" rows="3" class="form-control form-control-sm"
+                  placeholder="Built automated test suite reducing regressions&#10;Led API migration during summer internship"></textarea>
+              </div>
+              <div class="col-md-4">
+                <label for="rcStudentName" class="form-label small fw-semibold">Your Name</label>
+                <input type="text" id="rcStudentName" name="student_name" class="form-control form-control-sm" placeholder="e.g., Rohan Verma">
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-end gap-2">
+              <button type="submit" id="btnGenerateBriefing" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate Briefing Note
+              </button>
+              <button type="button" id="btnSavePrivateReferee" class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-bookmark me-1" aria-hidden="true"></i>Save Private Referee
+              </button>
+            </div>
+          </form>
+
+          <hr class="my-1">
+
+          <div>
+            <label for="rcBriefingSubject" class="form-label small fw-semibold">Briefing Subject (Editable)</label>
+            <input type="text" id="rcBriefingSubject" class="form-control form-control-sm font-monospace"
+              placeholder="Quick briefing for Role reference check (by deadline)">
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="rcBriefingOutput" class="form-label small fw-semibold mb-0">Briefing Note (Editable)</label>
+              <div class="d-flex gap-2">
+                <button type="button" id="btnCopyBriefingNote" class="btn btn-outline-primary btn-sm py-0 px-2">Copy Note</button>
+                <button type="button" id="btnCopyBriefingFull" class="btn btn-primary btn-sm py-0 px-2">Copy Subject + Note</button>
+              </div>
+            </div>
+            <textarea id="rcBriefingOutput" rows="8" class="form-control small"
+              placeholder="Enter referee name, target role, and deadline above to build a tailored briefing note..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Private Confirmation Checklist + Saved Referee Cards -->
+    <div class="col-lg-5 vstack gap-4">
+      <section class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 class="h5 mb-0">2. Referee Confirmation Checklist</h2>
+          <span id="rcChecklistStatus" class="small text-muted">Auto-saved</span>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div class="progress" style="height: 20px;">
+            <div id="rcProgressBar" class="progress-bar bg-success" role="progressbar"
+              style="width: {{ state.completion_pct }}%;" aria-valuenow="{{ state.completion_pct }}"
+              aria-valuemin="0" aria-valuemax="100">
+              {{ state.checked_count }}/{{ state.total_count }} ({{ state.completion_pct }}%)
+            </div>
+          </div>
+
+          <div id="rcChecklistContainer" class="vstack gap-2">
+            {% for item in state.checklist %}
+            <label class="border rounded p-2 d-flex align-items-start gap-2 small">
+              <input type="checkbox" class="form-check-input rc-checklist-checkbox mt-1" value="{{ item.id }}"
+                {% if item.checked %}checked{% endif %}>
+              <span>
+                <strong class="d-block">{{ item.title }}</strong>
+                <span class="text-muted">{{ item.hint }}</span>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card shadow-sm">
+        <div class="card-header">
+          <h2 class="h5 mb-0">3. Saved Private Referees</h2>
+        </div>
+        <div class="card-body">
+          <div id="rcPrivateRefereesList" class="vstack gap-2">
+            {% if not state.referees %}
+            <p class="small text-muted mb-0">
+              No referees saved yet. Fill out a referee's details on the left and click <strong>Save Private Referee</strong> to track permission and confirmation privately.
+            </p>
+            {% else %}
+            {% for ref in state.referees %}
+            <div class="border rounded p-3" data-referee-id="{{ ref.id }}">
+              <strong>{{ ref.referee_name }}</strong>
+              <div class="small text-muted">{{ ref.target_role }}{% if ref.target_company %} @ {{ ref.target_company }}{% endif %} · Due {{ ref.deadline_display }}</div>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ url_for('static', filename='js/modules/reference_check_ui.js') }}"></script>
+{% endblock %}

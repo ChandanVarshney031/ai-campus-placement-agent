@@ -1,0 +1,127 @@
+{
+  "guide_id": "startup_hiring_guide",
+  "title": "Startup Hiring, Roles, Take-Homes, Equity & Cold Outreach Guide",
+  "subtitle": "How early-stage and growth startups evaluate, hire, and compensate candidates differently from large campus recruiters.",
+  "last_reviewed": "2026-12-24",
+  "outreach_generator_url": "/outreach-writer",
+  "outreach_generator_label": "Open Cold Email & Outreach Generator",
+  "recruiter_comparison": [
+    {
+      "dimension": "Role Scope",
+      "large_recruiter": "Specialized tracks (e.g., SDE-1 Backend) with structured onboarding rotations.",
+      "startup": "Broad ownership across product, backend, frontend, deployment, and direct user feedback."
+    },
+    {
+      "dimension": "Primary Screening",
+      "large_recruiter": "Resume keyword filter + timed online DSA aptitude tests + 2-3 algorithmic rounds.",
+      "startup": "Portfolio / shipped demos, GitHub quality, practical take-home tasks, and pair-debugging."
+    },
+    {
+      "dimension": "Offer Structure",
+      "large_recruiter": "Predictable CTC breakdown with base salary, joining bonus, and liquid RSUs (for public firms).",
+      "startup": "Cash base + ESOPs/options (illiquid paper equity until acquisition/IPO) tied to runway."
+    }
+  ],
+  "topics": [
+    {
+      "id": "portfolio_focus",
+      "title": "1. Portfolio & Proof-of-Work Focus",
+      "summary": "Startups prioritize evidence that you can ship working software end-to-end over GPA or college brand.",
+      "key_points": [
+        "Lead with 2 live, clickable demos or short 60-second walkthrough videos above coursework lists.",
+        "Highlight product decisions (why you chose SQLite vs Redis, how you handled errors, user tradeoffs).",
+        "Keep pinned GitHub repositories clean with screenshots, setup commands, and passing tests."
+      ],
+      "example": {
+        "title": "Worked Portfolio Entry Example",
+        "bad": "Built a MERN e-commerce project for college assignment.",
+        "good": "Shipped multi-tenant invoice & inventory tracker (React, FastAPI, Postgres) deployed on Render — supports CSV import with idempotent retries and <120ms filter queries. Live demo + architecture README linked."
+      }
+    },
+    {
+      "id": "take_home_tasks",
+      "title": "2. Take-Home Engineering Tasks",
+      "summary": "Instead of tricky LeetCode puzzles, startups frequently assign practical 3-6 hour build or debugging tasks.",
+      "key_points": [
+        "Scope cleanly: deliver a reliable core workflow with tests and clear README tradeoffs rather than half-broken bonus bells.",
+        "State assumptions explicitly (auth boundary, validation rules, what you would harden next in production).",
+        "Decline unpaid take-homes that take multi-day effort or ask you to build their live commercial product feature."
+      ],
+      "example": {
+        "title": "Worked Take-Home Submission Checklist",
+        "bad": "Pushed raw code zip with no README, hardcoded secrets, and zero unit tests.",
+        "good": "Delivered REST webhook processor in 4 hours: 1-command `pytest` run, sample `.env.example`, curl demo snippet, and a 5-line 'Production Tradeoffs' section explaining idempotency keys and retry backoff."
+      }
+    },
+    {
+      "id": "equity_basics",
+      "title": "3. Startup Equity & ESOP Basics",
+      "summary": "Startup equity is illiquid upside—treat paper value carefully and always compare cash compensation against living expenses.",
+      "key_points": [
+        "Vesting & Cliff: Standard schedule is 4-year vesting with a 1-year cliff (you earn 0% if you leave before 12 months, then 25% vests at month 12 and monthly/quarterly thereafter).",
+        "Strike / Exercise Price: ESOPs grant the right to buy shares at a strike price; gain only exists if exit value exceeds strike price after dilution.",
+        "Ask for option count + total fully diluted shares (percentage ownership) and last 409A/valuation date rather than just an unverified 'CTC with ₹12L ESOPs' headline."
+      ],
+      "example": {
+        "title": "Worked Offer Breakdown Example",
+        "bad": "Accepted '18 LPA CTC' assuming the 6 LPA ESOP component pays ₹50k/month in cash.",
+        "good": "Verified ₹12L base cash covers living costs; confirmed 4-year vesting with 1-year cliff, 10,000 options out of 10,000,000 diluted shares (0.10%), strike price, and 90-day vs extended post-termination exercise window."
+      }
+    },
+    {
+      "id": "cold_outreach",
+      "title": "4. Cold Outreach to Founders & Engineering Leads",
+      "summary": "Many early-stage startups never visit campuses; concise, relevant cold emails citing something you noticed or built outperform generic portal resumes.",
+      "key_points": [
+        "Write under 120 words: 1 line on why their product specifically caught your eye, 1-2 lines of shipped proof-of-work, and 1 low-friction ask.",
+        "Message engineering managers, CTOs, or founding engineers directly with a live link (demo, bug report, or mini integration).",
+        "Send one polite follow-up after 5 business days if there is no reply."
+      ],
+      "example": {
+        "title": "Worked Cold Outreach Email Example",
+        "bad": "Dear Sir/Madam, please find attached my resume for any open position in your esteemed startup.",
+        "good": "Subject: Built a quick CSV validator demo for AcmePay onboarding — Hi Maya, noticed AcmePay's developer docs highlight faster merchant onboarding. I built a small Python/FastAPI bulk merchant-sheet validator (60s Loom + repo linked) and would love to be considered for a junior backend role or internship. Thanks, Rohan."
+      },
+      "cta_url": "/outreach-writer",
+      "cta_label": "Draft Cold Email in Outreach Generator"
+    }
+  ],
+  "offer_checklist": [
+    {
+      "id": "chk_runway",
+      "category": "Runway",
+      "label": "Ask politely how many months of cash runway remain before the next fundraise",
+      "detail": "Aim for 15-18+ months of runway so a delayed funding round does not force sudden layoffs within your first year."
+    },
+    {
+      "id": "chk_funding",
+      "category": "Funding",
+      "label": "Verify recent funding stage, investors, or revenue profitability signals",
+      "detail": "Check whether the startup has institutional seed/Series A backing or sustainable paying customer revenue."
+    },
+    {
+      "id": "chk_team",
+      "category": "Team",
+      "label": "Meet the engineers/manager you will work with daily and check mentorship support",
+      "detail": "Early-stage learning depends heavily on senior peers who review code and give constructive feedback."
+    },
+    {
+      "id": "chk_equity_terms",
+      "category": "Equity",
+      "label": "Confirm cash base salary separately from ESOP vesting schedule, cliff, and exercise window",
+      "detail": "Ensure fixed monthly cash covers living expenses without relying on illiquid ESOP paper valuations."
+    },
+    {
+      "id": "chk_role_expectations",
+      "category": "Role & Hours",
+      "label": "Clarify onboarding, work-hour expectations, and probation/confirmation criteria in writing",
+      "detail": "Fast-paced startup work still benefits from transparent 30/60/90-day milestones and written offer terms."
+    },
+    {
+      "id": "chk_offer_letter",
+      "category": "Contract",
+      "label": "Verify signed written offer letter specifies title, base pay, joining date, and IP/notice terms",
+      "detail": "Avoid resigning from campus opportunities or relocating solely on verbal Slack/WhatsApp promises."
+    }
+  ]
+}

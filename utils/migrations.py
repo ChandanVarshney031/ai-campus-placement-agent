@@ -5,7 +5,7 @@ import re
 import sqlite3
 from typing import List, Dict, Any, Optional
 import config
-from db.connection import create_connection, is_postgres_connection
+from db.connection import create_connection, is_postgres_connection, open_sqlite_connection
 from db.migrations import (
     MigrationError,
     _parse_version_number,
@@ -152,7 +152,7 @@ def run_database_migrations(db_path: Optional[str] = None, migrations_directory:
     else:
         target_db = db_path or config.DATABASE_PATH
         os.makedirs(os.path.dirname(os.path.abspath(target_db)), exist_ok=True)
-        conn = sqlite3.connect(target_db)
+        conn = open_sqlite_connection(target_db)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
 
@@ -198,7 +198,7 @@ def get_migration_status(db_path: Optional[str] = None, migrations_directory: Op
                 "migrations": []
             }
 
-        conn = sqlite3.connect(target_db)
+        conn = open_sqlite_connection(target_db)
         conn.execute("PRAGMA foreign_keys = ON")
     try:
         applied = set(get_applied_migrations(conn))

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
+  <title>Company Guide Versioning &amp; Review – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3" aria-label="Admin navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/">
+        <i class="fa-solid fa-code-branch text-warning me-2" aria-hidden="true"></i>Admin &bull; Company Guide Versions
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="/admin/company-suggestions" class="btn btn-outline-light btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> Suggestions Queue
+        </a>
+        <a href="/admin/companies/import" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-file-csv me-1" aria-hidden="true"></i> Bulk Import CSV
+        </a>
+        <a href="/companies" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-building me-1" aria-hidden="true"></i> Public Directory
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            Two-Admin Review &amp; Audit Trail (#2723)
+          </span>
+          <h1 class="h3 fw-bold mb-1">Company Guide Versioning &amp; Rollback</h1>
+          <p class="text-secondary small mb-0">
+            Track author and change reason for every edit, enforce second-admin approval before changes reach students, and roll back any wrong edit cleanly.
+          </p>
+        </div>
+        <div class="form-check form-switch bg-light border rounded-pill px-4 py-2">
+          <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="toggleReviewRequired" {% if review_enabled %}checked{% endif %}>
+          <label class="form-check-label small fw-semibold" for="toggleReviewRequired">
+            Require Second-Admin Review
+          </label>
+        </div>
+      </div>
+      <div id="versionActionStatus" class="alert alert-info py-2 px-3 small mt-3 mb-0 d-none" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Pending Review Queue -->
+    <section class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white" aria-labelledby="pendingQueueHeading">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0" id="pendingQueueHeading">
+          <i class="fa-solid fa-hourglass-half text-warning me-2" aria-hidden="true"></i>Pending Review Queue
+        </h2>
+        <span class="badge bg-warning-subtle text-dark border rounded-pill px-3 py-1">{{ pending_versions|length }} Pending</span>
+      </div>
+
+      {% if pending_versions %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0" id="pendingVersionsTable">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col">Version</th>
+                <th scope="col">Author</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Changed Fields</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pv in pending_versions %}
+                <tr>
+                  <td class="fw-semibold">{{ pv.company_name }}</td>
+                  <td><span class="badge bg-secondary">v{{ pv.version_number }}</span></td>
+                  <td>{{ pv.author_id }}</td>
+                  <td class="small text-secondary">{{ pv.reason }}</td>
+                  <td class="small">
+                    {% for diff in pv.diff_summary %}
+                      <span class="badge bg-light text-dark border">{{ diff.field }}</span>
+                    {% else %}
+                      <span class="text-muted">Initial draft</span>
+                    {% endfor %}
+                  </td>
+                  <td>
+                    <div class="d-flex gap-2">
+                      <button type="button" class="btn btn-sm btn-success rounded-pill px-3 btn-approve-version" data-version-id="{{ pv.id }}">Approve</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-reject-version" data-version-id="{{ pv.id }}">Reject</button>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No pending company guide edits awaiting review.</p>
+      {% endif %}
+    </section>
+
+    <!-- Company Selector & Version History -->
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" aria-labelledby="versionHistoryHeading">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fw-bold mb-0" id="versionHistoryHeading">
+              <i class="fa-solid fa-clock-rotate-left text-primary me-2" aria-hidden="true"></i>Version History
+            </h2>
+            <form method="GET" action="/admin/companies/versions" class="d-flex align-items-center gap-2">
+              <label for="selectCompanyGuide" class="form-label small fw-semibold mb-0">Company:</label>
+              <select id="selectCompanyGuide" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for comp in companies %}
+                  <option value="{{ comp.id }}" {% if comp.id == selected_company_id %}selected{% endif %}>
+                    {{ comp.company_name }} ({{ comp.approval_status|default('approved') }})
+                  </option>
+                {% endfor %}
+              </select>
+            </form>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle mb-0" id="companyVersionsTable">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Version</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Author</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Reviewer</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for v in versions %}
+                  <tr>
+                    <td class="fw-semibold">v{{ v.version_number }} <small class="text-muted">({{ v.change_type }})</small></td>
+                    <td>
+                      <span class="badge {% if v.status == 'approved' %}bg-success{% elif v.status == 'pending' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                        {{ v.status }}
+                      </span>
+                    </td>
+                    <td>{{ v.author_id }}</td>
+                    <td class="small">{{ v.reason }}</td>
+                    <td class="small text-muted">{{ v.reviewer_id or 'Pending' }}</td>
+                    <td>
+                      {% if v.status == 'approved' and selected_company %}
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-rollback-version"
+                                data-company-id="{{ selected_company.id }}"
+                                data-version-number="{{ v.version_number }}">
+                          Rollback
+                        </button>
+                      {% else %}
+                        <span class="small text-muted">—</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="6" class="text-muted small text-center py-3">No recorded versions yet for this company guide.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-4">
+        <section class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100" aria-labelledby="auditLogHeading">
+          <h2 class="h5 fw-bold mb-3" id="auditLogHeading">
+            <i class="fa-solid fa-shield-halved text-success me-2" aria-hidden="true"></i>Audit Log
+          </h2>
+          <ul class="list-group list-group-flush small" id="companyAuditLogList">
+            {% for log in audit_logs %}
+              <li class="list-group-item px-0">
+                <div class="d-flex justify-content-between">
+                  <span class="fw-bold text-dark">{{ log.action }}</span>
+                  <span class="text-muted">v{{ log.version_number or '-' }}</span>
+                </div>
+                <div class="text-secondary">By {{ log.actor_id }} &mdash; {{ log.reason or 'Recorded action' }}</div>
+              </li>
+            {% else %}
+              <li class="list-group-item px-0 text-muted">No audit events recorded yet.</li>
+            {% endfor %}
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+      const statusBox = document.getElementById("versionActionStatus");
+
+      function showStatus(msg, isError) {
+        if (!statusBox) return;
+        statusBox.textContent = msg;
+        statusBox.classList.remove("d-none", "alert-info", "alert-danger");
+        statusBox.classList.add(isError ? "alert-danger" : "alert-info");
+      }
+
+      async function postJson(url, payload) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify(payload || {}),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        return data;
+      }
+
+      const toggleEl = document.getElementById("toggleReviewRequired");
+      if (toggleEl) {
+        toggleEl.addEventListener("change", async () => {
+          try {
+            const data = await postJson("/api/admin/companies/review-setting", { enabled: toggleEl.checked });
+            showStatus(`Two-admin review is now ${data.review_enabled ? "enabled" : "disabled"}.`, false);
+          } catch (err) {
+            showStatus(err.message, true);
+          }
+        });
+      }
+
+      document.querySelectorAll(".btn-approve-version").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await postJson(`/api/admin/companies/versions/${btn.dataset.versionId}/approve`, {});
+            window.location.reload();
+          } catch (err) {
+            showStatus(err.message, true);
+          }
+        });
+      });
+
+      document.querySelectorAll(".btn-reject-version").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const reason = window.prompt("Reason for rejecting this change:", "Needs verification") || "Rejected";
+          try {
+            await postJson(`/api/admin/companies/versions/${btn.dataset.versionId}/reject`, { review_notes: reason });
+            window.location.reload();
+          } catch (err) {
+            showStatus(err.message, true);
+          }
+        });
+      });
+
+      document.querySelectorAll(".btn-rollback-version").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const ver = Number(btn.dataset.versionNumber);
+          const reason = window.prompt(`Reason for rolling back to v${ver}:`, `Restore v${ver}`) || `Restore v${ver}`;
+          try {
+            await postJson(`/api/admin/companies/${btn.dataset.companyId}/rollback`, {
+              target_version: ver,
+              reason,
+            });
+            window.location.reload();
+          } catch (err) {
+            showStatus(err.message, true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

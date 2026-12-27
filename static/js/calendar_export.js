@@ -36,12 +36,38 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    function ensureRowIdentity(row, fallbackIdx) {
+        if (!row.dataset.driveId) {
+            row.dataset.driveId = `drive-row-${fallbackIdx}-${Date.now()}`;
+        }
+        if (row.dataset.sequence === undefined) {
+            row.dataset.sequence = "0";
+        }
+    }
+
+    if (drivesContainer) {
+        Array.from(drivesContainer.querySelectorAll(".drive-entry-row")).forEach((row, idx) => {
+            ensureRowIdentity(row, idx);
+        });
+        drivesContainer.addEventListener("input", (e) => {
+            const row = e.target.closest(".drive-entry-row");
+            if (!row) return;
+            const prevSeq = parseInt(row.dataset.sequence || "0", 10);
+            if (row.dataset.exported === "1") {
+                row.dataset.sequence = String(prevSeq + 1);
+                row.dataset.exported = "0";
+            }
+        });
+    }
+
     if (addDriveBtn && drivesContainer) {
         addDriveBtn.addEventListener("click", () => {
             const idx = rowCounter++;
             const defaultDate = document.getElementById("driveDate-0")?.value || "";
             const wrapper = document.createElement("div");
             wrapper.className = "row g-2 align-items-end border rounded p-3 drive-entry-row";
+            wrapper.dataset.driveId = `drive-row-${idx}-${Date.now()}`;
+            wrapper.dataset.sequence = "0";
             wrapper.innerHTML = `
         <div class="col-md-3">
           <label class="form-label small fw-semibold" for="driveCompany-${idx}">Company <span class="text-danger">*</span></label>
@@ -86,14 +112,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function collectPayload() {
-        const drives = Array.from(document.querySelectorAll(".drive-entry-row")).map((row) => ({
-            company: row.querySelector(".drive-company")?.value || "",
-            round_name: row.querySelector(".drive-round")?.value || "",
-            drive_date: row.querySelector(".drive-date")?.value || "",
-            drive_time: row.querySelector(".drive-time")?.value || "09:30",
-            location: row.querySelector(".drive-location")?.value || "",
-            notes: row.querySelector(".drive-notes")?.value || "",
-        }));
+        const drives = Array.from(document.querySelectorAll(".drive-entry-row")).map((row, idx) => {
+            ensureRowIdentity(row, idx);
+            return {
+                id: row.dataset.driveId,
+                sequence: parseInt(row.dataset.sequence || "0", 10) || 0,
+                company: row.querySelector(".drive-company")?.value || "",
+                round_name: row.querySelector(".drive-round")?.value || "",
+                drive_date: row.querySelector(".drive-date")?.value || "",
+                drive_time: row.querySelector(".drive-time")?.value || "09:30",
+                location: row.querySelector(".drive-location")?.value || "",
+                notes: row.querySelector(".drive-notes")?.value || "",
+            };
+        });
 
         const reminder_minutes = Array.from(
             document.querySelectorAll(".reminder-checkbox:checked")
@@ -192,6 +223,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 a.click();
                 a.remove();
                 window.URL.revokeObjectURL(url);
+                document.querySelectorAll(".drive-entry-row").forEach((row) => {
+                    row.dataset.exported = "1";
+                });
 
                 showBanner(
                     "success",
