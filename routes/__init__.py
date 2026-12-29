@@ -34,6 +34,7 @@ from flask import (
 )
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.csrf import csrf, CSRFError
+from utils.safe_temp_upload import UnsafeUploadPathError
 from utils.logger_config import (
     configure_logging,
     set_current_request_id,
@@ -1089,6 +1090,15 @@ def create_app(config_override=None) -> Flask:
             response.headers["X-Robots-Tag"] = NOINDEX_ROBOTS_CONTENT
         return response
 
+
+    @app.errorhandler(UnsafeUploadPathError)
+    def handle_unsafe_path_error(error):
+        """Reject invalid/traversal file identifiers or paths cleanly with HTTP 400 (#3406)."""
+        logger.warning("Blocked unsafe path request on %s: %s", request.path, error)
+        return jsonify({
+            "success": False,
+            "error": str(error),
+        }), 400
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error):

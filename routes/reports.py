@@ -37,6 +37,14 @@ from flask import (
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
+from utils.safe_temp_upload import (
+    SAFE_LOCALE_RE,
+    UnsafeUploadPathError,
+    resolve_safe_path_in_directory,
+    safe_send_file_in_directory,
+    sanitize_download_filename,
+    validate_safe_identifier,
+)
 from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -134,7 +142,12 @@ def download_certificate_pdf(analysis_id: str):
     Generates and serves a downloadable, formal placement readiness completion certificate in PDF format.
     """
     try:
-        analysis_record = get_analysis(analysis_id)
+        safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
+
+    try:
+        analysis_record = get_analysis(safe_aid)
         if not analysis_record:
             flash("Cannot generate certificate. Placement record not found.", "error")
             return jsonify({"success": False, "error": "Analysis not found."}), 404
@@ -142,8 +155,9 @@ def download_certificate_pdf(analysis_id: str):
             flash("Unauthorized access to placement certificate.", "error")
             return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
-        cert_filename = f"Placement_Certificate_{analysis_id}.pdf"
-        cert_path = os.path.join(config.REPORT_FOLDER, cert_filename)
+        cert_filename = f"Placement_Certificate_{safe_aid}.pdf"
+        os.makedirs(config.REPORT_FOLDER, exist_ok=True)
+        cert_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, cert_filename)
 
         if not os.path.exists(cert_path):
             safe_generate_report_with_recovery(
@@ -154,16 +168,17 @@ def download_certificate_pdf(analysis_id: str):
             )
 
         company_clean = secure_filename(analysis_record.get("company_name", "General"))
-        return send_file(
-            cert_path,
+        return safe_send_file_in_directory(
+            config.REPORT_FOLDER,
+            cert_filename,
             as_attachment=True,
             download_name=f"Placement_Certificate_{company_clean}.pdf",
             mimetype="application/pdf",
         )
     except Exception as exc:
-        logger.error(f"Error serving certificate PDF for {analysis_id}: {exc}")
+        logger.error(f"Error serving certificate PDF for {safe_aid}: {exc}")
         flash("Failed to generate certificate PDF. Please try printing directly.", "error")
-        return redirect(url_for("certificate", analysis_id=analysis_id))
+        return redirect(url_for("certificate", analysis_id=safe_aid))
 
 
 def _get_request_customization(analysis_id: str = None) -> Dict[str, Any]:
@@ -240,16 +255,19 @@ def download_pdf_report(analysis_id: str):
                 flask_session.get("user_id") or analysis_record.get("student_id")
             ).get("output_language", DEFAULT_OUTPUT_LOCALE)
         )
+        safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
+        safe_lang = output_language if SAFE_LOCALE_RE.fullmatch(str(output_language or "")) else "en"
         if used_language_fallback:
             flash("This report is only available in English for the selected language.", "warning")
 
         if customization["is_customized"]:
             cust_hash = hashlib.md5(json.dumps(customization, sort_keys=True).encode()).hexdigest()[:8]
-            pdf_output_name = f"Placement_Report_{analysis_id}_{output_language}_{cust_hash}.pdf"
+            pdf_output_name = f"Placement_Report_{safe_aid}_{safe_lang}_{cust_hash}.pdf"
         else:
-            pdf_output_name = f"Placement_Report_{analysis_id}_{output_language}.pdf"
+            pdf_output_name = f"Placement_Report_{safe_aid}_{safe_lang}.pdf"
 
-        pdf_full_path = os.path.join(config.REPORT_FOLDER, pdf_output_name)
+        os.makedirs(config.REPORT_FOLDER, exist_ok=True)
+        pdf_full_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, pdf_output_name)
 
         if not os.path.exists(pdf_full_path):
             safe_generate_report_with_recovery(
@@ -264,16 +282,20 @@ def download_pdf_report(analysis_id: str):
         company_clean = secure_filename(analysis_record.get("company_name", "Target_Company"))
         if customization.get("student_name"):
             cand_clean = secure_filename(customization["student_name"])
-            download_filename = f"Placement_Readiness_Report_{company_clean}_{cand_clean}_{output_language}.pdf"
+            download_filename = f"Placement_Readiness_Report_{company_clean}_{cand_clean}_{safe_lang}.pdf"
         else:
-            download_filename = f"Placement_Readiness_Report_{company_clean}_{output_language}.pdf"
+            download_filename = f"Placement_Readiness_Report_{company_clean}_{safe_lang}.pdf"
 
-        return send_file(
-            pdf_full_path,
+        return safe_send_file_in_directory(
+            config.REPORT_FOLDER,
+            pdf_output_name,
             as_attachment=True,
             download_name=download_filename,
-            mimetype="application/pdf"
+            mimetype="application/pdf",
         )
+
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
 
     except Exception as e:
         logger.error(f"Failed to generate and serve PDF report: {str(e)}")
@@ -435,11 +457,14 @@ def download_skills_gap_report(analysis_id: str):
                 flask_session.get("user_id") or analysis_record.get("student_id")
             ).get("output_language", DEFAULT_OUTPUT_LOCALE)
         )
+        safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
+        safe_lang = output_language if SAFE_LOCALE_RE.fullmatch(str(output_language or "")) else "en"
         if used_language_fallback:
             flash("This report is only available in English for the selected language.", "warning")
 
-        pdf_output_name = f"Skills_Gap_Report_{analysis_id}_{output_language}.pdf"
-        pdf_full_path = os.path.join(config.REPORT_FOLDER, pdf_output_name)
+        pdf_output_name = f"Skills_Gap_Report_{safe_aid}_{safe_lang}.pdf"
+        os.makedirs(config.REPORT_FOLDER, exist_ok=True)
+        pdf_full_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, pdf_output_name)
 
         if not os.path.exists(pdf_full_path):
             safe_generate_report_with_recovery(
@@ -451,12 +476,15 @@ def download_skills_gap_report(analysis_id: str):
             )
 
         company = analysis_record.get("company_name", "Target_Company").replace(" ", "_")
-        return send_file(
-            pdf_full_path,
+        return safe_send_file_in_directory(
+            config.REPORT_FOLDER,
+            pdf_output_name,
             as_attachment=True,
             download_name=f"Skills_Gap_Report_{company}.pdf",
-            mimetype="application/pdf"
+            mimetype="application/pdf",
         )
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
     except Exception as e:
         logger.error(f"Failed to generate and serve Skills Gap report: {str(e)}")
         flash(f"Error compiling skills gap report: {str(e)}", "error")
@@ -637,13 +665,22 @@ def download_student_preparation_summary_pdf(student_id: str = None):
         flash("Unauthorized access to student preparation summary.", "danger")
         return jsonify({"success": False, "error": "Unauthorized access to student preparation summary."}), 403
 
-    summary_data = get_student_preparation_summary_data(student_id)
+    try:
+        safe_sid = validate_safe_identifier(student_id, "student_id")
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
+
+    summary_data = get_student_preparation_summary_data(safe_sid)
     output_language, used_language_fallback = resolve_output_locale(
-        get_email_notification_preferences(student_id).get("output_language", DEFAULT_OUTPUT_LOCALE)
+        get_email_notification_preferences(safe_sid).get("output_language", DEFAULT_OUTPUT_LOCALE)
     )
+    safe_lang = output_language if SAFE_LOCALE_RE.fullmatch(str(output_language or "")) else "en"
     if used_language_fallback:
         flash("This report is only available in English for the selected language.", "warning")
-    output_filename = f"Placement_Preparation_Summary_{student_id}_{output_language}.pdf"
+    output_filename = sanitize_download_filename(
+        f"Placement_Preparation_Summary_{safe_sid}_{safe_lang}.pdf",
+        default="Placement_Preparation_Summary.pdf",
+    )
 
     import tempfile
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
@@ -658,10 +695,10 @@ def download_student_preparation_summary_pdf(student_id: str = None):
             language=output_language,
         )
         return send_file(
-            temp_pdf_path,
+            os.path.realpath(temp_pdf_path),
             as_attachment=True,
             download_name=output_filename,
-            mimetype="application/pdf"
+            mimetype="application/pdf",
         )
     except Exception as e:
         logger.error(f"Failed to generate student preparation summary PDF: {e}")
