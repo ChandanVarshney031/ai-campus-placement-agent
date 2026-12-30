@@ -173,7 +173,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const csrfToken = "{{ csrf_token() if csrf_token is defined else '' }}";
     const postHeaders = { "Content-Type": "application/json" };

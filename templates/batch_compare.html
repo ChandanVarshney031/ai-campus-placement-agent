@@ -29,7 +29,7 @@
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
           <i class="fa-solid fa-arrow-left me-1"></i> New Analysis
         </a>
-        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="window.print()">
+        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-csp-action="print">
           <i class="fa-solid fa-print me-1"></i> Print Matrix
         </button>
       </div>
@@ -415,7 +415,7 @@
   <!-- Custom JS -->
   <script type="module" src="{{ url_for('static', filename='js/modules/chart_palette.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", function() {
       const canvas = document.getElementById("companyRadarCanvas");
       if (!canvas || !window.Chart) return;
@@ -474,5 +474,6 @@
       });
     });
   </script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/company_reports.css') }}" rel="stylesheet">
   {% include "_brand_head.html" %}
 </head>
 
@@ -53,7 +54,7 @@
           <label for="companySelect" class="form-label fw-semibold">Select Target Placement Company</label>
           <div class="input-group">
             <span class="input-group-text bg-white"><i class="fa-solid fa-building text-primary"></i></span>
-            <select class="form-select rounded-end-3" id="companySelect" name="company" onchange="this.form.submit()">
+            <select class="form-select rounded-end-3" id="companySelect" name="company" data-csp-submit-on-change="true">
               {% for comp in available_companies %}
               <option value="{{ comp }}" {% if comp.lower() == target_company.lower() %}selected{% endif %}>{{ comp }}</option>
               {% endfor %}
@@ -64,6 +65,14 @@
           <a href="/company/{{ target_company }}/cheat-sheet" class="btn btn-outline-success btn-sm rounded-pill px-3 py-2" title="Download Printable 1-Page Cheat Sheet">
             <i class="fa-solid fa-file-pdf me-1"></i> Download Cheat Sheet
           </a>
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2"
+            data-report-company-btn
+            data-company-name="{{ target_company }}"
+          >
+            <i class="fa-solid fa-flag me-1"></i> Report Incorrect Information
+          </button>
           <button type="button" id="btnResetChecklist" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2">
             <i class="fa-solid fa-rotate-left me-1"></i> Reset Checklist
           </button>
@@ -201,7 +210,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/tracker.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.querySelectorAll(".task-checkbox").forEach(cb => {
       cb.addEventListener("change", async (e) => {
         const cat = cb.getAttribute("data-cat");
@@ -262,7 +271,9 @@
       }
     });
   </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/company_reports.js') }}"></script>
 </main>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 
 </html>

@@ -80,13 +80,12 @@
               <div class="d-flex flex-wrap gap-4">
                 <div class="form-check">
                   <input
-                    class="form-check-input"
+                    class="form-check-input js-suggestion-type"
                     type="radio"
                     name="suggestion_type"
                     id="typeNew"
                     value="new"
                     {% if selected_type != 'update' %}checked{% endif %}
-                    onchange="toggleSuggestionType()"
                   >
                   <label class="form-check-label fw-semibold text-dark" for="typeNew">
                     <i class="fa-solid fa-plus-circle text-primary me-1"></i> Suggest New Company
@@ -94,13 +93,12 @@
                 </div>
                 <div class="form-check">
                   <input
-                    class="form-check-input"
+                    class="form-check-input js-suggestion-type"
                     type="radio"
                     name="suggestion_type"
                     id="typeUpdate"
                     value="update"
                     {% if selected_type == 'update' %}checked{% endif %}
-                    onchange="toggleSuggestionType()"
                   >
                   <label class="form-check-label fw-semibold text-dark" for="typeUpdate">
                     <i class="fa-solid fa-pen-to-square text-warning me-1"></i> Request Profile Update
@@ -114,7 +112,7 @@
               <label for="target_company_id" class="form-label fw-semibold text-dark">
                 Select Existing Company <span class="text-danger">*</span>
               </label>
-              <select class="form-select bg-light" id="target_company_id" name="target_company_id" onchange="onTargetCompanySelected()">
+              <select class="form-select bg-light" id="target_company_id" name="target_company_id">
                 <option value="">-- Choose from Directory --</option>
                 {% for comp in existing_companies %}
                 <option
@@ -336,7 +334,7 @@
   </main>
 
   <!-- Script for Dynamic Form Interactions -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     function toggleSuggestionType() {
       const isUpdate = document.getElementById('typeUpdate').checked;
       const targetGroup = document.getElementById('targetCompanyGroup');
@@ -364,6 +362,11 @@
       if (opt.dataset.ctc) ctcInput.value = opt.dataset.ctc;
       if (opt.dataset.hq) hqInput.value = opt.dataset.hq;
     }
+
+    document.querySelectorAll('.js-suggestion-type').forEach((el) => {
+      el.addEventListener('change', toggleSuggestionType);
+    });
+    document.getElementById('target_company_id')?.addEventListener('change', onTargetCompanySelected);
   </script>
 
   <!-- Bootstrap 5 JS Bundle -->

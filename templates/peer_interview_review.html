@@ -34,7 +34,7 @@
   <!-- Peer Feedback Scoring Form -->
   <div class="card border-0 shadow-sm rounded-3 p-4">
     <h5 class="fw-bold mb-3">Submit Your Peer Critique</h5>
-    <form id="peerFeedbackForm" onsubmit="submitFeedback(event)">
+    <form id="peerFeedbackForm">
       <div class="row g-3 mb-3">
         <div class="col-md-4">
           <label class="form-label small fw-semibold">Technical Accuracy (1-5)</label>
@@ -85,7 +85,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function submitFeedback(e) {
   e.preventDefault();
   const token = '{{ request_data.share_token }}';
@@ -114,5 +114,7 @@ async function submitFeedback(e) {
     alert('Server error.');
   }
 }
+
+document.getElementById('peerFeedbackForm')?.addEventListener('submit', submitFeedback);
 </script>
 {% endblock %}

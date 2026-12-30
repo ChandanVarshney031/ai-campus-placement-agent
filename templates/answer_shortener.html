@@ -145,7 +145,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const form = document.getElementById("answerShortenerForm");
     const origInput = document.getElementById("originalAnswerInput");

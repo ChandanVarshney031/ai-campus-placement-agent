@@ -168,9 +168,10 @@
                   </td>
                   <td>
                     <div class="form-check form-switch fs-5">
-                      <input class="form-check-input" type="checkbox" role="switch" id="switch-{{ f.key }}"
+                      <input class="form-check-input js-toggle-flag" type="checkbox" role="switch" id="switch-{{ f.key }}"
                              {% if f.is_enabled %}checked{% endif %}
-                             onchange="toggleFlagState('{{ f.key }}', this.checked, {{ f.rollout_percentage }})">
+                             data-flag-key="{{ f.key }}"
+                             data-rollout="{{ f.rollout_percentage }}">
                       <label class="form-check-label small fs-6 ms-1" id="label-{{ f.key }}">
                         {% if f.is_enabled %}
                           <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Enabled</span>
@@ -201,12 +202,15 @@
                   </td>
                   <td class="text-end pe-4">
                     <div class="btn-group btn-group-sm">
-                      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-2"
-                              onclick="openConfigureModal('{{ f.key }}', {{ 'true' if f.is_enabled else 'false' }}, {{ f.rollout_percentage }}, '{{ f.description|escape }}')">
+                      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-2 js-configure-flag"
+                              data-flag-key="{{ f.key }}"
+                              data-flag-enabled="{{ 'true' if f.is_enabled else 'false' }}"
+                              data-flag-rollout="{{ f.rollout_percentage }}"
+                              data-flag-description="{{ f.description }}">
                         <i class="fa-solid fa-sliders me-1"></i> Configure
                       </button>
-                      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill"
-                              onclick="openAuditModal('{{ f.key }}')" title="View Change Audit Trail">
+                      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill js-audit-flag"
+                              data-flag-key="{{ f.key }}" title="View Change Audit Trail">
                         <i class="fa-solid fa-clock-rotate-left"></i>
                       </button>
                     </div>
@@ -291,8 +295,8 @@ def advanced_analysis():
               <span>Percentage Rollout</span>
               <span class="text-primary fw-bold font-monospace" id="rolloutValDisplay">100%</span>
             </label>
-            <input type="range" class="form-range" id="configRolloutRange" min="0" max="100" step="5" value="100"
-                   oninput="document.getElementById('rolloutValDisplay').textContent = this.value + '%'">
+            <input type="range" class="form-range js-range-display" id="configRolloutRange" min="0" max="100" step="5" value="100"
+                   data-display-target="rolloutValDisplay">
             <div class="form-text small">
               Assigns a stable hash bucket (0-99) for each student. If set to 25%, the exact same 25% of users will access this feature.
             </div>
@@ -334,8 +338,8 @@ def advanced_analysis():
               <span>Rollout Percentage</span>
               <span class="text-primary fw-bold font-monospace" id="newRolloutValDisplay">100%</span>
             </label>
-            <input type="range" class="form-range" id="newRolloutRange" min="0" max="100" step="5" value="100"
-                   oninput="document.getElementById('newRolloutValDisplay').textContent = this.value + '%'">
+            <input type="range" class="form-range js-range-display" id="newRolloutRange" min="0" max="100" step="5" value="100"
+                   data-display-target="newRolloutValDisplay">
           </div>
         </div>
         <div class="modal-footer border-top bg-light">
@@ -384,7 +388,7 @@ def advanced_analysis():
   <!-- Bootstrap Bundle JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     function showAlert(message, type = 'success') {
@@ -543,6 +547,38 @@ def advanced_analysis():
         tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">Failed to load audit history: ${err.message}</td></tr>`;
       }
     }
+
+    document.addEventListener('change', (e) => {
+      const sw = e.target.closest('.js-toggle-flag');
+      if (sw) {
+        toggleFlagState(sw.dataset.flagKey, sw.checked, Number(sw.dataset.rollout || 0));
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      const range = e.target.closest('.js-range-display');
+      if (range) {
+        const display = document.getElementById(range.dataset.displayTarget);
+        if (display) display.textContent = range.value + '%';
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const cfgBtn = e.target.closest('.js-configure-flag');
+      if (cfgBtn) {
+        openConfigureModal(
+          cfgBtn.dataset.flagKey,
+          cfgBtn.dataset.flagEnabled === 'true',
+          Number(cfgBtn.dataset.flagRollout || 0),
+          cfgBtn.dataset.flagDescription || ''
+        );
+        return;
+      }
+      const auditBtn = e.target.closest('.js-audit-flag');
+      if (auditBtn) {
+        openAuditModal(auditBtn.dataset.flagKey);
+      }
+    });
   </script>
 </body>
 </html>

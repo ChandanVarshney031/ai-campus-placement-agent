@@ -11,6 +11,9 @@
       <a href="/admin/company-suggestions" class="btn btn-outline-primary btn-sm rounded-pill px-3">
         <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> Suggestions Queue
       </a>
+      <a href="/admin/company-reports" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-flag me-1" aria-hidden="true"></i> Company Reports
+      </a>
       <a href="/admin/companies/import" class="btn btn-outline-warning btn-sm rounded-pill px-3">
         <i class="fa-solid fa-file-csv me-1" aria-hidden="true"></i> Bulk Import CSV
       </a>
@@ -101,7 +104,7 @@
             </h2>
             <form method="GET" action="/admin/companies/versions" class="d-flex align-items-center gap-2">
               <label for="selectCompanyGuide" class="form-label small fw-semibold mb-0">Company:</label>
-              <select id="selectCompanyGuide" name="company_id" class="form-select form-select-sm" onchange="this.form.submit()">
+              <select id="selectCompanyGuide" name="company_id" class="form-select form-select-sm" data-csp-submit-on-change="true">
                 {% for comp in companies %}
                   <option value="{{ comp.id }}" {% if comp.id == selected_company_id %}selected{% endif %}>
                     {{ comp.company_name }} ({{ comp.approval_status|default('approved') }})
@@ -181,8 +184,7 @@
   </div>
 {% endblock %}
 
-{% block scripts %}
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
       const statusBox = document.getElementById("versionActionStatus");
@@ -257,4 +259,6 @@
       });
     })();
   </script>
-{% endblock %}
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
+</body>
+</html>

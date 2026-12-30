@@ -44,6 +44,9 @@
       </div>
 
       <div class="d-flex align-items-center gap-2">
+        <a href="/admin/student-feedback" class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm">
+          <i class="fa-solid fa-chart-pie me-1"></i> Student Value Insights
+        </a>
         <a href="/admin/analysis-feedback/export.csv" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm" id="btnExportFeedbackCsv">
           <i class="fa-solid fa-file-csv me-1"></i> Export CSV
         </a>
@@ -178,7 +181,7 @@
 
         <!-- Filter Form -->
         <form method="GET" action="/admin/analysis-feedback" class="d-flex flex-wrap align-items-center gap-2">
-          <select name="section" class="form-select form-select-sm rounded-pill" onchange="this.form.submit()" style="width: auto;" aria-label="Filter by section">
+          <select name="section" class="form-select form-select-sm rounded-pill" data-csp-submit-on-change="true" style="width: auto;" aria-label="Filter by section">
             <option value="all" {% if selected_section == 'all' %}selected{% endif %}>All Sections</option>
             <option value="resume_analysis" {% if selected_section == 'resume_analysis' %}selected{% endif %}>Resume Analysis</option>
             <option value="skill_gaps" {% if selected_section == 'skill_gaps' %}selected{% endif %}>Skill Gaps</option>
@@ -187,7 +190,7 @@
             <option value="overall" {% if selected_section == 'overall' %}selected{% endif %}>Overall</option>
           </select>
 
-          <select name="rating" class="form-select form-select-sm rounded-pill" onchange="this.form.submit()" style="width: auto;" aria-label="Filter by rating">
+          <select name="rating" class="form-select form-select-sm rounded-pill" data-csp-submit-on-change="true" style="width: auto;" aria-label="Filter by rating">
             <option value="all" {% if selected_rating == 'all' %}selected{% endif %}>All Ratings</option>
             <option value="up" {% if selected_rating == 'up' %}selected{% endif %}>Thumbs Up (Helpful)</option>
             <option value="down" {% if selected_rating == 'down' %}selected{% endif %}>Thumbs Down (Unhelpful)</option>
@@ -264,5 +267,6 @@
 
   <!-- Bootstrap Bundle JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 </html>

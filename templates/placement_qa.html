@@ -260,7 +260,7 @@
   </footer>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 (function () {
   var csrfInput = document.querySelector('#askQuestionForm input[name="csrf_token"]');
   var csrfToken = csrfInput ? csrfInput.value : '';

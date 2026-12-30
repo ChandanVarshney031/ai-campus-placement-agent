@@ -134,7 +134,7 @@
       <span id="bulletLengthHint">Ideal target: 12–28 words (1–2 resume lines)</span>
     </div>
   </section>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var input = document.querySelector("textarea");
       var box = document.getElementById("bulletLengthIndicator");
@@ -165,7 +165,7 @@
   </script>
 </main>
 
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         document.addEventListener("DOMContentLoaded", () => {
             const form = document.getElementById("bulletScorerForm");
             const alertBanner = document.getElementById("bulletAlertBanner");

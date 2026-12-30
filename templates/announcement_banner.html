@@ -21,12 +21,12 @@
         {% endif %}
       </div>
     </div>
-    <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="alert" aria-label="Dismiss announcement"
-            onclick="dismissAnnouncementBanner('{{ ann.id }}')"></button>
+    <button type="button" class="btn-close ms-2 flex-shrink-0 js-dismiss-announcement" data-bs-dismiss="alert" aria-label="Dismiss announcement"
+            data-announcement-id="{{ ann.id }}"></button>
   </div>
   {% endfor %}
 </div>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   function dismissAnnouncementBanner(announcementId) {
     if (!announcementId) return;
     fetch('/api/announcements/' + encodeURIComponent(announcementId) + '/dismiss', {
@@ -38,5 +38,11 @@
       console.warn('Could not record dismissal on server:', err);
     });
   }
+  document.addEventListener('click', function (evt) {
+    var btn = evt.target && evt.target.closest ? evt.target.closest('.js-dismiss-announcement') : null;
+    if (btn) {
+      dismissAnnouncementBanner(btn.dataset.announcementId);
+    }
+  });
 </script>
 {% endif %}

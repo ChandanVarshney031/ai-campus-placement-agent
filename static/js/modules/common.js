@@ -15,6 +15,7 @@ import { initChartAccessibility } from "./chart_accessibility.js";
 import { getMotionPreference, initMotionPreference, isReducedMotion, setMotionPreference } from "./motion.js";
 import { initKeyboardShortcuts } from "./keyboard_shortcuts.js";
 import { initSessionDrafts, flushAllDrafts, clearAllSessionDrafts } from "./session_drafts.js";
+import { SkeletonLoader } from "./skeleton-loader.js";
 
 /**
  * Clear all interview draft answers from browser storage (#475).
@@ -706,6 +707,7 @@ export {
   setMotionPreference,
   clearAllSessionDrafts,
   flushAllDrafts,
+  SkeletonLoader,
 };
 
 if (typeof document !== "undefined") {

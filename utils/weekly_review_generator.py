@@ -121,11 +121,57 @@ def save_weekly_review(user_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         "share_token": share_token,
         "week_label": week_label,
         "activity": activity,
+        "highlights": extract_automated_highlights(activity),
         "wins": wins,
         "bottlenecks": bottlenecks,
         "carry_over": carry_over,
         "created_at": now_iso,
     }
+
+
+def extract_automated_highlights(activity: Dict[str, Any]) -> List[str]:
+    highlights: List[str] = []
+    if activity.get("dsa_problems_reviewed", 0) > 0:
+        highlights.append(f"Reviewed {activity['dsa_problems_reviewed']} DSA pattern problems.")
+    if activity.get("oa_mocks_completed", 0) > 0:
+        highlights.append(f"Completed {activity['oa_mocks_completed']} full-length OA mock(s).")
+    if activity.get("study_debriefs_logged", 0) > 0:
+        highlights.append(f"Logged {activity['study_debriefs_logged']} structured study debrief(s).")
+    if activity.get("habit_intentions_active", 0) > 0:
+        highlights.append(f"Maintained {activity['habit_intentions_active']} active habit-stacking intention(s).")
+    if not highlights:
+        highlights.append("Baseline week initialized — complete your first DSA or OA mock to unlock highlights.")
+    return highlights
+
+
+def export_weekly_review_markdown(review_id: str) -> str:
+    conn = _get_conn()
+    try:
+        r = conn.execute("SELECT * FROM weekly_reviews WHERE review_id = ?", (review_id,)).fetchone()
+        if not r:
+            raise WeeklyReviewError("Weekly review not found.", 404)
+        activity = json.loads(r["activity_json"])
+        highlights = extract_automated_highlights(activity)
+        carry_over = json.loads(r["carry_over_json"])
+        lines = [
+            f"# Weekly Review — {r['week_label']}",
+            "",
+            "## Automated Highlights",
+            *[f"- {h}" for h in highlights],
+            "",
+            "## Wins",
+            r["wins"] or "_None recorded_",
+            "",
+            "## Bottlenecks",
+            r["bottlenecks"] or "_None recorded_",
+            "",
+            "## Carry-Over Priorities",
+            *([f"- {c}" for c in carry_over] or ["_None_"]),
+            "",
+        ]
+        return "\n".join(lines)
+    finally:
+        conn.close()
 
 
 def list_weekly_reviews(user_id: str) -> List[Dict[str, Any]]:

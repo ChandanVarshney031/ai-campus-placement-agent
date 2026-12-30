@@ -511,6 +511,7 @@ def rate_limit(
                         if is_json_request:
                             resp = jsonify({
                                 "success": False,
+                                "code": "rate_limit_exceeded",
                                 "error": "Daily Quota Exceeded",
                                 "message": friendly_message,
                                 "daily_limit": q_status["limit"],
@@ -585,6 +586,7 @@ def rate_limit(
                 if is_json_request:
                     response = jsonify({
                         "success": False,
+                        "code": "rate_limit_exceeded",
                         "error": "Too Many Requests",
                         "message": friendly_message,
                         "retry_after": retry_after_val,

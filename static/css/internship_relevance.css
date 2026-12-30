@@ -1,0 +1,121 @@
+/* ==========================================================================
+   Internship Relevance Score & Skill Gap Analysis Styles
+   Clean SaaS layout, light/dark compatible, accessible contrast.
+   ========================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+  --ir-surface: var(--card-solid-bg, #ffffff);
+  --ir-surface-muted: var(--surface-secondary, #f8fafc);
+  --ir-border: var(--border-color, #e2e8f0);
+  --ir-ink: var(--text-primary, #0f172a);
+  --ir-muted: var(--text-muted, #64748b);
+  --ir-high: #15803d;
+  --ir-high-bg: #f0fdf4;
+  --ir-mid: #1d4ed8;
+  --ir-mid-bg: #eff6ff;
+  --ir-low: #92400e;
+  --ir-low-bg: #fffbeb;
+  --ir-warn: #991b1b;
+  --ir-warn-bg: #fef2f2;
+}
+
+[data-bs-theme="dark"] {
+  --ir-surface: var(--surface-bg, #161b22);
+  --ir-surface-muted: var(--surface-secondary, #21262d);
+  --ir-border: var(--border-color, #30363d);
+  --ir-ink: var(--text-primary, #e6edf3);
+  --ir-muted: var(--text-secondary, #94a3b8);
+  --ir-high: #3fb950;
+  --ir-high-bg: rgba(63, 185, 80, 0.14);
+  --ir-mid: #58a6ff;
+  --ir-mid-bg: rgba(88, 166, 255, 0.14);
+  --ir-low: #d29922;
+  --ir-low-bg: rgba(210, 153, 34, 0.15);
+  --ir-warn: #f85149;
+  --ir-warn-bg: rgba(248, 81, 73, 0.14);
+}
+
+.ir-panel,
+.ir-card {
+  background-color: var(--ir-surface);
+  border: 1px solid var(--ir-border);
+  border-radius: var(--border-radius-md, 12px);
+  color: var(--ir-ink);
+  padding: 1rem 1.125rem;
+}
+
+.ir-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.ir-score-pill {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  white-space: nowrap;
+}
+
+.ir-score-high {
+  background-color: var(--ir-high-bg);
+  color: var(--ir-high);
+  border: 1px solid var(--ir-high);
+}
+
+.ir-score-mid {
+  background-color: var(--ir-mid-bg);
+  color: var(--ir-mid);
+  border: 1px solid var(--ir-mid);
+}
+
+.ir-score-low {
+  background-color: var(--ir-low-bg);
+  color: var(--ir-low);
+  border: 1px solid var(--ir-low);
+}
+
+.ir-disclaimer {
+  font-size: 0.8125rem;
+  color: var(--ir-muted);
+  background-color: var(--ir-surface-muted);
+  border: 1px solid var(--ir-border);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 0.625rem 0.875rem;
+}
+
+.ir-warning-box {
+  background-color: var(--ir-warn-bg);
+  border: 1px solid var(--ir-warn);
+  color: var(--ir-warn);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.ir-progress-track {
+  height: 0.5rem;
+  background-color: var(--ir-surface-muted);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--ir-border);
+}
+
+.ir-progress-fill {
+  height: 100%;
+  background-color: var(--primary-blue, #2563eb);
+}
+
+.ir-skill-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--ir-border);
+  background-color: var(--ir-surface-muted);
+  color: var(--ir-ink);
+}

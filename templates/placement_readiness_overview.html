@@ -563,7 +563,7 @@
 </div>
 
 <!-- Inline JavaScript for Task Toggling and Seeding -->
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 document.addEventListener("DOMContentLoaded", function() {
   // 1. Task Toggle Checkbox Handler
   document.querySelectorAll(".task-toggle-checkbox").forEach(function(checkbox) {

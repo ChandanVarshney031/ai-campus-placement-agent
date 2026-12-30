@@ -179,7 +179,7 @@
                 {% endfor %}
             </div>
             <div class="mt-3">
-                <button class="btn btn-outline-primary" onclick="triggerOffersComparison()">
+                <button type="button" class="btn btn-outline-primary" id="btnTriggerOffersComparison">
                     <i class="fas fa-columns me-1"></i> Compare Selected Offers
                 </button>
             </div>
@@ -254,14 +254,14 @@
                         <label class="form-label small fw-semibold">Benefits & Perks</label>
                         <textarea id="off-benefits" class="form-control" rows="2" placeholder="e.g. 401k match, health, relocation stipend"></textarea>
                     </div>
-                    <button type="button" class="btn btn-primary w-100" onclick="submitOffer()">Save Offer</button>
+                    <button type="button" class="btn btn-primary w-100" id="btnSubmitOffer">Save Offer</button>
                 </form>
             </div>
         </div>
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function submitOffer() {
     const payload = {
         company_name: document.getElementById('off-company').value,
@@ -494,6 +494,8 @@ function renderComparisonMatrix(matrix) {
             }
         });
     }
+    document.getElementById('btnTriggerOffersComparison')?.addEventListener('click', triggerOffersComparison);
+    document.getElementById('btnSubmitOffer')?.addEventListener('click', submitOffer);
 })();
 </script>
 {% endblock %}

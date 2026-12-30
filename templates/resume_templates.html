@@ -130,9 +130,8 @@
 
             <div class="d-flex flex-column gap-3">
               {% for tpl in templates %}
-              <div class="template-card p-3 {% if tpl.id == (selected_template or 'classic') %}active{% endif %}"
-                   data-template-id="{{ tpl.id }}"
-                   onclick="selectTemplate('{{ tpl.id }}')">
+              <div class="template-card p-3 js-select-template {% if tpl.id == (selected_template or 'classic') %}active{% endif %}"
+                   data-template-id="{{ tpl.id }}">
                 <div class="d-flex justify-content-between align-items-start mb-1">
                   <h6 class="fw-bold text-dark mb-0">{{ tpl.name }}</h6>
                   <span class="badge rounded-pill {% if tpl.id == 'classic' %}bg-primary{% elif tpl.id == 'compact' %}bg-success{% else %}bg-purple text-dark bg-warning-subtle{% endif %}">
@@ -155,44 +154,44 @@
               <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
                 <i class="fa-solid fa-sliders text-primary"></i> 2. Choose Sections
               </h5>
-              <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" onclick="toggleAllSections(true)">Select All</button>
+              <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="btnSelectAllSections">Select All</button>
             </div>
             <p class="text-secondary small mb-3">Uncheck any optional section to omit it cleanly without leaving empty gaps.</p>
 
             <div class="row g-2">
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="summary" id="sec_summary" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="summary" id="sec_summary" checked>
                   <label class="form-check-label small fw-semibold" for="sec_summary">Summary</label>
                 </div>
               </div>
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="education" id="sec_education" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="education" id="sec_education" checked>
                   <label class="form-check-label small fw-semibold" for="sec_education">Education</label>
                 </div>
               </div>
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="skills" id="sec_skills" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="skills" id="sec_skills" checked>
                   <label class="form-check-label small fw-semibold" for="sec_skills">Technical Skills</label>
                 </div>
               </div>
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="experience" id="sec_experience" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="experience" id="sec_experience" checked>
                   <label class="form-check-label small fw-semibold" for="sec_experience">Work Experience</label>
                 </div>
               </div>
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="projects" id="sec_projects" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="projects" id="sec_projects" checked>
                   <label class="form-check-label small fw-semibold" for="sec_projects">Projects</label>
                 </div>
               </div>
               <div class="col-6">
                 <div class="form-check">
-                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="certifications" id="sec_certifications" checked onchange="updatePreview()">
+                  <input class="form-check-input section-checkbox" type="checkbox" name="sections" value="certifications" id="sec_certifications" checked>
                   <label class="form-check-label small fw-semibold" for="sec_certifications">Certifications</label>
                 </div>
               </div>
@@ -207,10 +206,10 @@
             <p class="text-secondary small mb-3">Both files are compiled on the server on demand without persisting student files.</p>
 
             <div class="d-grid gap-2">
-              <button type="button" class="btn btn-primary rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm" onclick="triggerDownload('docx')">
+              <button type="button" class="btn btn-primary rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm js-download-template" data-format="docx">
                 <i class="fa-solid fa-file-word"></i> Download DOCX (Editable Word)
               </button>
-              <button type="button" class="btn btn-outline-primary rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" onclick="triggerDownload('pdf')">
+              <button type="button" class="btn btn-outline-primary rounded-pill py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 js-download-template" data-format="pdf">
                 <i class="fa-solid fa-file-pdf"></i> Download PDF (ATS-Certified)
               </button>
             </div>
@@ -252,7 +251,7 @@
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     let currentTemplate = "{{ selected_template or 'classic' }}";
     const fileUuid = "{{ file_uuid or '' }}";
 
@@ -321,6 +320,15 @@
       document.getElementById('selectedFormatInput').value = format;
       document.getElementById('downloadForm').submit();
     }
+
+    document.getElementById('btnSelectAllSections')?.addEventListener('click', () => toggleAllSections(true));
+    document.querySelectorAll('.section-checkbox').forEach((cb) => cb.addEventListener('change', updatePreview));
+    document.addEventListener('click', (e) => {
+      const card = e.target.closest('.js-select-template');
+      if (card) return selectTemplate(card.dataset.templateId);
+      const dlBtn = e.target.closest('.js-download-template');
+      if (dlBtn) return triggerDownload(dlBtn.dataset.format);
+    });
   </script>
 </body>
 </html>

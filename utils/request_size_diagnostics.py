@@ -429,8 +429,9 @@ def build_size_error_response(
 
     payload = {
         "success": False,
-        "error": error_info["message"],
         "code": "REQUEST_ENTITY_TOO_LARGE",
+        "message": error_info["message"],
+        "error": error_info["message"],
         "error_code": "PAYLOAD_TOO_LARGE",
         "request_id": req_id,
         "field": error_info["field"],
@@ -450,6 +451,8 @@ def build_size_error_response(
             "message": error_info["message"],
         },
     }
+    if error_info.get("field"):
+        payload["field_errors"] = {str(error_info["field"]): str(error_info["message"])}
 
     resp = jsonify(payload)
     resp.status_code = status_code

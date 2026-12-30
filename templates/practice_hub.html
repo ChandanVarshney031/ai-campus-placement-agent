@@ -11,12 +11,12 @@
       <p class="text-muted mb-0">All placement drills grouped by skill domain with mastery tracking.</p>
     </div>
     <form method="GET" action="/practice" class="d-flex flex-wrap align-items-center gap-2">
-      <select name="mode" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by timer mode" onchange="this.form.submit()">
+      <select name="mode" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by timer mode" data-csp-submit-on-change="true">
         <option value="all" {% if hub.filters.mode == 'all' %}selected{% endif %}>All Modes</option>
         <option value="timed" {% if hub.filters.mode == 'timed' %}selected{% endif %}>Timed</option>
         <option value="untimed" {% if hub.filters.mode == 'untimed' %}selected{% endif %}>Untimed</option>
       </select>
-      <select name="difficulty" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by difficulty" onchange="this.form.submit()">
+      <select name="difficulty" class="form-select form-select-sm" style="width: auto;" aria-label="Filter by difficulty" data-csp-submit-on-change="true">
         <option value="all" {% if hub.filters.difficulty == 'all' %}selected{% endif %}>All Levels</option>
         <option value="beginner" {% if hub.filters.difficulty == 'beginner' %}selected{% endif %}>Beginner</option>
         <option value="intermediate" {% if hub.filters.difficulty == 'intermediate' %}selected{% endif %}>Intermediate</option>

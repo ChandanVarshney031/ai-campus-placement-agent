@@ -1,0 +1,24 @@
+{% from "components/skeletons/_macros.html" import sr_status %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="table" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading records...")) }}
+  <div class="skeleton-table-wrapper" aria-hidden="true">
+    <table class="skeleton-table">
+      <thead>
+        <tr>
+          {% for _ in range(skeleton_cols|default(6)) %}
+          <th><span class="skeleton-line skeleton-line-sm skeleton-w-70 mb-0 skeleton-shimmer"></span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for _ in range(skeleton_rows|default(5)) %}
+        <tr class="skeleton-table-row">
+          {% for _ in range(skeleton_cols|default(6)) %}
+          <td class="skeleton-table-cell"><span class="skeleton-line skeleton-w-75 mb-0 skeleton-shimmer"></span></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

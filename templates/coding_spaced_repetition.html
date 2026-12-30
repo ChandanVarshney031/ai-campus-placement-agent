@@ -108,10 +108,10 @@
               </td>
               <td>
                 <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" class="btn btn-outline-danger" onclick="submitReview('{{ prob.problem_id }}', 'forgot')" title="Forgot completely">Forgot (1d)</button>
-                  <button type="button" class="btn btn-outline-warning" onclick="submitReview('{{ prob.problem_id }}', 'difficult')" title="Struggled to remember">Difficult (1d)</button>
-                  <button type="button" class="btn btn-outline-primary" onclick="submitReview('{{ prob.problem_id }}', 'good')" title="Remembered with effort">Good (+tier)</button>
-                  <button type="button" class="btn btn-outline-success" onclick="submitReview('{{ prob.problem_id }}', 'easy')" title="Trivial recall">Easy (Skip ahead)</button>
+                  <button type="button" class="btn btn-outline-danger js-sr-review" data-problem-id="{{ prob.problem_id }}" data-rating="forgot" title="Forgot completely">Forgot (1d)</button>
+                  <button type="button" class="btn btn-outline-warning js-sr-review" data-problem-id="{{ prob.problem_id }}" data-rating="difficult" title="Struggled to remember">Difficult (1d)</button>
+                  <button type="button" class="btn btn-outline-primary js-sr-review" data-problem-id="{{ prob.problem_id }}" data-rating="good" title="Remembered with effort">Good (+tier)</button>
+                  <button type="button" class="btn btn-outline-success js-sr-review" data-problem-id="{{ prob.problem_id }}" data-rating="easy" title="Trivial recall">Easy (Skip ahead)</button>
                 </div>
               </td>
             </tr>
@@ -171,10 +171,10 @@
               <td class="small">{{ prob.next_review_at[:10] }}</td>
               <td>
                 <div class="btn-group btn-group-sm">
-                  <button class="btn btn-sm btn-outline-secondary" onclick="togglePause('{{ prob.problem_id }}')">
+                  <button type="button" class="btn btn-sm btn-outline-secondary js-sr-pause" data-problem-id="{{ prob.problem_id }}">
                     {{ 'Resume' if prob.status == 'paused' else 'Pause' }}
                   </button>
-                  <button class="btn btn-sm btn-outline-danger" onclick="resetProblem('{{ prob.problem_id }}')">
+                  <button type="button" class="btn btn-sm btn-outline-danger js-sr-reset" data-problem-id="{{ prob.problem_id }}">
                     Reset
                   </button>
                 </div>
@@ -193,7 +193,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function submitReview(problemId, rating) {
   try {
     const res = await fetch(`/api/coding-practice/spaced-repetition/${problemId}/review`, {
@@ -227,5 +227,14 @@ async function resetProblem(problemId) {
   const res = await fetch(`/api/coding-practice/spaced-repetition/${problemId}/reset`, { method: 'POST' });
   if (res.ok) location.reload();
 }
+
+document.addEventListener('click', (e) => {
+  const rev = e.target.closest('.js-sr-review');
+  if (rev) return submitReview(rev.dataset.problemId, rev.dataset.rating);
+  const pauseBtn = e.target.closest('.js-sr-pause');
+  if (pauseBtn) return togglePause(pauseBtn.dataset.problemId);
+  const resetBtn = e.target.closest('.js-sr-reset');
+  if (resetBtn) return resetProblem(resetBtn.dataset.problemId);
+});
 </script>
 {% endblock %}

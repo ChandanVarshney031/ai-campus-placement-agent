@@ -32,7 +32,7 @@
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       try {
         var pref = localStorage.getItem("placement_motion_pref") || "system";
@@ -51,6 +51,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reduced_motion.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sticky_focus_clearance.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/zoom_accessibility.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student_value_feedback.css') }}">
 </head>
 
 <body class="app-body dashboard-page">
@@ -83,6 +85,9 @@
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
         </a>
+        <a href="/placement-progress" class="btn btn-outline-primary btn-sm rounded-pill px-2 px-sm-3" title="Placement Preparation Progress Tracker">
+          <i class="fa-solid fa-chart-line me-1"></i> <span class="d-none d-sm-inline">Placement</span> Progress
+        </a>
         <a href="/history" class="btn btn-outline-info btn-sm rounded-pill px-2 px-sm-3" title="Past Analysis History">
           <i class="fa-solid fa-clock-rotate-left me-1"></i> History
         </a>
@@ -99,7 +104,7 @@
         </a>
         <button type="button"
           class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 btn-print-report btn-print-page"
-          id="btnPrintThisPage" onclick="window.print()" title="Print this page" aria-label="Print this page">
+          id="btnPrintThisPage" data-csp-action="print" title="Print this page" aria-label="Print this page">
           <i class="fa-solid fa-print me-1"></i> <span class="d-none d-sm-inline">Print this page</span><span
             class="d-sm-none">Print</span>
         </button>
@@ -181,6 +186,9 @@
     (analysis is defined and analysis is mapping) else {})) %}
     {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}
       {% include "_ai_advisory_notice.html" %}
+    {% endwith %}
+    {% with svf_activity_type='resume_analysis', svf_activity_id=analysis_id, svf_heading='Was this resume analysis helpful?' %}
+      {% include "components/feedback_widget.html" %}
     {% endwith %}
 
     <!-- Basic Analysis (AI Unavailable) Banner (#849) -->
@@ -1409,7 +1417,7 @@
           </div>
         </div>
       </div>
-      <script>
+      <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         (function () {
           const sw = document.getElementById("toggleDashboardBenchmarkOptIn");
           if (!sw) return;
@@ -1464,7 +1472,7 @@
         </div>
       </div>
     </div>
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
       (function () {
         const list = document.getElementById("dashPanelLayoutList");
         const live = document.getElementById("dashPanelLiveRegion");
@@ -3517,7 +3525,7 @@
               <i class="fa-solid fa-sliders me-2"></i> Customize Report
             </button>
             <button type="button" class="btn btn-outline-secondary py-2 px-3 rounded-pill btn-print-page"
-              id="btnPrintThisPageCard" onclick="window.print()" title="Print this page" aria-label="Print this page">
+              id="btnPrintThisPageCard" data-csp-action="print" title="Print this page" aria-label="Print this page">
               <i class="fa-solid fa-print me-2"></i> Print this page
             </button>
           </div>
@@ -4683,6 +4691,16 @@
           </div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            class="svf-report-link"
+            data-svf-report-btn="true"
+            data-activity-type="job_recommendation"
+            data-activity-id="{{ analysis_id }}"
+            data-recommendation-ref="job_recommendations_section"
+          >
+            Report this recommendation
+          </button>
           <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 fw-semibold"
             id="jobMatchedCountBadge">
             <i class="fa-solid fa-list-check me-1"></i> <span id="jobMatchedCount">{{
@@ -5050,7 +5068,7 @@
               </div>
             </div>
           </div>
-          <script>
+          <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
             document.addEventListener("DOMContentLoaded", function () {
               document.querySelectorAll(".btn-dismiss-timeline-flag").forEach(function (btn) {
                 btn.addEventListener("click", function () {
@@ -6558,7 +6576,7 @@
         </div>
       </div>
 
-      <script>
+      <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         (function () {
           const card = document.getElementById("tailoringChecklistCard");
           if (!card) return;
@@ -7312,7 +7330,7 @@
                   <p class="text-secondary small mb-3">No identified missing skills matched your current keyword search
                     or priority filter.</p>
                   <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-                    onclick="document.getElementById('skillSearchInput').value=''; document.getElementById('skillPriorityFilter').value='ALL'; document.getElementById('skillSearchInput').dispatchEvent(new Event('input'));">
+                    data-csp-action="reset-skill-filter">
                     <i class="fa-solid fa-rotate-left me-1"></i> Clear Filters
                   </button>
                 </div>
@@ -8510,6 +8528,16 @@
           <h4 class="fw-bold mb-0">Role-Based Preparation Mode</h4>
         </div>
         <div class="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            class="svf-report-link"
+            data-svf-report-btn="true"
+            data-activity-type="roadmap_generation"
+            data-activity-id="{{ analysis_id }}"
+            data-recommendation-ref="role_based_prep_section"
+          >
+            Report this recommendation
+          </button>
           <a href="/role-preparation?analysis_id={{ analysis_id }}"
             class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnOpenRolePrepStudio">
             <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Dedicated Role Studio
@@ -8550,10 +8578,11 @@
         </button>
       </div>
 
-      <!-- Loading Spinner Indicator (hidden by default) -->
-      <div id="rolePrepLoadingSpinner" class="text-center py-5 d-none">
-        <div class="spinner-border text-primary" role="status"></div>
-        <div class="small text-muted mt-2">Generating personalized role-specific preparation plan...</div>
+      <!-- Loading Skeleton Indicator (hidden by default) -->
+      <div id="rolePrepLoadingSpinner" class="py-2 d-none" aria-busy="true">
+        {% set skeleton_label = "Generating personalized role-specific preparation plan..." %}
+        {% set skeleton_rows = 3 %}
+        {% include "components/skeletons/skill_gap.html" %}
       </div>
 
       <div id="rolePrepMainContentArea">
@@ -9067,9 +9096,10 @@
               </div>
             </div>
 
-            <div id="diffLoadingSpinner" class="text-center py-5 d-none">
-              <div class="spinner-border text-primary" role="status"></div>
-              <div class="small text-muted mt-2">Computing granular iteration diff...</div>
+            <div id="diffLoadingSpinner" class="py-2 d-none" aria-busy="true">
+              {% set skeleton_label = "Computing granular iteration diff..." %}
+              {% set skeleton_rows = 2 %}
+              {% include "components/skeletons/resume_analysis.html" %}
             </div>
 
             <div id="diffContentArea">
@@ -9417,7 +9447,7 @@
       <span id="copyLinkedInStatus" class="small text-body-secondary" aria-live="polite"></span>
     </div>
   </section>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var btn = document.getElementById("btnCopySkillGapMd");
       var status = document.getElementById("copySkillGapMdStatus");
@@ -9717,7 +9747,7 @@
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <script src="{{ url_for('static', filename='js/qr_share_card.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", function () {
       // Skill Evidence Mapping Filter
       const semFilterBtns = document.querySelectorAll(".sem-filter-btn");
@@ -10403,7 +10433,7 @@
     });
   </script>
   <!-- Print Lifecycle Handler: Expand Details & Force Light Theme Before Print (#1498) -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var prevThemeAttr = null;
       var openedDetails = [];
@@ -10459,7 +10489,7 @@
     })();
   </script>
   <!-- PWA Service Worker Registration -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -10470,8 +10500,8 @@
     }
   </script>
   {% include "_reading_comfort_panel.html" %}
-<script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   if (!window.__LITE_MODE__) {
     [
       "{{ url_for('static', filename='js/sw_update.js') }}",
@@ -10483,7 +10513,7 @@
     });
   }
 </script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const card = document.getElementById("personalDetailsAdviceCard");
     if (!card) return;
@@ -10521,7 +10551,7 @@
     });
   })();
 </script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const styleSelect = document.getElementById("dashboardInterviewerStyleSelect");
     const startBtn = document.getElementById("btnDashboardStartMockInterview");
@@ -10539,6 +10569,9 @@
 <script src="{{ url_for('static', filename='js/roadmap_skill_refresh.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/modules/roadmap_checkpoints_ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
+{% include "components/feedback_report_modal.html" %}
+<script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 
 </html>

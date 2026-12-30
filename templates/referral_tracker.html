@@ -147,7 +147,7 @@
   </section>
 </main>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const STORAGE_KEY = "referralTrackerEntries_v1";
       const DAYS_KEY = "referralTrackerFollowupDays_v1";

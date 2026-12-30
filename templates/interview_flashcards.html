@@ -188,7 +188,7 @@
                 <!-- Bottom Controls -->
                 <div class="mt-auto pt-3 border-top">
                   <div id="flip-action-container" class="text-center">
-                    <button class="btn btn-outline-primary px-4 py-2" id="flip-card-btn" onclick="revealAnswer()">
+                    <button type="button" class="btn btn-outline-primary px-4 py-2" id="flip-card-btn">
                       <i class="fa-solid fa-arrow-rotate-right me-2"></i> Reveal Key Points & Model Outline
                     </button>
                   </div>
@@ -197,16 +197,16 @@
                   <div id="rating-action-container" class="d-none text-center">
                     <div class="small text-muted mb-2">How well did you recall this answer? (SM-2 Interval Scheduling)</div>
                     <div class="btn-group rating-btn-group w-100" role="group">
-                      <button type="button" class="btn btn-outline-danger py-2" onclick="submitReviewRating('again')" title="Interval resets to 1 day">
+                      <button type="button" class="btn btn-outline-danger py-2 js-flashcard-rate" data-rating="again" title="Interval resets to 1 day">
                         <strong>Again</strong><br><small class="text-muted">1 day</small>
                       </button>
-                      <button type="button" class="btn btn-outline-warning py-2" onclick="submitReviewRating('hard')" title="Difficult recall, decreases ease factor">
+                      <button type="button" class="btn btn-outline-warning py-2 js-flashcard-rate" data-rating="hard" title="Difficult recall, decreases ease factor">
                         <strong>Hard</strong><br><small class="text-muted">Lower EF</small>
                       </button>
-                      <button type="button" class="btn btn-outline-primary py-2" onclick="submitReviewRating('good')" title="Advancing interval">
+                      <button type="button" class="btn btn-outline-primary py-2 js-flashcard-rate" data-rating="good" title="Advancing interval">
                         <strong>Good</strong><br><small class="text-muted">Next Tier</small>
                       </button>
-                      <button type="button" class="btn btn-outline-success py-2" onclick="submitReviewRating('easy')" title="Expedite interval and boost ease factor">
+                      <button type="button" class="btn btn-outline-success py-2 js-flashcard-rate" data-rating="easy" title="Expedite interval and boost ease factor">
                         <strong>Easy</strong><br><small class="text-muted">Bonus Interval</small>
                       </button>
                     </div>
@@ -214,10 +214,10 @@
 
                   <!-- Card Meta Actions: Suspend & Delete -->
                   <div class="d-flex justify-content-between align-items-center mt-3 pt-2 text-muted small">
-                    <button class="btn btn-sm btn-link text-secondary text-decoration-none p-0" onclick="suspendCurrentCard()">
+                    <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none p-0" id="btnSuspendCurrentCard">
                       <i class="fa-solid fa-pause me-1"></i> Suspend Card
                     </button>
-                    <button class="btn btn-sm btn-link text-danger text-decoration-none p-0" onclick="deleteCurrentCard()">
+                    <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0" id="btnDeleteCurrentCard">
                       <i class="fa-solid fa-trash me-1"></i> Delete
                     </button>
                   </div>
@@ -253,7 +253,7 @@
           <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 class="mb-0 fw-bold">All Enrolled Flashcards</h5>
             <div class="d-flex gap-2">
-              <select class="form-select form-select-sm" id="deck-status-filter" onchange="filterDeckList()">
+              <select class="form-select form-select-sm" id="deck-status-filter">
                 <option value="all">All Statuses</option>
                 <option value="active" selected>Active Only</option>
                 <option value="suspended">Suspended Only</option>
@@ -306,15 +306,15 @@
                       </td>
                       <td class="text-end">
                         {% if card.status == 'suspended' %}
-                          <button class="btn btn-sm btn-outline-success me-1" onclick="toggleCardSuspension({{ card.id }}, true)" title="Reactivate card">
+                          <button type="button" class="btn btn-sm btn-outline-success me-1 js-toggle-card-suspend" data-card-id="{{ card.id }}" data-unsuspend="true" title="Reactivate card">
                             <i class="fa-solid fa-play"></i>
                           </button>
                         {% else %}
-                          <button class="btn btn-sm btn-outline-secondary me-1" onclick="toggleCardSuspension({{ card.id }}, false)" title="Suspend card">
+                          <button type="button" class="btn btn-sm btn-outline-secondary me-1 js-toggle-card-suspend" data-card-id="{{ card.id }}" data-unsuspend="false" title="Suspend card">
                             <i class="fa-solid fa-pause"></i>
                           </button>
                         {% endif %}
-                        <button class="btn btn-sm btn-outline-danger" onclick="deleteDeckCard({{ card.id }})" title="Delete card">
+                        <button type="button" class="btn btn-sm btn-outline-danger js-delete-deck-card" data-card-id="{{ card.id }}" title="Delete card">
                           <i class="fa-solid fa-trash"></i>
                         </button>
                       </td>
@@ -341,7 +341,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
-            <form id="createCardForm" onsubmit="handleCreateCardSubmit(event)">
+            <form id="createCardForm">
               <div class="mb-3">
                 <label for="createQuestion" class="form-label fw-semibold">Question</label>
                 <textarea class="form-control" id="createQuestion" rows="2" placeholder="e.g. Tell me about a time you resolved a technical disagreement." required></textarea>
@@ -380,7 +380,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     // In-memory due cards array passed from backend
     let dueCards = {{ due_cards|tojson if due_cards else '[]' }};
     let currentCardIndex = 0;
@@ -412,7 +412,7 @@
             <p class="text-muted max-w-md mx-auto mb-4">
               You reviewed all scheduled flashcards for today. The SM-2 algorithm has rescheduled your cards according to your retention ratings.
             </p>
-            <button class="btn btn-primary" onclick="window.location.reload()">
+            <button class="btn btn-primary" type="button" data-csp-action="reload">
               <i class="fa-solid fa-arrow-rotate-right me-1"></i> Refresh Deck
             </button>
           </div>
@@ -604,6 +604,20 @@
         console.error('Failed to create card:', err);
       }
     }
+
+    document.getElementById('flip-card-btn')?.addEventListener('click', revealAnswer);
+    document.getElementById('btnSuspendCurrentCard')?.addEventListener('click', suspendCurrentCard);
+    document.getElementById('btnDeleteCurrentCard')?.addEventListener('click', deleteCurrentCard);
+    document.getElementById('deck-status-filter')?.addEventListener('change', filterDeckList);
+    document.getElementById('createCardForm')?.addEventListener('submit', handleCreateCardSubmit);
+    document.addEventListener('click', (e) => {
+      const rateBtn = e.target.closest('.js-flashcard-rate');
+      if (rateBtn) return submitReviewRating(rateBtn.dataset.rating);
+      const suspBtn = e.target.closest('.js-toggle-card-suspend');
+      if (suspBtn) return toggleCardSuspension(Number(suspBtn.dataset.cardId), suspBtn.dataset.unsuspend === 'true');
+      const delBtn = e.target.closest('.js-delete-deck-card');
+      if (delBtn) return deleteDeckCard(Number(delBtn.dataset.cardId));
+    });
   </script>
 <script src="{{ url_for('static', filename='js/question_speech.js') }}"></script>
 </body>

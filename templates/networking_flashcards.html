@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Networking Basics Flashcards</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    button {
+      padding: 7px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Networking Basics Flashcards</h1>
+      <div class="subtitle">Difficulty-tagged flashcards with scenario questions and spaced-repetition scheduling.</div>
+    </header>
+
+    <div class="grid">
+      {% for c in cards %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between;">
+          <span class="badge">{{ c.concept }}</span>
+          <span class="muted">{{ c.difficulty | upper }}</span>
+        </div>
+        <strong>{{ c.front }}</strong>
+        <div class="muted">{{ c.back }}</div>
+        <div class="muted"><em>Scenario:</em> {{ c.scenario }}</div>
+        <div style="display:flex; gap:8px;">
+          <button onclick="reviewCard('{{ c.card_id }}', 'good')">Good (SRS)</button>
+          <button class="secondary" onclick="reviewCard('{{ c.card_id }}', 'again')">Again</button>
+        </div>
+        <div id="srs-{{ c.card_id }}" class="muted">
+          {% if c.next_review_date %}Next review: {{ c.next_review_date }}{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function reviewCard(cardId, quality) {
+      const res = await fetch('/api/networking-flashcards/review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ card_id: cardId, quality })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById(`srs-${cardId}`).textContent = `Next review: ${data.srs.next_review_date}`;
+      }
+    }
+  </script>
+</body>
+</html>

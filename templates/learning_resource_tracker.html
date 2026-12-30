@@ -85,7 +85,7 @@
                 {% endif %}
               </td>
               <td>
-                <select class="form-select form-select-sm" style="width: 170px;" onchange="updateStatus('{{ res.resource_id }}', this.value)">
+                <select class="form-select form-select-sm js-resource-status-select" style="width: 170px;" data-resource-id="{{ res.resource_id }}">
                   <option value="not_started" {{ 'selected' if res.status == 'not_started' else '' }}>Not Started</option>
                   <option value="in_progress" {{ 'selected' if res.status == 'in_progress' else '' }}>In Progress</option>
                   <option value="completed" {{ 'selected' if res.status == 'completed' else '' }}>Mark Completed</option>
@@ -130,13 +130,13 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary" onclick="submitCustomResource()">Add Resource</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitCustomResource">Add Resource</button>
       </div>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function updateStatus(resourceId, newStatus) {
   try {
     const res = await fetch(`/api/learning-resources/${resourceId}/status`, {
@@ -174,5 +174,11 @@ async function submitCustomResource() {
     alert('Server error.');
   }
 }
+
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('.js-resource-status-select');
+  if (sel) updateStatus(sel.dataset.resourceId, sel.value);
+});
+document.getElementById('btnSubmitCustomResource')?.addEventListener('click', submitCustomResource);
 </script>
 {% endblock %}

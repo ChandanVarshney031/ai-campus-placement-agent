@@ -90,7 +90,7 @@
   </section>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const selectEl = document.getElementById("resumeProjectSelect");
     const titleEl = document.getElementById("projectTitleInput");

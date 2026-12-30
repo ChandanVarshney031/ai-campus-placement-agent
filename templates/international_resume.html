@@ -249,7 +249,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const regionSelect = document.getElementById("intlTargetRegionSelect");
     const analysisSelect = document.getElementById("intlAnalysisSelect");

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL Query Builder</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;
+    }
+    select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SQL Query Builder for Interview Questions</h1>
+      <div class="subtitle">Schema-based SQL exercises across Join and Window-Function progression tracks with live result verification.</div>
+    </header>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <select id="sql-ex" onchange="loadEx()" style="width:auto;">
+          {% for ex in exercises %}
+          <option value="{{ ex.id }}">{{ ex.title }} ({{ ex.track }})</option>
+          {% endfor %}
+        </select>
+        <span id="ex-pattern" class="badge">{{ exercises[0].pattern }}</span>
+      </div>
+      <div id="ex-schema" class="muted"><strong>Schema:</strong> {{ exercises[0].schema }}</div>
+      <div id="ex-prompt">{{ exercises[0].prompt }}</div>
+      <textarea id="sql-input" rows="5" placeholder="SELECT ..."></textarea>
+      <div style="display:flex; gap:8px;">
+        <button onclick="runSQL()">Run & Verify Query</button>
+        <button class="secondary" onclick="toggleHint()">Show Hint</button>
+      </div>
+      <div id="ex-hint" class="muted" style="display:none;"><strong>Hint:</strong> {{ exercises[0].hint }}</div>
+      <div id="sql-out" class="muted"></div>
+    </div>
+  </div>
+
+  <script>
+    const EXERCISES = {{ exercises | tojson }};
+    function loadEx() {
+      const id = document.getElementById('sql-ex').value;
+      const ex = EXERCISES.find(e => e.id === id);
+      if (!ex) return;
+      document.getElementById('ex-pattern').textContent = ex.pattern;
+      document.getElementById('ex-schema').innerHTML = `<strong>Schema:</strong> ${ex.schema}`;
+      document.getElementById('ex-prompt').textContent = ex.prompt;
+      document.getElementById('ex-hint').innerHTML = `<strong>Hint:</strong> ${ex.hint}`;
+      document.getElementById('ex-hint').style.display = 'none';
+      document.getElementById('sql-out').textContent = '';
+    }
+
+    function toggleHint() {
+      const el = document.getElementById('ex-hint');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function runSQL() {
+      const res = await fetch('/api/sql-builder/verify', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          exercise_id: document.getElementById('sql-ex').value,
+          sql: document.getElementById('sql-input').value
+        })
+      });
+      const data = await res.json();
+      const out = document.getElementById('sql-out');
+      if (!data.success) {
+        out.textContent = data.message;
+        return;
+      }
+      const r = data.result;
+      out.innerHTML = `<strong>${r.is_correct ? 'Correct!' : 'Output mismatch'}</strong> — Rows: ${JSON.stringify(r.rows)}`;
+    }
+  </script>
+</body>
+</html>

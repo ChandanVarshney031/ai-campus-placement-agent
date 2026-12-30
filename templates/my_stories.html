@@ -162,7 +162,7 @@
                         title="Edit story">
                   <i class="fa-solid fa-pen-to-square"></i> <span class="d-none d-sm-inline">Edit</span>
                 </button>
-                <form method="POST" action="/stories/{{ story.story_id }}/delete" onsubmit="return confirm('Delete this story? This action cannot be undone.');" class="d-inline mb-0">
+                <form method="POST" action="/stories/{{ story.story_id }}/delete" data-csp-confirm="Delete this story? This action cannot be undone." class="d-inline mb-0">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0" title="Delete story">
                     <i class="fa-solid fa-trash-can"></i>
@@ -394,7 +394,7 @@
 </div>
 
 <!-- Client-side Interactive JavaScript for My Stories -->
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   document.addEventListener("DOMContentLoaded", () => {
     const storyModal = document.getElementById("storyModal");
     const storyForm = document.getElementById("storyForm");

@@ -23,11 +23,13 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
   {% include "_brand_head.html" %}
   {% block head_extra %}{% endblock %}
   {% block extra_css %}{% endblock %}
@@ -52,6 +54,7 @@
       <div class="collapse navbar-collapse" id="baseNavbarContent">
       <div class="ms-auto d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
+        <a href="/tools" class="btn btn-sm btn-primary"><i class="fa-solid fa-grip me-1" aria-hidden="true"></i>All Tools</a>
         {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
         <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
         {% endif %}
@@ -81,10 +84,12 @@
         <a href="/freelance-guide" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-laptop-code me-1"></i>Freelance Guide</a>
         <a href="/answer-blocks" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-paste me-1"></i>Answer Blocks</a>
         <a href="/post-drive-feedback" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comment-dots me-1"></i>Drive Feedback</a>
+        <a href="/my-feedback" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-thumbs-up me-1"></i>My Feedback</a>
         <a href="/drive-registration" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-clipboard-check me-1"></i>Drive Reg</a>
         <a href="/startup-hiring" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-rocket me-1"></i>Startup Guide</a>
         <a href="/offer-announcement" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-bullhorn me-1"></i>Offer Post</a>
         <a href="/intro-video" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-video me-1"></i>Intro Video</a>
+        <a href="/placement-progress" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-chart-line me-1"></i>Placement Progress</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
         <button type="button" class="btn btn-sm btn-outline-secondary rc-open-panel-btn" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel" title="Reading Comfort Settings" aria-label="Open reading comfort settings">
@@ -169,10 +174,11 @@
 
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/api_error_helper.js') }}"></script>
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <!-- PWA Service Worker Registration -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -182,8 +188,8 @@
       });
     }
   </script>
-  <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if (!window.__LITE_MODE__) {
       [
         "{{ url_for('static', filename='js/sw_update.js') }}",
@@ -213,7 +219,7 @@
       </div>
     </div>
   </div>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const RECENT_KEY = "cmd_palette_recent_v1";
       const modalEl = document.getElementById("globalCommandPaletteModal");
@@ -222,6 +228,7 @@
       if (!modalEl || !inputEl || !resultsEl) return;
 
       const COMMANDS = [
+        { id: "tool_directory", section: "Tools", label: "All Tools Directory", url: "/tools" },
         { id: "tool_practice", section: "Tools", label: "Practice Hub", url: "/practice" },
         { id: "tool_apps", section: "Tools", label: "Applications Hub", url: "/applications" },
         { id: "tool_career", section: "Tools", label: "Career Tools Hub", url: "/career-tools" },
@@ -229,6 +236,7 @@
         { id: "act_analyze", section: "Actions", label: "Analyze Resume", url: "/#analysisForm" },
         { id: "act_coding", section: "Actions", label: "Start Coding Practice", url: "/coding-practice" },
         { id: "act_gd", section: "Actions", label: "Practice Group Discussion", url: "/group-discussion" },
+        { id: "data_placement_progress", section: "Your Data", label: "Placement Progress", url: "/placement-progress" },
         { id: "data_history", section: "Your Data", label: "Analysis History", url: "/history" },
         { id: "data_interviews", section: "Your Data", label: "Interview History", url: "/interview-history" },
         { id: "data_streak", section: "Your Data", label: "Preparation Streak", url: "/streak" },

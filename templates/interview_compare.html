@@ -30,7 +30,7 @@
                     <input type="text" id="session-id-2" class="form-control" placeholder="e.g. session-id-2">
                 </div>
                 <div class="col-md-2">
-                    <button id="compare-btn" class="btn btn-primary w-100" onclick="triggerComparison()">
+                    <button type="button" id="compare-btn" class="btn btn-primary w-100">
                         <i class="fas fa-balance-scale me-1"></i> Compare
                     </button>
                 </div>
@@ -99,7 +99,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function triggerComparison() {
     const s1 = document.getElementById('session-id-1').value.trim();
     const s2 = document.getElementById('session-id-2').value.trim();
@@ -165,5 +165,6 @@ async function triggerComparison() {
         alert('An unexpected error occurred while comparing sessions.');
     }
 }
+document.getElementById('compare-btn')?.addEventListener('click', triggerComparison);
 </script>
 {% endblock %}

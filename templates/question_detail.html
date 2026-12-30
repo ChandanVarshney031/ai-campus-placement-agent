@@ -134,7 +134,7 @@
 
 {% block scripts %}
   {% if is_admin %}
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const qid = document.getElementById("questionDetailCard")?.dataset.questionId || "";
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";

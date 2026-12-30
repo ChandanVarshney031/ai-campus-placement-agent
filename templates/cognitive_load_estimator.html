@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cognitive-Load Estimator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Cognitive-Load Estimator for Session Planning</h1>
+      <div class="subtitle">Estimate session cognitive load from topic difficulty, duration, and fatigue to get session-cap recommendations.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Plan & Estimate Session</h2>
+        <label>Topic</label>
+        <select id="cl-topic">
+          {% for t, diff in topics.items() %}
+          <option value="{{ t }}">{{ t }} (Difficulty {{ diff }}/10)</option>
+          {% endfor %}
+        </select>
+        <label>Planned Duration (minutes)</label>
+        <input id="cl-dur" type="number" min="15" max="240" value="60" />
+        <label>Current Fatigue Level (1-5)</label>
+        <input id="cl-fat" type="number" min="1" max="5" value="2" />
+        <label>Post-Session Performance (1-10, optional)</label>
+        <input id="cl-perf" type="number" min="1" max="10" placeholder="Optional" />
+        <button onclick="estimateLoad()">Estimate Cognitive Load</button>
+        <div id="cl-out" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h2>Performance Correlation & History</h2>
+        <div class="item">
+          <strong>Load vs Performance</strong>
+          <div class="muted">{{ dashboard.correlation }}</div>
+        </div>
+        {% for s in dashboard.sessions %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ s.topic }} ({{ s.duration_minutes }}m)</strong>
+            <span class="badge">Load {{ s.load_score }}/100 · Cap {{ s.recommended_cap_minutes }}m</span>
+          </div>
+        </div>
+        {% else %}
+        <div class="muted">No sessions estimated yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function estimateLoad() {
+      const res = await fetch('/api/cognitive-load/estimate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          topic: document.getElementById('cl-topic').value,
+          duration_minutes: parseInt(document.getElementById('cl-dur').value, 10),
+          fatigue_level: parseInt(document.getElementById('cl-fat').value, 10),
+          performance_score: document.getElementById('cl-perf').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

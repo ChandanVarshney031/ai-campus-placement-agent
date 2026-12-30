@@ -108,7 +108,7 @@
   {% endif %}
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.unfollow-btn').forEach(btn => {
     btn.addEventListener('click', async () => {

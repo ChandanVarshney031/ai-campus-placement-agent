@@ -95,6 +95,45 @@ def reset_csrf_testing_state():
 
 
 @pytest.fixture(autouse=True)
+def reset_shared_app_and_module_state():
+    """Restore mutable app config keys and clear in-memory caches between tests (#3393)."""
+    from app import app
+
+    tracked_keys = (
+        "ALLOWED_EMAIL_DOMAINS",
+        "TESTING_BYPASS_VERIFICATION",
+        "ENFORCE_CONSENT_IN_TESTS",
+        "SECRET_KEY",
+    )
+    sentinel = object()
+    saved_config = {k: app.config.get(k, sentinel) for k in tracked_keys}
+
+    def _clear_in_memory_stores():
+        store_targets = (
+            ("routes.common", "_RESUME_REVIEW_CACHE"),
+            ("utils.format_checker", "_UPLOAD_FORMAT_CACHE"),
+            ("utils.question_difficulty_feedback", "_FEEDBACK_STORE"),
+            ("utils.interview_mistake_journal", "_MISTAKE_STORE"),
+            ("utils.unsaved_work_recovery", "_DRAFTS_STORE"),
+        )
+        for mod_name, attr_name in store_targets:
+            mod = sys.modules.get(mod_name)
+            if mod is not None:
+                store = getattr(mod, attr_name, None)
+                if hasattr(store, "clear"):
+                    store.clear()
+
+    _clear_in_memory_stores()
+    yield
+    _clear_in_memory_stores()
+    for key, orig_val in saved_config.items():
+        if orig_val is sentinel:
+            app.config.pop(key, None)
+        else:
+            app.config[key] = orig_val
+
+
+@pytest.fixture(autouse=True)
 def reset_login_testing_state():
     """Ensure login enforcement is reset between tests to prevent test pollution."""
     from app import app

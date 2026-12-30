@@ -4,6 +4,8 @@
  * Interactive company research cards, preparation checklists, and tracker links.
  */
 
+import { SkeletonLoader } from "./skeleton-loader.js";
+
 export function initCompanyExplorer() {
   const btn = document.getElementById("btnExploreCompany");
   const select = document.getElementById("companySelect");
@@ -11,19 +13,25 @@ export function initCompanyExplorer() {
   const modalBody = document.getElementById("companyModalBody");
   if (!btn || !select || !modalEl) return;
 
-  btn.addEventListener("click", async () => {
-    const company = select.value;
-    if (!company || company === "General") {
-      alert("Please select a specific company (e.g. Google, Microsoft, Amazon) to explore its hiring guide.");
-      return;
-    }
-    const bsModal = new bootstrap.Modal(modalEl);
-    modalBody.innerHTML = '<div class="text-center py-4"><span class="spinner-border text-primary" role="status"></span></div>';
-    bsModal.show();
+  const requestGuard = SkeletonLoader.createRequestGuard();
+
+  async function loadCompanyGuide(company) {
+    const req = requestGuard.next();
+    SkeletonLoader.show(modalBody, "profile", {
+      rows: 3,
+      label: `Loading hiring guide for ${company}...`,
+    });
 
     try {
-      const res = await fetch(`/api/company/${encodeURIComponent(company)}`);
+      const res = await fetch(`/api/company/${encodeURIComponent(company)}`, {
+        signal: req.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
+      if (!req.isCurrent()) return;
+      SkeletonLoader.hide(modalBody);
       if (data.success && data.details) {
         const d = data.details;
 
@@ -191,11 +199,31 @@ export function initCompanyExplorer() {
           </div>
         `;
       } else {
-        modalBody.innerHTML = `<div class="alert alert-warning">No details found for ${company}.</div>`;
+        SkeletonLoader.showEmpty(modalBody, `No details found for ${company}.`, {
+          title: "Hiring Guide Unavailable",
+          iconClass: "fa-solid fa-building-circle-exclamation",
+        });
       }
     } catch (err) {
-      modalBody.innerHTML = '<div class="alert alert-danger">Error loading company details.</div>';
+      if (!req.isCurrent() || (err && err.name === "AbortError")) return;
+      SkeletonLoader.showError(
+        modalBody,
+        "Unable to load company hiring guide. Please try again.",
+        () => loadCompanyGuide(company),
+        { title: "Could Not Load Guide" }
+      );
     }
+  }
+
+  btn.addEventListener("click", () => {
+    const company = select.value;
+    if (!company || company === "General") {
+      alert("Please select a specific company (e.g. Google, Microsoft, Amazon) to explore its hiring guide.");
+      return;
+    }
+    const bsModal = new bootstrap.Modal(modalEl);
+    bsModal.show();
+    loadCompanyGuide(company);
   });
 }
 

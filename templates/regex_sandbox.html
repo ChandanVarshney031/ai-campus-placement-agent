@@ -150,7 +150,7 @@
 
 {% block scripts %}
     <script id="regexPresetsData" type="application/json">{{ presets | tojson }}</script>
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         document.addEventListener("DOMContentLoaded", () => {
             const presets = JSON.parse(document.getElementById("regexPresetsData").textContent || "[]");
             const presetMap = Object.fromEntries(presets.map((p) => [p.id, p]));

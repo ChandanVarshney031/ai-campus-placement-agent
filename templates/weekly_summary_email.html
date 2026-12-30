@@ -12,10 +12,10 @@
       <p class="text-muted mb-0">Preview the automated weekly summary delivered to your inbox every Sunday.</p>
     </div>
     <div class="d-flex gap-2">
-      <button class="btn btn-outline-primary" onclick="triggerTestEmail()">
+      <button type="button" class="btn btn-outline-primary" id="btnTriggerTestEmail">
         <i class="bi bi-send-fill me-1"></i> Send Test Digest
       </button>
-      <button class="btn btn-outline-secondary" onclick="toggleSubscription()">
+      <button type="button" class="btn btn-outline-secondary" id="btnToggleWeeklySub">
         {{ 'Unsubscribe' if summary.is_subscribed else 'Subscribe' }}
       </button>
     </div>
@@ -47,7 +47,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function triggerTestEmail() {
   try {
     const res = await fetch('/api/weekly-summary/send-now', { method: 'POST' });
@@ -75,5 +75,8 @@ async function toggleSubscription() {
     alert('Failed to update preference.');
   }
 }
+
+document.getElementById('btnTriggerTestEmail')?.addEventListener('click', triggerTestEmail);
+document.getElementById('btnToggleWeeklySub')?.addEventListener('click', toggleSubscription);
 </script>
 {% endblock %}

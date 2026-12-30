@@ -137,8 +137,7 @@
     </div>
 {% endblock %}
 
-{% block scripts %}
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         document.addEventListener("DOMContentLoaded", () => {
             const form = document.getElementById("jdGapForm");
             const alertBanner = document.getElementById("jdGapAlertBanner");

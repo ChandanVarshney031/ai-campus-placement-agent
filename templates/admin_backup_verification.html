@@ -136,7 +136,7 @@
               </small>
             </td>
             <td>
-              <button class="btn btn-sm btn-outline-info" onclick="verifyBackupNow('{{ b.filename }}')">
+              <button class="btn btn-sm btn-outline-info js-verify-backup" type="button" data-filename="{{ b.filename }}">
                 <i class="fa-solid fa-magnifying-glass me-1"></i> Re-verify
               </button>
             </td>
@@ -155,7 +155,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 function verifyBackupNow(filename) {
   fetch(`/api/admin/backups/verify-single?filename=${encodeURIComponent(filename)}`)
     .then(res => res.json())
@@ -168,5 +168,11 @@ function verifyBackupNow(filename) {
     })
     .catch(err => alert(`Network error during verification: ${err}`));
 }
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('.js-verify-backup');
+  if (btn) {
+    verifyBackupNow(btn.dataset.filename);
+  }
+});
 </script>
 {% endblock %}

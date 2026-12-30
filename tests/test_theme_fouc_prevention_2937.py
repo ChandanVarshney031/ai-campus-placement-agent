@@ -56,7 +56,7 @@ class TestTemplateHeadOrderingAndCssFallback(unittest.TestCase):
 
     def test_theme_head_partial_contains_inline_script_resolving_saved_and_system(self):
         partial = (REPO_ROOT / "templates" / "_theme_head.html").read_text(encoding="utf-8")
-        self.assertIn("<script>", partial)
+        self.assertRegex(partial, r"<script\b[^>]*>")
         self.assertNotIn(" src=", partial)
         self.assertIn("sessionStorage.getItem", partial)
         self.assertIn("localStorage.getItem", partial)
@@ -78,7 +78,7 @@ class TestTemplateHeadOrderingAndCssFallback(unittest.TestCase):
 class TestInlineThemeScriptExecutionNode(unittest.TestCase):
     def _run_inline_script(self, *, session_pref=None, local_theme=None, prefers_dark=False) -> dict:
         partial = (REPO_ROOT / "templates" / "_theme_head.html").read_text(encoding="utf-8")
-        m = re.search(r"<script>(.*?)</script>", partial, re.DOTALL)
+        m = re.search(r"<script\b[^>]*>(.*?)</script>", partial, re.DOTALL)
         assert m is not None
         inline_js = m.group(1)
 

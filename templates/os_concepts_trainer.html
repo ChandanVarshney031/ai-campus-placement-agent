@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Concepts Trainer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    pre {
+      background: #0b1120; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; overflow-x: auto; font-size: 0.8rem; margin: 0;
+    }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>OS Concepts Trainer</h1>
+      <div class="subtitle">Visual state diagrams, FIFO/LRU paging simulator, scenario quiz bank, and spaced-repetition tracking.</div>
+    </header>
+
+    <div class="grid">
+      {% for l in lessons %}
+      <div class="card">
+        <h2>{{ l.title }}</h2>
+        <pre>{{ l.diagram }}</pre>
+        <div class="muted">{{ l.summary }}</div>
+        <button onclick="markSRS('{{ l.topic_id }}')">Mark Reviewed (SRS)</button>
+        <div id="srs-{{ l.topic_id }}" class="muted"></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>Paging Simulator (FIFO / LRU)</h2>
+      <div class="grid">
+        <input id="pg-ref" value="7 0 1 2 0 3 0 4" placeholder="Page reference string" />
+        <input id="pg-frames" type="number" min="1" max="8" value="3" />
+        <select id="pg-policy">
+          <option value="lru">LRU</option>
+          <option value="fifo">FIFO</option>
+        </select>
+      </div>
+      <button onclick="runPaging()" style="width:auto;">Run Paging Simulation</button>
+      <div id="pg-out" class="muted"></div>
+    </div>
+  </div>
+
+  <script>
+    async function runPaging() {
+      const res = await fetch('/api/os-trainer/simulate-paging', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          reference_string: document.getElementById('pg-ref').value,
+          frames: parseInt(document.getElementById('pg-frames').value, 10),
+          policy: document.getElementById('pg-policy').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const s = data.simulation;
+        document.getElementById('pg-out').innerHTML =
+          `<strong>${s.policy}</strong>: ${s.page_faults} page faults out of ${s.total_references} references (Hit Rate: ${s.hit_rate_pct}%).`;
+      }
+    }
+
+    async function markSRS(topicId) {
+      const res = await fetch('/api/os-trainer/srs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ topic_id: topicId, quality: 'good' })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById(`srs-${topicId}`).textContent = `Next SRS review: ${data.srs.next_review_date}`;
+      }
+    }
+  </script>
+</body>
+</html>

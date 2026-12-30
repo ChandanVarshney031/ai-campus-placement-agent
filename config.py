@@ -372,9 +372,10 @@ RATE_LIMITS = {
     "default": RATE_LIMIT_DEFAULT,
 }
 
-# Content-Security-Policy Report-Only Configurations (#928)
+# Content-Security-Policy Report-Only & Strict Enforcement Configurations (#928, #3409)
 CSP_REPORT_ONLY_ENABLED = os.getenv("CSP_REPORT_ONLY_ENABLED", "true").lower() in ("true", "1", "yes")
 CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
+CSP_ENFORCEMENT_STAGE = os.getenv("CSP_ENFORCEMENT_STAGE", "enforce").strip().lower()
 
 # Scanned / Image-Only PDF Detection & OCR Fallback (Issue #154)
 # Detects image-only / scanned PDFs where PyPDF2 extracts fewer than MIN_PDF_TEXT_CHARS.

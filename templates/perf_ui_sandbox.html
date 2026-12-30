@@ -112,7 +112,7 @@
     </main>
 
     <script src="{{ url_for('static', filename='js/perf_dom_utils.js') }}"></script>
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         document.addEventListener("DOMContentLoaded", () => {
             const {
                 escapeHtml,

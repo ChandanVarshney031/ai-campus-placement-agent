@@ -310,7 +310,7 @@
         Model: <span id="reportModelName">{{ report_data.model_name if report_data.model_name is defined and report_data.model_name else 'Unknown' }}</span>{% if report_data.fallback_used %} <span class="meta">(fallback model)</span>{% endif %}.
       </p>
       <nav class="actions" aria-label="Report actions">
-        <button type="button" class="button" id="btnOpenCustomizeModal" onclick="document.getElementById('customizeDialog').showModal()">
+        <button type="button" class="button" id="btnOpenCustomizeModal" data-csp-action="show-modal" data-csp-target="customizeDialog">
           Customize Report
         </button>
         <a class="button secondary" href="{{ url_for('download_pdf_report', analysis_id=report_data.analysis_id) }}" id="btnDownloadPdfReport">Download PDF report</a>
@@ -409,7 +409,7 @@
         <input type="hidden" name="order" id="hiddenOrder">
 
         <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1.25rem;">
-          <button type="button" class="button secondary" onclick="document.getElementById('customizeDialog').close()">Cancel</button>
+          <button type="button" class="button secondary" data-csp-action="close-modal" data-csp-target="customizeDialog">Cancel</button>
           <button type="submit" class="button" id="btnApplyCustomize">Apply to Report</button>
         </div>
       </form>
@@ -558,7 +558,7 @@
     </footer>
   </div>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function() {
       const container = document.getElementById('sectionsList');
       if (container) {
@@ -591,6 +591,7 @@
       }
     })();
   </script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 
 </html>

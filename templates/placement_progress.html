@@ -1,0 +1,531 @@
+{% extends "base.html" %}
+{% block title %}Placement Progress – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block head_extra %}
+<link href="{{ url_for('static', filename='css/placement_progress.css') }}" rel="stylesheet">
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"
+  integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0"
+  crossorigin="anonymous"
+></script>
+{% endblock %}
+
+{% block content %}
+<div
+  class="container pp-page py-2"
+  id="placementProgressApp"
+  data-api-overview="/api/v1/placement-progress/overview"
+  data-api-weekly="/api/v1/placement-progress/weekly"
+  data-api-history="/api/v1/placement-progress/history"
+  data-api-roadmap-sync="/api/v1/placement-progress/roadmap/sync"
+  data-initial-range="{{ initial_range|default('all') }}"
+  data-initial-week="{{ initial_week|default('last_7_days') }}"
+  data-initial-category="{{ initial_category|default('all') }}"
+  data-is-demo="{{ 'true' if is_demo else 'false' }}"
+>
+  <!-- Page Header & Global Filters -->
+  <header class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <i class="fa-solid fa-chart-line text-primary me-2" aria-hidden="true"></i>Placement Progress
+      </h1>
+      <p class="pp-note mb-0">
+        Consolidated view of your recorded resume analyses, mock interviews, coding submissions, aptitude tests, roadmap tasks, and weekly activity.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <label class="visually-hidden" for="ppDateRangeSelect">History date range</label>
+      <select id="ppDateRangeSelect" class="form-select form-select-sm" style="width: auto;" aria-label="History date range">
+        <option value="all" {% if initial_range == 'all' %}selected{% endif %}>All time</option>
+        <option value="90d" {% if initial_range == '90d' %}selected{% endif %}>Last 90 days</option>
+        <option value="30d" {% if initial_range == '30d' %}selected{% endif %}>Last 30 days</option>
+        <option value="7d" {% if initial_range == '7d' %}selected{% endif %}>Last 7 days</option>
+      </select>
+      <button type="button" id="ppRefreshBtn" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Refresh
+      </button>
+    </div>
+  </header>
+
+  <!-- Demo Notice -->
+  <div id="ppDemoBanner" class="alert alert-warning border rounded-3 mb-4 {% if not is_demo %}d-none{% endif %}" role="status">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <strong><i class="fa-solid fa-flask-vial me-1" aria-hidden="true"></i>Demo Mode:</strong>
+        <span id="ppDemoBannerText">Displaying synthetic sample data only. Real student records are isolated.</span>
+      </div>
+      <a href="{{ url_for('demo_mode_exit') }}" class="btn btn-sm btn-outline-dark">Exit Demo</a>
+    </div>
+  </div>
+
+  <!-- Error Alert -->
+  <div id="ppErrorBanner" class="alert alert-danger border rounded-3 mb-4 d-none" role="alert">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span id="ppErrorMessage">Could not load your placement progress right now.</span>
+      <button type="button" id="ppRetryBtn" class="btn btn-sm btn-outline-danger">Try again</button>
+    </div>
+  </div>
+
+  <!-- Loading Indicator -->
+  <div id="ppLoadingState" class="pp-card pp-loading-overlay mb-4" role="status" aria-live="polite">
+    <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+    <p class="pp-note mb-0">Loading your preparation progress&hellip;</p>
+  </div>
+
+  <!-- Dashboard Body -->
+  <div id="ppContent" class="d-none">
+    <!-- Quick Section Links -->
+    <nav class="pp-section-nav mb-4" aria-label="Progress sections">
+      <a href="#section-overview" class="btn btn-sm btn-outline-secondary pp-filter-pill">Overview</a>
+      <a href="#section-resume" class="btn btn-sm btn-outline-secondary pp-filter-pill">Resume</a>
+      <a href="#section-interviews" class="btn btn-sm btn-outline-secondary pp-filter-pill">Interviews</a>
+      <a href="#section-coding" class="btn btn-sm btn-outline-secondary pp-filter-pill">Coding</a>
+      <a href="#section-aptitude" class="btn btn-sm btn-outline-secondary pp-filter-pill">Aptitude</a>
+      <a href="#section-roadmap" class="btn btn-sm btn-outline-secondary pp-filter-pill">Roadmap</a>
+      <a href="#section-weekly" class="btn btn-sm btn-outline-secondary pp-filter-pill">Weekly</a>
+      <a href="#section-insights" class="btn btn-sm btn-outline-secondary pp-filter-pill">Insights</a>
+      <a href="#section-timeline" class="btn btn-sm btn-outline-secondary pp-filter-pill">Timeline</a>
+    </nav>
+
+    <!-- A. Overall Preparation Overview -->
+    <section id="section-overview" class="mb-4" aria-labelledby="headingOverview">
+      <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+        <h2 id="headingOverview" class="h5 fw-bold mb-0">Overall Preparation Overview</h2>
+        <span id="ppStatusLabel" class="badge bg-secondary-subtle text-secondary-emphasis border">—</span>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Readiness</div>
+            <div class="pp-stat-value pp-mono" id="ppStatReadiness">—</div>
+            <div class="pp-stat-sub" id="ppStatReadinessSub">Insufficient data</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Activities</div>
+            <div class="pp-stat-value pp-mono" id="ppStatActivities">0</div>
+            <div class="pp-stat-sub" id="ppStatLastActive">No activity yet</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Resume Runs</div>
+            <div class="pp-stat-value pp-mono" id="ppStatResumes">0</div>
+            <div class="pp-stat-sub" id="ppStatLatestAts">Latest ATS: —</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Mock Interviews</div>
+            <div class="pp-stat-value pp-mono" id="ppStatInterviews">0</div>
+            <div class="pp-stat-sub">Completed sessions</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Coding Solved</div>
+            <div class="pp-stat-value pp-mono" id="ppStatCodingSolved">0</div>
+            <div class="pp-stat-sub" id="ppStatCodingSub">Distinct problems</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="pp-stat-card">
+            <div class="pp-stat-label">Prep Streak</div>
+            <div class="pp-stat-value pp-mono" id="ppStatStreak">0d</div>
+            <div class="pp-stat-sub" id="ppStatActiveDays">0 active days</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="pp-card h-100">
+            <div class="pp-card-header d-flex justify-content-between align-items-center">
+              <h3 class="h6 fw-bold mb-0">Normalized Dimension Breakdown</h3>
+              <span class="pp-note">Weights: 25 / 25 / 30 / 20</span>
+            </div>
+            <div class="p-3" id="ppDimensionList"></div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="pp-card h-100">
+            <div class="pp-card-header d-flex justify-content-between align-items-center">
+              <h3 class="h6 fw-bold mb-0">Overall Progress Visual</h3>
+              <span class="pp-note">Available dimensions only</span>
+            </div>
+            <div class="p-3">
+              <div class="pp-chart-wrap-compact" id="ppOverviewChartWrap">
+                <canvas id="ppOverviewChart" aria-label="Assessed readiness dimensions bar chart" role="img"></canvas>
+              </div>
+              <div id="ppOverviewEmpty" class="pp-empty-box d-none">
+                No valid assessment scores yet. Missing modules are excluded rather than scored as zero.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="pp-note mt-2 mb-0" id="ppDisclaimerText"></p>
+    </section>
+
+    <!-- G. Weekly Preparation Summary -->
+    <section id="section-weekly" class="pp-card mb-4" aria-labelledby="headingWeekly">
+      <div class="pp-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 id="headingWeekly" class="h6 fw-bold mb-0">Weekly Preparation Summary</h2>
+          <span class="pp-note" id="ppWeeklyWindowLabel">—</span>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Weekly window selector">
+          <button type="button" class="btn btn-outline-secondary pp-week-btn" data-week="last_7_days">Last 7 Days</button>
+          <button type="button" class="btn btn-outline-secondary pp-week-btn" data-week="current_week">Current Week</button>
+          <button type="button" class="btn btn-outline-secondary pp-week-btn" data-week="previous_week">Previous Week</button>
+        </div>
+      </div>
+      <div class="p-3">
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Window Total</div>
+              <div class="pp-stat-value pp-mono" id="ppWeeklyTotal">0</div>
+              <div class="pp-stat-sub" id="ppWeeklyDelta">Prior window: 0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Consistency</div>
+              <div class="pp-stat-value pp-mono" id="ppWeeklyConsistency">0%</div>
+              <div class="pp-stat-sub" id="ppWeeklyActiveDays">0 of 7 days active</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Most Active Day</div>
+              <div class="h5 fw-bold mb-1" id="ppWeeklyTopDay">—</div>
+              <div class="pp-stat-sub" id="ppWeeklyTopDaySub">No activity</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Module Mix</div>
+              <div class="pp-stat-sub pp-mono mt-1" id="ppWeeklyMix">Resume 0 &middot; Int 0 &middot; Code 0 &middot; Apt 0</div>
+            </div>
+          </div>
+        </div>
+        <div class="pp-chart-wrap" id="ppWeeklyChartWrap">
+          <canvas id="ppWeeklyChart" aria-label="Weekly activity stacked bar chart" role="img"></canvas>
+        </div>
+        <div id="ppWeeklyEmpty" class="pp-empty-box d-none">
+          No activities recorded during this 7-day window.
+        </div>
+      </div>
+    </section>
+
+    <!-- B. Resume & C. Interviews -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <section id="section-resume" class="pp-card h-100" aria-labelledby="headingResume">
+          <div class="pp-card-header d-flex justify-content-between align-items-center">
+            <h2 id="headingResume" class="h6 fw-bold mb-0">Resume Analysis History</h2>
+            <a href="/" class="btn btn-sm btn-outline-primary">Analyze Resume</a>
+          </div>
+          <div class="p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Analyses</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppResumeTotal">0</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Latest ATS</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppResumeLatest">—</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Change</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppResumeDelta">—</div>
+                </div>
+              </div>
+            </div>
+            <div class="pp-chart-wrap-compact mb-3" id="ppResumeChartWrap">
+              <canvas id="ppResumeChart" aria-label="Resume ATS score trend chart" role="img"></canvas>
+            </div>
+            <div id="ppResumeEmpty" class="pp-empty-box d-none mb-3">
+              No resume analyses recorded for the selected period.
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm pp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Target</th>
+                    <th class="text-end">ATS</th>
+                    <th class="text-end">Delta</th>
+                  </tr>
+                </thead>
+                <tbody id="ppResumeTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section id="section-interviews" class="pp-card h-100" aria-labelledby="headingInterviews">
+          <div class="pp-card-header d-flex justify-content-between align-items-center">
+            <h2 id="headingInterviews" class="h6 fw-bold mb-0">Mock Interview History</h2>
+            <a href="/interview-history" class="btn btn-sm btn-outline-primary">Interview History</a>
+          </div>
+          <div class="p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Done</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppIntCompleted">0</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Average</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppIntAverage">—</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Latest</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppIntLatest">—</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Highest</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppIntHighest">—</div>
+                </div>
+              </div>
+            </div>
+            <div class="pp-chart-wrap-compact mb-3" id="ppInterviewChartWrap">
+              <canvas id="ppInterviewChart" aria-label="Completed mock interview score trend chart" role="img"></canvas>
+            </div>
+            <div id="ppInterviewEmpty" class="pp-empty-box d-none mb-3">
+              No mock interview sessions recorded for the selected period. Unfinished interviews are excluded from score averages.
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm pp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Company</th>
+                    <th>Status</th>
+                    <th class="text-end">Score</th>
+                  </tr>
+                </thead>
+                <tbody id="ppInterviewTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- D. Coding & E. Aptitude -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <section id="section-coding" class="pp-card h-100" aria-labelledby="headingCoding">
+          <div class="pp-card-header d-flex justify-content-between align-items-center">
+            <h2 id="headingCoding" class="h6 fw-bold mb-0">Coding Practice Progress</h2>
+            <a href="/coding-submissions" class="btn btn-sm btn-outline-primary">Submissions</a>
+          </div>
+          <div class="p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Attempts</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppCodeAttempts">0</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Solved</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppCodeSolved">0</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Pass Rate</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppCodeRate">—</div>
+                </div>
+              </div>
+            </div>
+            <p class="pp-note mb-2 d-none" id="ppCodeStatusNote"></p>
+            <div class="pp-chart-wrap-compact mb-3" id="ppCodingChartWrap">
+              <canvas id="ppCodingChart" aria-label="Coding problems attempted and solved by difficulty" role="img"></canvas>
+            </div>
+            <div id="ppCodingEmpty" class="pp-empty-box d-none mb-3">
+              No coding submissions recorded for the selected period.
+            </div>
+            <p class="pp-note mb-2" id="ppCodeDiffNote"></p>
+            <div class="table-responsive">
+              <table class="table table-sm pp-table">
+                <thead>
+                  <tr>
+                    <th>Problem</th>
+                    <th>Difficulty</th>
+                    <th>Language</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="ppCodingTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section id="section-aptitude" class="pp-card h-100" aria-labelledby="headingAptitude">
+          <div class="pp-card-header d-flex justify-content-between align-items-center">
+            <h2 id="headingAptitude" class="h6 fw-bold mb-0">Aptitude &amp; Reasoning Progress</h2>
+            <a href="/aptitude" class="btn btn-sm btn-outline-primary">Take Test</a>
+          </div>
+          <div class="p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Attempts</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppAptAttempts">0</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Average</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppAptAverage">—</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Latest</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppAptLatest">—</div>
+                </div>
+              </div>
+              <div class="col-3">
+                <div class="pp-stat-card">
+                  <div class="pp-stat-label">Highest</div>
+                  <div class="h4 fw-bold pp-mono mb-0" id="ppAptHighest">—</div>
+                </div>
+              </div>
+            </div>
+            <div id="ppAptWeakTopics" class="mb-3"></div>
+            <div id="ppAptEmpty" class="pp-empty-box d-none mb-3">
+              No aptitude test attempts recorded for the selected period.
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm pp-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th class="text-end">Correct</th>
+                    <th class="text-end">Score</th>
+                  </tr>
+                </thead>
+                <tbody id="ppAptTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- F. Preparation Roadmap Progress -->
+    <section id="section-roadmap" class="pp-card mb-4" aria-labelledby="headingRoadmap">
+      <div class="pp-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 id="headingRoadmap" class="h6 fw-bold mb-0">Preparation Roadmap Progress</h2>
+          <span class="pp-note" id="ppRoadmapSubtitle">—</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="ppSyncRoadmapBtn" class="btn btn-sm btn-outline-primary d-none">
+            <i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Sync Browser Checklist
+          </button>
+          <a id="ppOpenRoadmapLink" href="/history" class="btn btn-sm btn-outline-secondary">Open Dashboard</a>
+        </div>
+      </div>
+      <div class="p-3">
+        <div id="ppRoadmapSyncMsg" class="alert alert-info py-2 px-3 small d-none" role="status"></div>
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Total Tasks</div>
+              <div class="pp-stat-value pp-mono" id="ppRmTotal">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Completed</div>
+              <div class="pp-stat-value pp-mono" id="ppRmDone">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Pending</div>
+              <div class="pp-stat-value pp-mono" id="ppRmPending">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="pp-stat-card">
+              <div class="pp-stat-label">Completion</div>
+              <div class="pp-stat-value pp-mono" id="ppRmPct">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="pp-progress-track mb-2">
+          <div class="pp-progress-fill" id="ppRmProgressBar" style="width: 0%;"></div>
+        </div>
+        <p class="pp-note mb-3" id="ppRoadmapNote"></p>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <h3 class="h6 fw-bold mb-2">Week-Wise Progress</h3>
+            <div id="ppRmWeekList"></div>
+          </div>
+          <div class="col-lg-6">
+            <h3 class="h6 fw-bold mb-2">Outstanding Tasks</h3>
+            <div id="ppRmOutstanding"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- H. Performance Insights -->
+    <section id="section-insights" class="pp-card mb-4" aria-labelledby="headingInsights">
+      <div class="pp-card-header d-flex justify-content-between align-items-center">
+        <h2 id="headingInsights" class="h6 fw-bold mb-0">Performance Insights</h2>
+        <span class="pp-note">Deterministic rules traceable to your records</span>
+      </div>
+      <div class="p-3">
+        <div id="ppInsightsList" class="row g-3"></div>
+      </div>
+    </section>
+
+    <!-- I. Preparation Activity Timeline -->
+    <section id="section-timeline" class="pp-card mb-4" aria-labelledby="headingTimeline">
+      <div class="pp-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 id="headingTimeline" class="h6 fw-bold mb-0">Preparation Activity Timeline</h2>
+        <div id="ppTimelineFilters" class="d-flex flex-wrap gap-1" role="group" aria-label="Activity category filter"></div>
+      </div>
+      <div class="p-3">
+        <div id="ppTimelineList" class="pp-timeline-list"></div>
+        <div id="ppTimelineEmpty" class="pp-empty-box d-none">
+          No activities match this filter yet.
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/modules/placement-progress.js') }}"></script>
+{% endblock %}

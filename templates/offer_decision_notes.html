@@ -91,7 +91,7 @@
 
         <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-auto">
           <small class="text-muted">Offer Deadline: {{ off.offer_deadline or 'Not specified' }}</small>
-          <button class="btn btn-outline-danger btn-sm" onclick="deleteOfferNote({{ off.id }})">
+          <button type="button" class="btn btn-outline-danger btn-sm js-delete-offer-note" data-offer-id="{{ off.id }}">
             <i class="bi bi-trash me-1"></i> Delete
           </button>
         </div>
@@ -155,13 +155,13 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary" onclick="submitOfferForm()">Save Decision Notes</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitOfferForm">Save Decision Notes</button>
       </div>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function submitOfferForm() {
   const company = document.getElementById('offCompany').value.trim();
   const role = document.getElementById('offRole').value.trim();
@@ -196,5 +196,11 @@ async function deleteOfferNote(id) {
   const res = await fetch(`/api/offer-notes/${id}`, { method: 'DELETE' });
   if (res.ok) location.reload();
 }
+
+document.getElementById('btnSubmitOfferForm')?.addEventListener('click', submitOfferForm);
+document.addEventListener('click', (e) => {
+  const delBtn = e.target.closest('.js-delete-offer-note');
+  if (delBtn) deleteOfferNote(Number(delBtn.dataset.offerId));
+});
 </script>
 {% endblock %}

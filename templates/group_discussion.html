@@ -230,7 +230,7 @@
 </main>
 
   <script src="{{ url_for('static', filename='js/group_discussion.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const toggle = document.getElementById("toggleTwoMinuteTimer");
       const display = document.getElementById("gdTimerDisplay");
@@ -328,7 +328,7 @@
       }
     })();
   </script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const DRAFT_KEY = "gd_practice_draft_v1";
       const forEl = document.getElementById("gdPointsFor");

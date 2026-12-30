@@ -82,7 +82,7 @@
   </section>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const alertEl = document.getElementById("ctcModAlert");
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');

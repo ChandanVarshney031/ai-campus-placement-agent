@@ -77,10 +77,10 @@
       </div>
 
       <div class="d-flex flex-wrap justify-content-center gap-3">
-        <button type="button" class="btn btn-primary rounded-pill px-4 py-2" onclick="window.location.reload()">
+        <button type="button" class="btn btn-primary rounded-pill px-4 py-2" data-csp-action="reload">
           <i class="fa-solid fa-rotate-right me-1"></i> Refresh Page
         </button>
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2" onclick="window.history.back()">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2" data-csp-action="history-back">
           <i class="fa-solid fa-arrow-left me-1"></i> Go Back
         </button>
         <a href="/" class="btn btn-outline-primary rounded-pill px-4 py-2">
@@ -96,5 +96,6 @@
     </div>
   </footer>
 
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 </html>

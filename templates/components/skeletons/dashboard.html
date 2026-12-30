@@ -1,0 +1,47 @@
+{% from "components/skeletons/_macros.html" import sr_status, stat_cards %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="dashboard" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading dashboard...")) }}
+  <div class="skeleton-dashboard" aria-hidden="true">
+    <div class="mb-4">
+      <span class="skeleton-title skeleton-w-40 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-60 skeleton-shimmer"></span>
+    </div>
+    <div class="mb-4">
+      {{ stat_cards(skeleton_stat_count|default(6)) }}
+    </div>
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-lg-8">
+        <div class="skeleton-card">
+          <span class="skeleton-line skeleton-line-lg skeleton-w-40 mb-3 skeleton-shimmer"></span>
+          <span class="skeleton-chart skeleton-shimmer"></span>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="skeleton-card">
+          <span class="skeleton-line skeleton-line-lg skeleton-w-50 mb-3 skeleton-shimmer"></span>
+          {% for _ in range(4) %}
+          <div class="mb-3">
+            <span class="skeleton-line skeleton-line-sm skeleton-w-70 skeleton-shimmer"></span>
+            <span class="skeleton-progress skeleton-shimmer"></span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for _ in range(2) %}
+      <div class="col-12 col-lg-6">
+        <div class="skeleton-card">
+          <div class="skeleton-card-header">
+            <span class="skeleton-line skeleton-line-lg skeleton-w-50 mb-0 skeleton-shimmer"></span>
+            <span class="skeleton-badge skeleton-shimmer"></span>
+          </div>
+          <span class="skeleton-line skeleton-w-100 skeleton-shimmer"></span>
+          <span class="skeleton-line skeleton-w-85 skeleton-shimmer"></span>
+          <span class="skeleton-line skeleton-w-70 skeleton-shimmer"></span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>

@@ -271,3 +271,221 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
   - **Input Variables:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` bounded by `JOB_DESCRIPTION_MAX_CHARS`).
   - **Output Format:** Structured JSON matching the coordinator placement schema (`agents/coordinator_schema.py`), stamped with `prompt_version`.
   - **Known Limitations:** Non-dictionary model responses raise `ValueError`; long inputs past configured limits are truncated prior to prompt assembly.
+
+
+---
+
+# Prompt Documentation Standards
+
+This section establishes a consistent standard for maintaining prompt templates, their inputs, outputs, versions, and evaluation behavior.
+
+For the complete prompt-by-prompt reference, see the [AI Prompt Catalog](PROMPT_CATALOG.md).
+
+## 1. Prompt Documentation Requirements
+
+Every prompt used by the application must have a corresponding entry in `docs/PROMPT_CATALOG.md`.
+
+Each entry should contain:
+
+| Field | Description |
+|---|---|
+| Prompt name | Unique registered prompt identifier |
+| Source file | Path to the prompt template or implementation |
+| Version | Current prompt version |
+| Purpose | Feature or task supported by the prompt |
+| Required inputs | Placeholders that must be supplied |
+| Optional inputs | Values that may be omitted |
+| Output format | JSON, plain text, or another documented format |
+| Output schema | Expected keys, types, and nested structures |
+| Failure modes | Known cases where output may be invalid |
+| Recovery behavior | Retry, validation, or fallback strategy |
+| Related tests | Tests that protect the prompt contract |
+
+Documentation must describe the actual implementation. Do not document hypothetical fields or output properties that are not supported by the prompt or its consumer.
+
+## 2. Input Placeholder Standards
+
+Prompt placeholders are part of the interface between application code and prompt templates.
+
+When creating or modifying a placeholder:
+
+1. Use a descriptive and consistent name.
+2. Document whether the value is required or optional.
+3. Ensure the calling code supplies the expected value.
+4. Handle missing or empty values explicitly.
+5. Avoid inserting untrusted user content into trusted system instructions.
+6. Update the prompt catalog and tests when the interface changes.
+
+Example:
+
+```text
+# version: 1.0.0
+
+Analyze the candidate information below.
+
+Candidate resume:
+{resume_text}
+
+Target role:
+{target_role}
+```
+
+The example is illustrative. Actual placeholder names must match the relevant template and calling code.
+
+## 3. Output Schema Standards
+
+Prompts that return structured JSON should describe their expected output contract.
+
+A documented schema should identify:
+
+- Required top-level properties.
+- Data types for each property.
+- Required nested properties.
+- Array item structures.
+- Permitted optional properties.
+- Numeric ranges where applicable.
+- Expected behavior when information is unavailable.
+
+Example of a generic response contract:
+
+```json
+{
+  "score": 0,
+  "summary": "Evaluation summary",
+  "strengths": [],
+  "improvements": []
+}
+```
+
+This example is illustrative and must not be treated as the schema for every prompt.
+
+The application should validate structured responses before using them in downstream processing.
+
+## 4. Prompt Versioning Policy
+
+All reusable prompt templates should maintain an explicit version.
+
+Use semantic versioning:
+
+| Change | Version update | Example |
+|---|---|---|
+| Wording clarification | PATCH | 1.0.0 → 1.0.1 |
+| New optional output field | MINOR | 1.0.0 → 1.1.0 |
+| Breaking input or output change | MAJOR | 1.0.0 → 2.0.0 |
+
+A version update must be accompanied by:
+
+- Updated prompt documentation.
+- Updated catalog entry.
+- Updated regression tests.
+- Updated calling code when required.
+- Compatibility review for downstream consumers.
+
+Do not change a prompt's output contract without reviewing all consumers of that output.
+
+## 5. Prompt Security Guidelines
+
+Prompt templates may process resumes, job descriptions, candidate answers, and other user-provided information.
+
+Treat these values as untrusted input.
+
+Follow these rules:
+
+- Keep trusted instructions separate from candidate-provided content.
+- Do not allow user-provided text to override system-level instructions.
+- Use the project's existing prompt-security utilities.
+- Avoid exposing secrets, API keys, or internal configuration in generated output.
+- Do not encourage fabrication of candidate qualifications or achievements.
+- Preserve the original meaning of candidate information when generating career documents.
+- Validate AI-generated output before displaying or storing it.
+
+For security-related changes, review the existing prompt-security implementation and its associated tests.
+
+## 6. Failure Handling and Recovery
+
+AI model responses may be incomplete, malformed, or unavailable.
+
+The calling application should handle these situations explicitly.
+
+| Condition | Expected handling |
+|---|---|
+| Invalid JSON | Use the appropriate repair or retry mechanism |
+| Missing required output | Validate and retry or return a controlled error |
+| Unexpected data type | Reject invalid response |
+| Empty input | Return a useful validation message |
+| Model timeout | Use existing retry or error handling |
+| Provider unavailable | Use the supported fallback, if available |
+| Excessively long input | Apply existing input limits or truncation behavior |
+| Unsupported output | Do not pass invalid data to downstream consumers |
+
+Failure handling should be predictable and should not silently present invalid AI output as successful.
+
+## 7. Prompt Change Workflow
+
+Use this workflow when modifying an existing prompt:
+
+1. Identify the prompt template and all its callers.
+2. Review its current required placeholders.
+3. Review the current expected output schema.
+4. Make the smallest necessary prompt change.
+5. Update the prompt version.
+6. Update the catalog documentation.
+7. Update parsing and validation code if the output changes.
+8. Add or modify regression tests.
+9. Run relevant prompt and security tests.
+10. Include test results in the pull request description.
+
+## 8. Regression Testing Expectations
+
+Prompt changes should be tested for both documentation consistency and behavioral correctness.
+
+At minimum, run:
+
+```bash
+python -m unittest tests.test_prompt_catalog_docs -v
+```
+
+For broader prompt validation, run:
+
+```bash
+pytest tests/test_prompt_templates.py \
+tests/test_prompt_evaluation.py \
+tests/test_prompt_injection_defense.py \
+tests/test_prompt_injection_hardening.py \
+tests/test_prompt_injection_protection.py \
+tests/test_resume_prompt_guard.py \
+tests/test_ai_model_prompt_version.py -v
+```
+
+Use the test files available in the current branch. If a test does not exist, do not claim that it passed.
+
+## 9. Adding a New Prompt
+
+When adding a new prompt:
+
+- Place the template in the appropriate prompt directory.
+- Include a version declaration.
+- Register it through the existing prompt-loading mechanism where required.
+- Document every required placeholder.
+- Describe the expected output contract.
+- Add validation and regression coverage.
+- Document known failure modes.
+- Add an entry to `docs/PROMPT_CATALOG.md`.
+
+Avoid creating duplicate prompts when an existing template can be safely extended.
+
+## 10. Documentation Maintenance
+
+Keep the following resources synchronized:
+
+| Resource | Responsibility |
+|---|---|
+| `prompts/*.txt` | Actual reusable prompt instructions |
+| `prompts.py` | Prompt registration and rendering interface |
+| `utils/prompt_loader.py` | Template loading and placeholder handling |
+| `utils/prompt_security.py` | Prompt security protections |
+| `docs/prompts.md` | Technical architecture and maintenance standards |
+| `docs/PROMPT_CATALOG.md` | Prompt-by-prompt documentation |
+| `tests/test_prompt_catalog_docs.py` | Documentation consistency checks |
+
+Any change that affects prompt behavior, inputs, outputs, or versioning should update the relevant documentation and tests in the same pull request.

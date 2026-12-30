@@ -127,10 +127,10 @@
     <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
       <small class="text-muted" id="explanationTimestamp">Saved to revision bank</small>
       <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" id="copyExplanationBtn" onclick="copyExplanationText()">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="copyExplanationBtn">
           <i class="bi bi-clipboard me-1"></i> Copy Notes
         </button>
-        <button class="btn btn-primary btn-sm" id="saveExplanationCustomBtn" onclick="toggleSaveQuestionExplanation()">
+        <button type="button" class="btn btn-primary btn-sm" id="saveExplanationCustomBtn">
           <i class="bi bi-bookmark-fill me-1"></i> Bookmark for Study
         </button>
       </div>
@@ -138,7 +138,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 function renderQuestionExplanation(data) {
   if (!data) return;
   document.getElementById('explanationQuestionText').textContent = data.question_text || 'Interview Question';
@@ -195,5 +195,11 @@ function copyExplanationText() {
 
 document.getElementById('closeExplanationCardBtn')?.addEventListener('click', function() {
   document.getElementById('questionExplanationCard').style.display = 'none';
+});
+document.getElementById('copyExplanationBtn')?.addEventListener('click', copyExplanationText);
+document.getElementById('saveExplanationCustomBtn')?.addEventListener('click', function () {
+  if (typeof toggleSaveQuestionExplanation === 'function') {
+    toggleSaveQuestionExplanation();
+  }
 });
 </script>

@@ -1,13 +1,12 @@
 """
-Centralized HTTP Security Headers & Content-Security-Policy Builder (#1502).
+Centralized HTTP Security Headers & Content-Security-Policy Builder (#1502, #3409).
 
-Applies defense-in-depth headers to all HTTP responses while keeping Bootstrap CDN
-assets and local static/inline scripts functional:
-- Content-Security-Policy
-- X-Content-Type-Options: nosniff
-- X-Frame-Options: SAMEORIGIN
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+Applies defense-in-depth headers to all HTTP responses with staged strict CSP
+enforcement:
+- Enforced strict script policy uses per-request nonces (``'nonce-<value>'``) and
+  disallows ``'unsafe-inline'`` and ``'unsafe-eval'`` in ``script-src``.
+- Supports ``report_only`` observation stage before switching ``CSP_ENFORCEMENT_STAGE``
+  to ``enforce``.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 import config
+from utils.csp_nonce import get_csp_nonce
 
 BOOTSTRAP_CDN_ORIGIN = "https://cdn.jsdelivr.net"
 FONTAWESOME_CDN_ORIGIN = "https://cdnjs.cloudflare.com"
@@ -24,16 +24,23 @@ def build_csp_directives(
     *,
     captcha_enabled: bool = False,
     captcha_provider: str = "",
+    nonce: Optional[str] = None,
+    strict_scripts: bool = True,
+    report_uri: Optional[str] = None,
 ) -> List[str]:
-    """Build Content-Security-Policy directives supporting local scripts and Bootstrap/CDN assets."""
-    script_sources = [
-        "'self'",
-        "'unsafe-inline'",
-        "'unsafe-eval'",
+    """Build Content-Security-Policy directives supporting local scripts, nonces, and CDN assets."""
+    script_sources: List[str] = ["'self'"]
+    if strict_scripts:
+        if nonce:
+            script_sources.append(f"'nonce-{nonce}'")
+    else:
+        script_sources.extend(["'unsafe-inline'", "'unsafe-eval'"])
+
+    script_sources.extend([
         BOOTSTRAP_CDN_ORIGIN,
         FONTAWESOME_CDN_ORIGIN,
         "https://va.vercel-scripts.com",
-    ]
+    ])
     style_sources = [
         "'self'",
         "'unsafe-inline'",
@@ -68,7 +75,7 @@ def build_csp_directives(
             connect_sources.extend(["https://api.hcaptcha.com", "https://newassets.hcaptcha.com"])
             style_sources.append("https://newassets.hcaptcha.com")
 
-    return [
+    directives = [
         "default-src 'self'",
         f"script-src {' '.join(script_sources)}",
         f"style-src {' '.join(style_sources)}",
@@ -79,7 +86,11 @@ def build_csp_directives(
         "frame-ancestors 'self'",
         "object-src 'none'",
         "base-uri 'self'",
+        "form-action 'self'",
     ]
+    if report_uri:
+        directives.append(f"report-uri {report_uri}")
+    return directives
 
 
 def build_security_headers(
@@ -87,6 +98,9 @@ def build_security_headers(
     captcha_enabled: Optional[bool] = None,
     captcha_provider: Optional[str] = None,
     report_only_enabled: Optional[bool] = None,
+    nonce: Optional[str] = None,
+    strict_scripts: Optional[bool] = None,
+    enforcement_stage: Optional[str] = None,
 ) -> Dict[str, str]:
     """Return standard HTTP security headers for Flask responses."""
     if captcha_enabled is None or captcha_provider is None:
@@ -99,10 +113,22 @@ def build_security_headers(
             captcha_enabled = False
             captcha_provider = ""
 
+    resolved_nonce = nonce if nonce is not None else get_csp_nonce()
+    stage = (
+        enforcement_stage
+        if enforcement_stage is not None
+        else str(getattr(config, "CSP_ENFORCEMENT_STAGE", "enforce") or "enforce")
+    ).strip().lower()
+    if strict_scripts is None:
+        strict_scripts = stage != "report_only"
+
     csp_value = "; ".join(
         build_csp_directives(
             captcha_enabled=bool(captcha_enabled),
             captcha_provider=str(captcha_provider or ""),
+            nonce=resolved_nonce or None,
+            strict_scripts=bool(strict_scripts),
+            report_uri="/api/csp-report",
         )
     )
 
@@ -125,6 +151,7 @@ def build_security_headers(
                 report_uri="/api/csp-report",
                 captcha_provider=str(captcha_provider or ""),
                 captcha_enabled=bool(captcha_enabled),
+                nonce=resolved_nonce or None,
             )
         except Exception:
             pass
@@ -132,9 +159,21 @@ def build_security_headers(
     return headers
 
 
-def apply_security_headers(response: Any, *, report_only_enabled: Optional[bool] = None) -> Any:
+def apply_security_headers(
+    response: Any,
+    *,
+    report_only_enabled: Optional[bool] = None,
+    nonce: Optional[str] = None,
+    strict_scripts: Optional[bool] = None,
+    enforcement_stage: Optional[str] = None,
+) -> Any:
     """Attach standard security headers onto a Flask/Werkzeug Response object."""
-    headers = build_security_headers(report_only_enabled=report_only_enabled)
+    headers = build_security_headers(
+        report_only_enabled=report_only_enabled,
+        nonce=nonce,
+        strict_scripts=strict_scripts,
+        enforcement_stage=enforcement_stage,
+    )
     for header_name, header_val in headers.items():
         response.headers[header_name] = header_val
     return response

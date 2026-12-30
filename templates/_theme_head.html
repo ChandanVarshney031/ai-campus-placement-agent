@@ -1,4 +1,4 @@
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   // Resolve saved or system theme synchronously before stylesheets apply (#2937).
   (function () {
     try {

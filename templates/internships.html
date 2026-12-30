@@ -44,6 +44,9 @@
         {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/internship-match" class="btn btn-primary btn-sm rounded-pill px-3" id="linkSkillMatchNav">
+          <i class="fa-solid fa-scale-balanced me-1"></i> Skill Match &amp; Compare
+        </a>
         <a href="/internship-stipend" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="linkStipendGuideNav">
           <i class="fa-solid fa-calculator me-1"></i> Stipend &amp; Cost Calculator
         </a>
@@ -401,18 +404,23 @@
                 </div>
               </div>
 
-              <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+              <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="small text-muted"><i class="fa-regular fa-calendar-check me-1"></i>{{ opp.posted_date }}</span>
-                <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer"
-                   class="btn btn-sm btn-outline-primary rounded-pill px-3 apply-job-btn"
-                   data-job-id="{{ opp.id or loop.index }}"
-                   data-company="{{ opp.company }}"
-                   data-role="{{ opp.title }}"
-                   data-location="{{ opp.location }}"
-                   data-url="{{ opp.apply_url }}"
-                   onclick="trackJobView(this)">
-                  Apply Online <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
-                </a>
+                <div class="d-flex flex-wrap gap-2">
+                  <a href="/internship-match/{{ opp.id }}?skills={{ skills_str|urlencode }}"
+                     class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                    View Skill Match
+                  </a>
+                  <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer"
+                     class="btn btn-sm btn-outline-primary rounded-pill px-3 apply-job-btn"
+                     data-job-id="{{ opp.id or loop.index }}"
+                     data-company="{{ opp.company }}"
+                     data-role="{{ opp.title }}"
+                     data-location="{{ opp.location }}"
+                     data-url="{{ opp.apply_url }}">
+                    Apply Online <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -447,7 +455,7 @@
           <p class="text-secondary small mb-0">Revisit internships and career opportunities you browsed earlier.</p>
         </div>
         {% if recently_viewed and recently_viewed|length > 0 %}
-          <button class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="clearAllViewedJobs()">
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnClearAllViewedJobs">
             <i class="fa-regular fa-trash-can me-1"></i> Clear History
           </button>
         {% endif %}
@@ -462,9 +470,9 @@
                   <span class="badge bg-body-secondary text-primary border rounded-pill px-2 py-1 small fw-semibold">
                     <i class="fa-solid fa-building me-1"></i>{{ job.company_name }}
                   </span>
-                  <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none"
+                  <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none js-remove-viewed-job"
                           title="Remove from history" aria-label="Remove job"
-                          onclick="removeViewedJob('{{ job.job_id }}')">
+                          data-job-id="{{ job.job_id }}">
                     <i class="fa-solid fa-xmark"></i>
                   </button>
                 </div>
@@ -511,7 +519,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <!-- Custom JS -->
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     // Theme toggle functionality
     const themeBtn = document.getElementById("themeToggleBtn");
     if (themeBtn) {
@@ -574,6 +582,14 @@
         }
       }).catch(err => console.error(err));
     }
+
+    document.getElementById('btnClearAllViewedJobs')?.addEventListener('click', clearAllViewedJobs);
+    document.addEventListener('click', (e) => {
+      const applyLink = e.target.closest('.apply-job-btn');
+      if (applyLink) trackJobView(applyLink);
+      const rmBtn = e.target.closest('.js-remove-viewed-job');
+      if (rmBtn) removeViewedJob(rmBtn.dataset.jobId);
+    });
   </script>
 </body>
 </html>

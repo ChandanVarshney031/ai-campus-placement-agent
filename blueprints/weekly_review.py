@@ -1,9 +1,10 @@
 import uuid
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, Response, jsonify, render_template, request, session
 
 from utils.weekly_review_generator import (
     WeeklyReviewError,
     aggregate_weekly_activity,
+    export_weekly_review_markdown,
     get_shared_weekly_review,
     list_weekly_reviews,
     save_weekly_review,
@@ -50,3 +51,18 @@ def api_weekly_review():
     payload = request.get_json(silent=True) or {}
     review = save_weekly_review(user_id, payload)
     return jsonify({"success": True, "review": review}), 201
+
+
+@weekly_review_bp.route("/api/weekly-review/<review_id>/export", methods=["GET"])
+def api_export_weekly_review(review_id: str):
+    try:
+        md = export_weekly_review_markdown(review_id)
+        return Response(
+            md,
+            mimetype="text/markdown; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="weekly_review_{review_id}.md"'
+            },
+        )
+    except WeeklyReviewError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code

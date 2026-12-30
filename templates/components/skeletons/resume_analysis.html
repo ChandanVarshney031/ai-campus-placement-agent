@@ -1,0 +1,35 @@
+{% from "components/skeletons/_macros.html" import sr_status, badge %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="resume-analysis" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading resume analysis...")) }}
+  <div class="skeleton-resume-analysis" aria-hidden="true">
+    <div class="skeleton-card mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <span class="skeleton-score-ring skeleton-shimmer"></span>
+        <div class="flex-grow-1">
+          <span class="skeleton-title skeleton-w-50 skeleton-shimmer"></span>
+          <span class="skeleton-line skeleton-w-85 skeleton-shimmer"></span>
+          <span class="skeleton-progress skeleton-w-75 skeleton-shimmer"></span>
+        </div>
+      </div>
+    </div>
+    <div class="row g-3 mb-3">
+      {% for _ in range(2) %}
+      <div class="col-12 col-md-6">
+        <div class="skeleton-card">
+          <span class="skeleton-line skeleton-line-lg skeleton-w-50 mb-3 skeleton-shimmer"></span>
+          <div class="d-flex flex-wrap gap-2">
+            {% for _ in range(5) %}{{ badge() }}{% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% for _ in range(skeleton_rows|default(2)) %}
+    <div class="skeleton-card mb-3">
+      <span class="skeleton-line skeleton-line-lg skeleton-w-40 mb-2 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-100 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-85 skeleton-shimmer"></span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
