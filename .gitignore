@@ -16,8 +16,11 @@ __pycache__/
 uploads/
 reports/
 
-# IDE files
-.vscode/
+# IDE files (track shared VS Code team workspace config; ignore personal overrides)
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
 .idea/
 
 # Test and coverage artifacts

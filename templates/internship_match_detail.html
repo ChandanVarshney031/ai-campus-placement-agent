@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}{{ analysis.internship.title }} – Skill Match Analysis{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/internship_relevance.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<main id="main-content" class="container py-3" tabindex="-1">
+  <nav class="mb-3" aria-label="Breadcrumb">
+    <a href="/internship-match" class="small text-decoration-none">&larr; Back to Internship Match Dashboard</a>
+  </nav>
+
+  <!-- 1 & 2. Overview & Relevance Score -->
+  <section class="ir-panel mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <h1 class="h3 fw-bold mb-1">{{ analysis.internship.title }}</h1>
+        <p class="text-body-secondary mb-2">
+          {{ analysis.internship.company }} · {{ analysis.internship.location }} · {{ analysis.internship.work_mode }} · {{ analysis.internship.salary_range }}
+        </p>
+        <p class="small mb-0">{{ analysis.internship.description }}</p>
+      </div>
+      <div class="text-md-end flex-shrink-0">
+        {% set sc = analysis.relevance_score %}
+        <span class="ir-score-pill {{ 'ir-score-high' if sc is not none and sc >= 70 else ('ir-score-mid' if sc is not none and sc >= 45 else 'ir-score-low') }} fs-5 px-3 py-2">
+          {% if sc is not none %}{{ sc }}/100{% else %}—{% endif %}
+        </span>
+        <div class="mt-2">
+          <a href="{{ analysis.internship.apply_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary rounded-pill px-4">
+            Apply Now
+          </a>
+        </div>
+      </div>
+    </div>
+    <p class="ir-disclaimer mt-3 mb-0" role="note">{{ analysis.disclaimer }}</p>
+  </section>
+
+  <!-- 6. Important Requirements & Eligibility Warnings -->
+  <section class="ir-panel mb-4" aria-labelledby="irReqHeading">
+    <h2 id="irReqHeading" class="h5 fw-bold mb-3">Important Requirements &amp; Eligibility</h2>
+    {% for w in analysis.important_requirements.warnings %}
+    <div class="ir-warning-box mb-2" role="alert">{{ w }}</div>
+    {% endfor %}
+    <div class="row g-3 mt-1">
+      <div class="col-12 col-md-4">
+        <h3 class="h6 fw-bold">Mandatory</h3>
+        <ul class="small mb-0 ps-3">
+          {% for item in analysis.important_requirements.mandatory %}
+          <li>{{ item.label }}</li>
+          {% else %}
+          <li class="text-body-secondary">None explicitly listed.</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="col-12 col-md-4">
+        <h3 class="h6 fw-bold">Preferred</h3>
+        <ul class="small mb-0 ps-3">
+          {% for item in analysis.important_requirements.preferred %}
+          <li>{{ item.label }}</li>
+          {% else %}
+          <li class="text-body-secondary">None explicitly listed.</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="col-12 col-md-4">
+        <h3 class="h6 fw-bold">Information Unavailable</h3>
+        <ul class="small mb-0 ps-3">
+          {% for item in analysis.important_requirements.unavailable %}
+          <li>{{ item.label }}</li>
+          {% else %}
+          <li class="text-body-secondary">All checked metadata available.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 & 4. Matched vs Missing Skills -->
+  <section class="row g-3 mb-4">
+    <div class="col-12 col-lg-5">
+      <div class="ir-panel h-100">
+        <h2 class="h5 fw-bold mb-3">Matched Skills ({{ analysis.matched_skills|length }})</h2>
+        {% if analysis.matched_skills %}
+        <ul class="list-group list-group-flush small">
+          {% for m in analysis.matched_skills %}
+          <li class="list-group-item px-0 bg-transparent">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>{{ m.skill }}</strong>
+              <span class="badge bg-success-subtle text-success border">{{ m.tier|title }} · {{ m.matched_via }}</span>
+            </div>
+            <div class="text-body-secondary">{{ m.explanation }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-body-secondary mb-0">No matching skills detected for the selected profile yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+      <div class="ir-panel h-100">
+        <h2 class="h5 fw-bold mb-3">Missing Skills &amp; Evidence Gaps</h2>
+        <h3 class="h6 fw-bold text-danger">Missing Required ({{ analysis.missing_required_skills|length }})</h3>
+        {% if analysis.missing_required_skills %}
+        <ul class="small ps-3 mb-3">
+          {% for m in analysis.missing_required_skills %}
+          <li class="mb-2">
+            <strong>{{ m.skill }}</strong> ({{ m.priority }} priority) — {{ m.why_needed }}
+            <div class="text-body-secondary">Practice: {{ m.practice_project }}</div>
+            {% for r in m.learning_resources %}
+            <div><a href="{{ r.link }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a></div>
+            {% endfor %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-success mb-3">All listed required skills matched.</p>
+        {% endif %}
+
+        <h3 class="h6 fw-bold text-warning-emphasis">Missing Preferred ({{ analysis.missing_preferred_skills|length }})</h3>
+        {% if analysis.missing_preferred_skills %}
+        <ul class="small ps-3 mb-3">
+          {% for m in analysis.missing_preferred_skills %}
+          <li class="mb-1">
+            <strong>{{ m.skill }}</strong> — {{ m.practice_project }}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-body-secondary mb-0">No preferred skill gaps remaining.</p>
+        {% endif %}
+
+        {% if analysis.insufficient_evidence_skills %}
+        <div class="ir-disclaimer mt-2">
+          <strong>Insufficient Resume Evidence:</strong> {{ analysis.insufficient_evidence_skills|join(', ') }} (student-declared only; add project or coursework proof).
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Exact Score Breakdown -->
+  <section class="ir-panel mb-4" aria-labelledby="irBreakdownHeading">
+    <h2 id="irBreakdownHeading" class="h5 fw-bold mb-3">Score Calculation Breakdown (v{{ analysis.algorithm_version }})</h2>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Coverage</th>
+            <th>Base Weight</th>
+            <th>Effective Weight</th>
+            <th>Contribution</th>
+            <th>Explanation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analysis.score_breakdown %}
+          <tr>
+            <td class="fw-semibold">{{ row.label }}</td>
+            <td>{% if row.available %}{{ row.raw_pct }}%{% else %}Unavailable{% endif %}</td>
+            <td>{{ (row.base_weight * 100)|round(0)|int }}%</td>
+            <td>{% if row.available %}{{ row.weight_pct }}%{% else %}—{% endif %}</td>
+            <td class="fw-bold">{% if row.available %}{{ row.contribution }}/{{ row.max_contribution }}{% else %}—{% endif %}</td>
+            <td class="text-body-secondary">{{ row.note }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 8. Improvement Roadmap -->
+  <section class="ir-panel" aria-labelledby="irRoadmapHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 id="irRoadmapHeading" class="h5 fw-bold mb-0">Skill Improvement Roadmap</h2>
+      {% if analysis.improvement_roadmap and is_authenticated %}
+      {% set ns = namespace(tasks=[]) %}
+      {% for step in analysis.improvement_roadmap %}
+        {% set ns.tasks = ns.tasks + ['Week ' ~ step.week ~ ': ' ~ step.skill ~ ' — ' ~ step.tasks[0]] %}
+      {% endfor %}
+      <button
+        type="button"
+        id="irSaveRoadmapBtn"
+        class="btn btn-sm btn-outline-primary rounded-pill px-3"
+        data-internship-id="{{ analysis.internship.id }}"
+        data-analysis-id="{{ analysis.profile_summary.analysis_id or initial_analysis_id }}"
+        data-tasks='{{ ns.tasks|tojson }}'
+      >
+        Save to My Roadmap
+      </button>
+      {% endif %}
+    </div>
+    {% if analysis.improvement_roadmap %}
+    <div class="row g-3">
+      {% for step in analysis.improvement_roadmap %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="ir-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong>Week {{ step.week }}: {{ step.skill }}</strong>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis border">{{ step.priority }}</span>
+          </div>
+          <ul class="small mb-2 ps-3">
+            {% for t in step.tasks %}<li>{{ t }}</li>{% endfor %}
+          </ul>
+          {% for r in step.resources %}
+          <a href="{{ r.link }}" target="_blank" rel="noopener noreferrer" class="small">{{ r.title }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="small text-body-secondary mb-0">No skill gaps identified for this listing.</p>
+    {% endif %}
+    <p id="irSaveRoadmapStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/modules/internship_relevance.js') }}"></script>
+{% endblock %}

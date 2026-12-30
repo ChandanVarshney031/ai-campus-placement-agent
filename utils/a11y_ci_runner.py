@@ -480,10 +480,9 @@ def run_live_accessibility_audit(
                 from werkzeug.serving import make_server
                 from playwright.sync_api import sync_playwright
 
-                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
-                sock.close()
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                    sock.bind(("127.0.0.1", 0))
+                    port = sock.getsockname()[1]
 
                 @app.route("/__a11y_test_login/<student_id>")
                 def _a11y_test_login(student_id: str):

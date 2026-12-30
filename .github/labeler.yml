@@ -1,34 +1,54 @@
-# Configuration for GitHub Action Labeler
-# https://github.com/actions/labeler
+# Configuration for actions/labeler (v7+)
+# Maps changed file paths in Pull Requests to area & topic labels.
 
-# Add labels based on file changes
+"area: backend":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "app.py"
+          - "config.py"
+          - "agents/**"
+          - "blueprints/**"
+          - "db/**"
+          - "prompts/**"
+          - "routes/**"
+          - "utils/**"
+
+"area: frontend":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "templates/**"
+          - "static/**"
+
+"area: data":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "data/**"
+
+"area: tests":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/**"
+
+"area: ci-cd":
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "scripts/**"
+          - "Dockerfile"
+          - "docker-compose.yml"
+          - "Makefile"
 
 documentation:
   - changed-files:
-      - "*.md"
-
-bug:
-  - changed-files:
-      - any: ["*.py"]
-      - all-globs-to-any-match: ["!tests/**"]
-
-enhancement:
-  - changed-files:
-      - "agents/**"
-      - "utils/**"
-
-ui:
-  - changed-files:
-      - "templates/**"
-      - "static/**"
-
-ci/cd:
-  - changed-files:
-      - ".github/**"
-      - "Dockerfile"
-      - "docker-compose.yml"
+      - any-glob-to-any-file:
+          - "*.md"
+          - "docs/**"
 
 dependencies:
   - changed-files:
-      - "requirements.txt"
-      - "pyproject.toml"
+      - any-glob-to-any-file:
+          - "requirements.txt"
+          - "requirements-lock.txt"
+          - "pyproject.toml"
+          - "package.json"
+          - "package-lock.json"

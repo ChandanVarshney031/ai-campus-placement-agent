@@ -1,0 +1,224 @@
+/* ==========================================================================
+   Student Value Feedback & Platform Improvement System
+   Compact, accessible, light/dark compatible component styles.
+   ========================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+  --svf-surface: var(--card-solid-bg, #ffffff);
+  --svf-surface-muted: var(--surface-secondary, #f8fafc);
+  --svf-border: var(--border-color, #e2e8f0);
+  --svf-ink: var(--text-primary, #0f172a);
+  --svf-muted: var(--text-muted, #64748b);
+  --svf-pos: #15803d;
+  --svf-pos-bg: #f0fdf4;
+  --svf-neg: #b91c1c;
+  --svf-neg-bg: #fef2f2;
+  --svf-pending: #92400e;
+  --svf-pending-bg: #fffbeb;
+  --svf-review: #1d4ed8;
+  --svf-review-bg: #eff6ff;
+  --svf-dismissed: #475569;
+  --svf-dismissed-bg: #f1f5f9;
+}
+
+[data-bs-theme="dark"] {
+  --svf-surface: var(--surface-bg, #161b22);
+  --svf-surface-muted: var(--surface-secondary, #21262d);
+  --svf-border: var(--border-color, #30363d);
+  --svf-ink: var(--text-primary, #e6edf3);
+  --svf-muted: var(--text-secondary, #94a3b8);
+  --svf-pos: #3fb950;
+  --svf-pos-bg: rgba(63, 185, 80, 0.14);
+  --svf-neg: #f85149;
+  --svf-neg-bg: rgba(248, 81, 73, 0.14);
+  --svf-pending: #d29922;
+  --svf-pending-bg: rgba(210, 153, 34, 0.15);
+  --svf-review: #58a6ff;
+  --svf-review-bg: rgba(88, 166, 255, 0.15);
+  --svf-dismissed: #94a3b8;
+  --svf-dismissed-bg: rgba(148, 163, 184, 0.14);
+}
+
+.svf-widget {
+  background-color: var(--svf-surface);
+  border: 1px solid var(--svf-border);
+  border-radius: var(--border-radius-md, 12px);
+  color: var(--svf-ink);
+  padding: 0.875rem 1rem;
+}
+
+.svf-widget-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.svf-widget-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.svf-rating-btn {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--svf-border);
+  background-color: var(--svf-surface);
+  color: var(--svf-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.svf-rating-btn:hover {
+  background-color: var(--svf-surface-muted);
+}
+
+.svf-rating-btn:focus-visible,
+.svf-option-btn:focus-visible {
+  outline: 2px solid var(--primary-blue, #2563eb);
+  outline-offset: 2px;
+}
+
+.svf-rating-btn[data-rating="up"][aria-pressed="true"] {
+  background-color: var(--svf-pos-bg);
+  border-color: var(--svf-pos);
+  color: var(--svf-pos);
+}
+
+.svf-rating-btn[data-rating="down"][aria-pressed="true"] {
+  background-color: var(--svf-neg-bg);
+  border-color: var(--svf-neg);
+  color: var(--svf-neg);
+}
+
+.svf-followup {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--svf-border);
+}
+
+.svf-option-btn {
+  border: 1px solid var(--svf-border);
+  background-color: var(--svf-surface-muted);
+  color: var(--svf-ink);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.svf-option-btn[aria-pressed="true"] {
+  border-color: var(--primary-blue, #2563eb);
+  background-color: var(--svf-review-bg);
+  color: var(--svf-review);
+}
+
+.svf-privacy-note {
+  font-size: 0.75rem;
+  color: var(--svf-muted);
+  margin: 0.5rem 0 0;
+}
+
+.svf-report-link {
+  font-size: 0.8125rem;
+  color: var(--svf-muted);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0.125rem 0.25rem;
+}
+
+.svf-report-link:hover,
+.svf-report-link:focus-visible {
+  color: var(--svf-neg);
+  text-decoration: underline;
+}
+
+/* Status badges consistent across student & maintainer views */
+.svf-badge-up {
+  background-color: var(--svf-pos-bg);
+  color: var(--svf-pos);
+  border: 1px solid var(--svf-pos);
+}
+
+.svf-badge-down {
+  background-color: var(--svf-neg-bg);
+  color: var(--svf-neg);
+  border: 1px solid var(--svf-neg);
+}
+
+.svf-badge-pending {
+  background-color: var(--svf-pending-bg);
+  color: var(--svf-pending);
+  border: 1px solid var(--svf-pending);
+}
+
+.svf-badge-under_review {
+  background-color: var(--svf-review-bg);
+  color: var(--svf-review);
+  border: 1px solid var(--svf-review);
+}
+
+.svf-badge-resolved {
+  background-color: var(--svf-pos-bg);
+  color: var(--svf-pos);
+  border: 1px solid var(--svf-pos);
+}
+
+.svf-badge-dismissed {
+  background-color: var(--svf-dismissed-bg);
+  color: var(--svf-dismissed);
+  border: 1px solid var(--svf-dismissed);
+}
+
+/* Admin & Student History Cards */
+.svf-kpi-card {
+  background-color: var(--svf-surface);
+  border: 1px solid var(--svf-border);
+  border-radius: var(--border-radius-md, 12px);
+  padding: 1rem;
+  height: 100%;
+}
+
+.svf-kpi-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  color: var(--svf-muted);
+}
+
+.svf-kpi-value {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--svf-ink);
+  margin: 0.25rem 0;
+}
+
+.svf-chart-box {
+  position: relative;
+  height: 15rem;
+  width: 100%;
+}
+
+.svf-panel {
+  background-color: var(--svf-surface);
+  border: 1px solid var(--svf-border);
+  border-radius: var(--border-radius-md, 12px);
+  padding: 1rem 1.125rem;
+}
+
+@media (max-width: 575.98px) {
+  .svf-rating-btn {
+    min-height: 2.5rem;
+  }
+
+  .svf-chart-box {
+    height: 12.5rem;
+  }
+}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Internship Relevance &amp; Skill Gap – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/internship_relevance.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<main id="main-content" class="container py-3" tabindex="-1">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Internship Relevance Score &amp; Skill Gap Analysis</h1>
+      <p class="text-body-secondary small mb-0">
+        Compare internships against your selected resume analysis, career role, or declared skills. All internships remain open to apply regardless of score.
+      </p>
+    </div>
+    <a href="/internships" class="btn btn-sm btn-outline-secondary rounded-pill px-3">All Internships</a>
+  </header>
+
+  <p class="ir-disclaimer mb-4" role="note">{{ disclaimer }}</p>
+
+  <!-- Profile Selector & Filters -->
+  <section class="ir-panel mb-4" aria-label="Matching profile and filters">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="irAnalysisSelect" class="form-label small fw-semibold mb-1">Resume Analysis Version</label>
+        <select id="irAnalysisSelect" class="form-select form-select-sm">
+          <option value="">None (use declared skills / role only)</option>
+          {% for a in analyses %}
+          <option value="{{ a.id }}" {% if initial_analysis_id == a.id %}selected{% endif %}>
+            v{{ a.version_number }} · {{ a.resume_filename }} ({{ a.target_role }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
+        <label for="irRoleInput" class="form-label small fw-semibold mb-1">Target Career Role</label>
+        <input type="text" id="irRoleInput" class="form-control form-control-sm" value="{{ initial_role }}" placeholder="e.g. Backend Developer">
+      </div>
+      <div class="col-12 col-md-5">
+        <label for="irSkillsInput" class="form-label small fw-semibold mb-1">Manual / Declared Skills (comma-separated)</label>
+        <input type="text" id="irSkillsInput" class="form-control form-control-sm" value="{{ initial_skills }}" placeholder="e.g. Python, Flask, SQL, Git, ReactJS">
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="irLocationFilter" class="form-label small fw-semibold mb-1">Location</label>
+        <select id="irLocationFilter" class="form-select form-select-sm">
+          <option value="all">All Locations</option>
+          <option value="Bengaluru">Bengaluru</option>
+          <option value="Hyderabad">Hyderabad</option>
+          <option value="Pune">Pune</option>
+          <option value="Remote">Remote</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="irRoleFilter" class="form-label small fw-semibold mb-1">Role Keyword</label>
+        <select id="irRoleFilter" class="form-select form-select-sm">
+          <option value="all">All Tracks</option>
+          <option value="backend">Backend</option>
+          <option value="frontend">Frontend</option>
+          <option value="data">Data / AI</option>
+          <option value="devops">Cloud / DevOps</option>
+          <option value="sde">SDE / Full-stack</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="irSortSelect" class="form-label small fw-semibold mb-1">Sort By</label>
+        <select id="irSortSelect" class="form-select form-select-sm">
+          <option value="relevance">Relevance Score (High to Low)</option>
+          <option value="title">Title (A–Z)</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 d-flex gap-2">
+        <button type="button" id="irApplyProfileBtn" class="btn btn-sm btn-primary rounded-pill flex-grow-1">Update Match</button>
+        <button type="button" id="irCompareBtn" class="btn btn-sm btn-outline-primary rounded-pill" disabled>Compare Selected (0)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Comparison Panel -->
+  <section id="irComparePanel" class="ir-panel mb-4 d-none" aria-labelledby="irCompareHeading">
+    <h2 id="irCompareHeading" class="h5 fw-bold mb-3">Side-by-Side Internship Comparison</h2>
+    <div id="irCompareTableWrap"></div>
+  </section>
+
+  <!-- Listings -->
+  <section class="mb-4" aria-labelledby="irListingsHeading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 id="irListingsHeading" class="h5 fw-bold mb-0">Matched Internships</h2>
+      <span class="badge bg-secondary-subtle text-secondary-emphasis border" id="irTotalCount">0 internship(s)</span>
+    </div>
+    <div id="irListingsGrid"></div>
+  </section>
+
+  <!-- Custom Internship Description Analyzer -->
+  <section class="ir-panel" aria-labelledby="irCustomHeading">
+    <h2 id="irCustomHeading" class="h5 fw-bold mb-2">Analyze a Custom Internship Description</h2>
+    <p class="small text-body-secondary mb-3">Paste any internship posting to extract separated required/preferred skills and calculate an explainable relevance score.</p>
+    <form id="irCustomCalcForm" class="row g-2">
+      <div class="col-12 col-md-6">
+        <label for="irCustomTitle" class="form-label small fw-semibold mb-1">Internship Title</label>
+        <input type="text" id="irCustomTitle" class="form-control form-control-sm" placeholder="e.g. Python Backend Developer Intern">
+      </div>
+      <div class="col-12 col-md-3">
+        <label for="irCustomReq" class="form-label small fw-semibold mb-1">Required Skills (optional)</label>
+        <input type="text" id="irCustomReq" class="form-control form-control-sm" placeholder="Python, Flask, SQL">
+      </div>
+      <div class="col-12 col-md-3">
+        <label for="irCustomPref" class="form-label small fw-semibold mb-1">Preferred Skills (optional)</label>
+        <input type="text" id="irCustomPref" class="form-control form-control-sm" placeholder="Docker, AWS">
+      </div>
+      <div class="col-12">
+        <label for="irCustomDesc" class="form-label small fw-semibold mb-1">Description</label>
+        <textarea id="irCustomDesc" class="form-control form-control-sm" rows="3" placeholder="Paste internship responsibilities and requirements..."></textarea>
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4">Calculate Relevance Score</button>
+      </div>
+    </form>
+    <div id="irCustomCalcResult"></div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/modules/internship_relevance.js') }}"></script>
+{% endblock %}

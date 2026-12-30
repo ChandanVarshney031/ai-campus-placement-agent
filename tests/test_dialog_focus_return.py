@@ -9,7 +9,8 @@ def test_dialog_focus_return_module_exists():
         os.path.dirname(__file__), "..", "static", "js", "modules", "dialog_focus_return.js"
     )
     assert os.path.exists(js_path)
-    content = open(js_path, encoding="utf-8").read()
+    with open(js_path, encoding="utf-8") as fh:
+        content = fh.read()
     assert "createDialogFocusController" in content
     assert "onDialogOpen" in content
     assert "onDialogClose" in content

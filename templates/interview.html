@@ -13,6 +13,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
   <!-- Early Reduced Motion Resolution -->
   <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
@@ -2576,5 +2577,13 @@
     })();
   </script>
   <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
+  <div class="container pb-4">
+    {% set svf_interview_id = (interview.id if (interview is defined and interview and interview.id is defined and interview.id) else (analysis_id if analysis_id is defined else 'interview-session')) %}
+    {% with svf_activity_type='interview_evaluation', svf_activity_id=svf_interview_id, svf_heading='Was this mock interview helpful?' %}
+      {% include "components/feedback_widget.html" %}
+    {% endwith %}
+  </div>
+  {% include "components/feedback_report_modal.html" %}
+  <script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 </html>

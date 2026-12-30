@@ -1,0 +1,62 @@
+name: Blueprint Completeness Audit
+
+on:
+  pull_request:
+    paths:
+      - "blueprints/**"
+      - "routes/**"
+      - "templates/**"
+      - "utils/tools_registry.py"
+      - "tests/**"
+      - "docs/**"
+      - "CONTRIBUTING.md"
+      - "data/blueprint_audit_exceptions.json"
+      - "scripts/audit_blueprints.py"
+      - ".github/workflows/blueprint-completeness.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "blueprints/**"
+      - "routes/**"
+      - "data/blueprint_audit_exceptions.json"
+      - "scripts/audit_blueprints.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blueprint-completeness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit-blueprints:
+    name: Verify Blueprint Tests, Base Templates, Registry & Docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Run full blueprint completeness audit (#3402)
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/audit_blueprints.py --github-annotations
+
+      - name: Audit PR-changed blueprints (#3402)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1 || true
+          python scripts/audit_blueprints.py --changed-from "origin/${{ github.base_ref }}" --github-annotations

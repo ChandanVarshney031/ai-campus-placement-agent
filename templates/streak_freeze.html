@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study-Streak Freeze Mechanic</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Study-Streak Freeze Mechanic</h1>
+        <div class="subtitle">Protect your study streak during planned breaks with freeze tokens and a 7-day cooldown.</div>
+      </div>
+      <div>
+        <span class="badge">Streak: {{ status.current_streak }} days · Tokens: {{ status.freeze_tokens }}</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Streak Controls</h2>
+        <div class="muted">Status: <strong>{{ 'Frozen (On Break)' if status.is_frozen else 'Active' }}</strong></div>
+        <div class="muted">Freezes Used: {{ status.freezes_used }}</div>
+        {% if status.cooldown_until_iso %}
+        <div class="muted">Cooldown Until: {{ status.cooldown_until_iso[:10] }}</div>
+        {% endif %}
+        <div style="display:flex; gap:10px; margin-top:6px;">
+          <button onclick="activateFreeze()">Activate Freeze Token</button>
+          <button class="secondary" onclick="resumeStreak()">Resume Streak</button>
+        </div>
+        <div id="sf-msg" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h2>Streak-Freeze Policy</h2>
+        <ul class="muted" style="margin:0; padding-left:18px;">
+          {% for rule in status.policy %}
+          <li>{{ rule }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function activateFreeze() {
+      const res = await fetch('/api/streak-freeze/activate', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+      else document.getElementById('sf-msg').textContent = data.message;
+    }
+
+    async function resumeStreak() {
+      await fetch('/api/streak-freeze/resume', { method: 'POST' });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

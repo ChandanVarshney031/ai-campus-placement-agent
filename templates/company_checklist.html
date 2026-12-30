@@ -10,6 +10,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/company_reports.css') }}" rel="stylesheet">
   {% include "_brand_head.html" %}
 </head>
 
@@ -64,6 +65,14 @@
           <a href="/company/{{ target_company }}/cheat-sheet" class="btn btn-outline-success btn-sm rounded-pill px-3 py-2" title="Download Printable 1-Page Cheat Sheet">
             <i class="fa-solid fa-file-pdf me-1"></i> Download Cheat Sheet
           </a>
+          <button
+            type="button"
+            class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2"
+            data-report-company-btn
+            data-company-name="{{ target_company }}"
+          >
+            <i class="fa-solid fa-flag me-1"></i> Report Incorrect Information
+          </button>
           <button type="button" id="btnResetChecklist" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2">
             <i class="fa-solid fa-rotate-left me-1"></i> Reset Checklist
           </button>
@@ -262,6 +271,7 @@
       }
     });
   </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/company_reports.js') }}"></script>
 </main>
   <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>

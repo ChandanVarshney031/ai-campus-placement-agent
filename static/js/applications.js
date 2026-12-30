@@ -4,6 +4,7 @@ import {
     computeUrgentCount,
     escapeHtmlText as escapeHtml,
 } from "./modules/application_filters.js";
+import { submitApplicationWithDuplicateGuard } from "./modules/application_duplicate_guard.js";
 
 function initApplicationsTracker() {
     const form = document.getElementById("applicationTrackerForm");
@@ -326,35 +327,51 @@ function initApplicationsTracker() {
             }
         });
 
+        let isSubmittingApplication = false;
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
+            if (isSubmittingApplication) return;
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData.entries());
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn ? submitBtn.textContent : "";
+
+            isSubmittingApplication = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Saving...";
+            }
 
             try {
-                const resp = await fetch("/api/applications", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                await submitApplicationWithDuplicateGuard({
+                    url: "/api/applications",
+                    payload,
+                    csrfToken: getCsrfToken(),
+                    onCancel: () => {
+                        // Preserve dirty state and entered form values when cancelled.
+                        showAlert("info", "Duplicate warning dismissed. Your form entries were kept.");
                     },
-                    body: JSON.stringify(payload),
+                    onSuccess: async (data) => {
+                        // Clear dirty state only after confirmed successful save.
+                        isFormDirty = false;
+                        form.reset();
+                        const app = data.application || {};
+                        const company = app.company || app.company_name || payload.company || payload.company_name || "";
+                        const role = app.role || app.role_title || payload.role || payload.role_title || "";
+                        showAlert("success", `Recorded application for ${company} (${role}).`);
+                        await refreshApplications();
+                    },
+                    onError: (message) => {
+                        // Preserve dirty state and form edits on failed save.
+                        showAlert("danger", message);
+                    },
                 });
-                const data = await resp.json();
-                if (!resp.ok || !data.success) {
-                    // Preserve dirty state and form edits on failed save
-                    showAlert("danger", data.message || "Could not record application.");
-                    return;
+            } finally {
+                isSubmittingApplication = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText || "Add Application";
                 }
-
-                // Clear dirty state only after confirmed successful save
-                isFormDirty = false;
-                form.reset();
-                showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
-                await refreshApplications();
-            } catch (err) {
-                // Preserve dirty state and form edits on network/server failure
-                showAlert("danger", "Network error while saving application. Your edits have been preserved.");
             }
         });
     }

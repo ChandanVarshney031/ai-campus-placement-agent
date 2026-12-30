@@ -34,12 +34,7 @@ from flask import (
 )
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.csrf import csrf, CSRFError
-from utils.input_validator import ValidationError
-from utils.api_error_schema import (
-    is_json_error_request,
-    make_json_error_response,
-    normalize_json_error_response,
-)
+from utils.safe_temp_upload import UnsafeUploadPathError
 from utils.logger_config import (
     configure_logging,
     set_current_request_id,
@@ -1086,74 +1081,14 @@ def create_app(config_override=None) -> Flask:
         return response
 
 
-    @app.errorhandler(ValidationError)
-    def handle_validation_error(error):
-        """Return unified JSON validation errors with field_errors across all blueprints (#3408)."""
-        from flask import g
-
-        req_id = getattr(g, "request_id", None)
-        if is_json_error_request(request):
-            return make_json_error_response(
-                code="validation_error",
-                message=error.message,
-                status_code=400,
-                field_errors=getattr(error, "field_errors", None),
-                request_id=req_id,
-            )
-        flash(error.message, "error")
-        return redirect(url_for("index"))
-
-    @app.errorhandler(400)
-    @app.errorhandler(422)
-    def handle_bad_request_error(error):
-        """Return unified JSON shape for malformed JSON or validation abort errors (#3408)."""
-        from flask import g
-
-        req_id = getattr(g, "request_id", None)
-        status = getattr(error, "code", 400) or 400
-        description = getattr(error, "description", None)
-        if is_json_error_request(request):
-            return make_json_error_response(
-                code="validation_error",
-                message=description,
-                status_code=status,
-                request_id=req_id,
-            )
-        return render_template("csrf_error.html", error_message=description or "Bad request."), status
-
-    @app.errorhandler(401)
-    def handle_unauthorized_error(error):
-        """Return unified JSON error when an endpoint calls abort(401) (#3408)."""
-        from flask import g
-
-        req_id = getattr(g, "request_id", None)
-        description = getattr(error, "description", None) or "Authentication required."
-        if is_json_error_request(request):
-            return make_json_error_response(
-                code="unauthorized",
-                message=description,
-                status_code=401,
-                error_label="unauthorized",
-                request_id=req_id,
-            )
-        return redirect(url_for("login"))
-
-    @app.errorhandler(405)
-    def handle_method_not_allowed_error(error):
-        """Return unified JSON error for unsupported HTTP methods on JSON routes (#3408)."""
-        from flask import g
-
-        req_id = getattr(g, "request_id", None)
-        if is_json_error_request(request):
-            return make_json_error_response(
-                code="method_not_allowed",
-                message="The HTTP method is not allowed for this endpoint.",
-                status_code=405,
-                error_label="Method Not Allowed",
-                request_id=req_id,
-                extra={"path": request.path},
-            )
-        return make_response("Method Not Allowed", 405)
+    @app.errorhandler(UnsafeUploadPathError)
+    def handle_unsafe_path_error(error):
+        """Reject invalid/traversal file identifiers or paths cleanly with HTTP 400 (#3406)."""
+        logger.warning("Blocked unsafe path request on %s: %s", request.path, error)
+        return jsonify({
+            "success": False,
+            "error": str(error),
+        }), 400
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error):
@@ -1587,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.caffeine_optimizer import caffeine_optimizer_bp
+    app.register_blueprint(caffeine_optimizer_bp)
     from blueprints.mastery_velocity import mastery_velocity_bp
     app.register_blueprint(mastery_velocity_bp)
     from blueprints.burnout_risk import burnout_risk_bp
@@ -1598,6 +1535,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     from blueprints.placement_broadcast import placement_broadcast_bp
     app.register_blueprint(placement_broadcast_bp)
+    from blueprints.student_value_feedback import student_value_feedback_bp
+    app.register_blueprint(student_value_feedback_bp)
     app.register_blueprint(api_bp)
     from blueprints.distraction_analyzer import distraction_analyzer_bp
     app.register_blueprint(distraction_analyzer_bp)
@@ -1729,6 +1668,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(tools_directory_bp)
     from blueprints.placement_progress import placement_progress_bp
     app.register_blueprint(placement_progress_bp)
+    from blueprints.company_reports import company_reports_bp
+    app.register_blueprint(company_reports_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

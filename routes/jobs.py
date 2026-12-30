@@ -456,7 +456,14 @@ def download_company_cheat_sheet(company_name: str):
             return redirect(url_for("companies_search_view"))
 
         # Identify student and fetch top skill gaps for this company (if any)
-        student_id = request.args.get("student_id") or flask_session.get("user_id")
+        raw_student_arg = request.args.get("student_id")
+        if raw_student_arg is not None and str(raw_student_arg).strip():
+            from utils.safe_temp_upload import UnsafeUploadPathError, validate_safe_identifier
+            try:
+                validate_safe_identifier(raw_student_arg, "student_id")
+            except UnsafeUploadPathError as path_err:
+                return jsonify({"success": False, "error": str(path_err)}), 400
+        student_id = raw_student_arg or flask_session.get("user_id")
         skill_gaps = []
         if student_id:
             try:
@@ -465,12 +472,14 @@ def download_company_cheat_sheet(company_name: str):
                 logger.warning("Could not fetch skill gaps for student %s: %s", student_id, gap_err)
                 skill_gaps = []
 
-        # Create output file in reports directory
-        safe_company_slug = "".join(c if c.isalnum() else "_" for c in clean_company)
-        student_slug = "".join(c if c.isalnum() else "_" for c in (student_id or "general"))
+        # Create output file in reports directory with containment verification (#3406)
+        from utils.safe_temp_upload import resolve_safe_path_in_directory, safe_send_file_in_directory
+
+        safe_company_slug = "".join(c if c.isalnum() else "_" for c in clean_company) or "Company"
+        student_slug = "".join(c if c.isalnum() else "_" for c in (student_id or "general")) or "general"
         pdf_filename = f"Cheat_Sheet_{safe_company_slug}_{student_slug}.pdf"
         os.makedirs(config.REPORT_FOLDER, exist_ok=True)
-        pdf_path = os.path.join(config.REPORT_FOLDER, pdf_filename)
+        pdf_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, pdf_filename)
 
         generate_company_cheat_sheet_pdf(
             company_name=clean_company,
@@ -479,11 +488,12 @@ def download_company_cheat_sheet(company_name: str):
             skill_gaps=skill_gaps,
         )
 
-        return send_file(
-            pdf_path,
+        return safe_send_file_in_directory(
+            config.REPORT_FOLDER,
+            pdf_filename,
             as_attachment=True,
             download_name=f"{safe_company_slug}_Interview_Cheat_Sheet.pdf",
-            mimetype="application/pdf"
+            mimetype="application/pdf",
         )
     except Exception as e:
         logger.error(f"Failed to generate company cheat sheet for {company_name}: {e}")
@@ -1723,12 +1733,73 @@ def api_internships_saved_item(saved_id):
 @jobs_bp.route("/api/internships/saved/<saved_id>/convert", methods=["POST"])
 def api_internships_saved_convert(saved_id):
     """
-    Converts a saved internship to an active tracked job application (#357).
+    Converts a saved internship to an active tracked job application (#357),
+    checking for possible duplicates before creating a new record.
     """
-    from utils.saved_internships_service import convert_saved_internship_to_application
-    student_id = flask_session.get("user_id") or "default_student"
+    from datetime import date as _date
+    from utils.application_duplicate_service import evaluate_application_duplicate_gate
+    from utils.saved_internships_service import (
+        convert_saved_internship_to_application,
+        get_saved_internship_by_id,
+    )
+
+    student_id = (flask_session.get("user_id") or flask_session.get("student_id") or "").strip()
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form or {}
+
+    supplied_student_id = str(payload.get("student_id") or request.args.get("student_id") or "").strip()
+    if supplied_student_id and supplied_student_id != student_id:
+        return jsonify({
+            "success": False,
+            "error": "You cannot convert saved internships for another student account.",
+        }), 403
+
     try:
-        res = convert_saved_internship_to_application(student_id, saved_id)
+        saved_item = get_saved_internship_by_id(student_id, saved_id)
+        if not saved_item:
+            return jsonify({"success": False, "error": "Saved internship not found or access denied."}), 404
+
+        secret_key = str(current_app.config.get("SECRET_KEY") or current_app.secret_key or "")
+        if not secret_key:
+            return jsonify({
+                "success": False,
+                "error": "Application duplicate verification is temporarily unavailable.",
+            }), 500
+
+        requested_date = str(payload.get("application_date") or "").strip() or _date.today().isoformat()
+        confirmation_token = str(
+            payload.get("duplicate_confirmation_token")
+            or payload.get("confirmation_token")
+            or ""
+        ).strip()
+
+        gate = evaluate_application_duplicate_gate(
+            student_id=student_id,
+            company_name=saved_item.get("company_name") or "",
+            role_title=saved_item.get("title") or "",
+            application_date=requested_date,
+            confirmation_token=confirmation_token or None,
+            secret_key=secret_key,
+        )
+        if gate["action"] == "reject":
+            return jsonify({
+                "success": False,
+                "error": gate["message"],
+                "message": gate["message"],
+                "code": gate.get("error_code"),
+            }), gate["status_code"]
+        if gate["action"] == "warn":
+            return jsonify(gate["payload"]), gate["status_code"]
+
+        res = convert_saved_internship_to_application(
+            student_id,
+            saved_id,
+            application_date=gate.get("canonical_date") or requested_date,
+        )
         return jsonify(res), 200
     except KeyError as e:
         return jsonify({"success": False, "error": str(e)}), 404

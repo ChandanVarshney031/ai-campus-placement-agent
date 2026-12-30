@@ -79,7 +79,12 @@ def _apply_pytest_filter_spec(spec: str) -> None:
     cat_name = parts[2] if len(parts) > 2 and parts[2] else "Warning"
     mod = parts[3] if len(parts) > 3 else ""
     lineno = int(parts[4]) if len(parts) > 4 and parts[4] else 0
-    category = DeprecationWarning if cat_name == "DeprecationWarning" else Warning
+    if cat_name == "DeprecationWarning":
+        category = DeprecationWarning
+    elif cat_name == "ResourceWarning":
+        category = ResourceWarning
+    else:
+        category = Warning
     warnings.filterwarnings(action, message=msg, category=category, module=mod, lineno=lineno)
 
 
@@ -90,11 +95,12 @@ class TestDeprecationWarningPolicy2313(unittest.TestCase):
         data = tomllib.loads(raw_text)
 
         filters = data["tool"]["pytest"]["ini_options"]["filterwarnings"]
-        self.assertGreaterEqual(len(filters), 5)
-        self.assertEqual(filters[0], "error::DeprecationWarning")
+        dep_filters = [e for e in filters if "::DeprecationWarning" in e]
+        self.assertGreaterEqual(len(dep_filters), 5)
+        self.assertEqual(dep_filters[0], "error::DeprecationWarning")
 
         lines = raw_text.splitlines()
-        for entry in filters[1:]:
+        for entry in dep_filters[1:]:
             self.assertTrue(
                 entry.startswith("ignore::DeprecationWarning:"),
                 f"Expected explicit per-package DeprecationWarning ignore, got: {entry!r}",

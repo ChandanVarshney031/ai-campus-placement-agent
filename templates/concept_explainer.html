@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Level Concept Explainer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Multi-Level Concept Explainer</h1>
+      <div class="subtitle">Generate ELI5, Undergrad/Interview-Ready, or Deep-Dive explanations with analogies and save them per concept.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Explain a Concept</h2>
+        <input id="c-name" placeholder="Concept (e.g., Consistent Hashing, CAP Theorem)" />
+        <select id="c-level">
+          {% for lvl in levels %}
+          <option value="{{ lvl }}">{{ lvl | upper }}</option>
+          {% endfor %}
+        </select>
+        <button onclick="generateExp()">Generate & Save Explanation</button>
+      </div>
+
+      <div class="card">
+        <h2>Saved Explanations</h2>
+        {% for s in saved %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ s.concept }}</strong>
+            <span class="badge">{{ s.level | upper }}</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">{{ s.explanation }}</div>
+          <div class="muted" style="margin-top:4px;"><em>Analogy:</em> {{ s.analogy }}</div>
+        </div>
+        {% else %}
+        <div class="muted">No saved explanations yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function generateExp() {
+      const res = await fetch('/api/concept-explainer/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          concept: document.getElementById('c-name').value,
+          level: document.getElementById('c-level').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

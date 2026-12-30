@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
+  <title>Company Information Reports – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  {% include "_theme_head.html" %}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/company_reports.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3" aria-label="Admin navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/">
+        <i class="fa-solid fa-shield-halved text-warning me-2" aria-hidden="true"></i>Admin &bull; Company Information Reports
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="/admin/company-suggestions" class="btn btn-outline-light btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-list-check me-1" aria-hidden="true"></i> Suggestions Queue
+        </a>
+        <a href="/admin/companies/versions" class="btn btn-outline-info btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-code-branch me-1" aria-hidden="true"></i> Guide Versions
+        </a>
+        <a href="/companies" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-building me-1" aria-hidden="true"></i> Public Directory
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div id="adminReportsAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            Private Maintainer Review Queue
+          </span>
+          <h1 class="h3 fw-bold mb-1">Company Information Reports</h1>
+          <p class="text-secondary small mb-0">
+            Review student-reported inaccuracies before updating public guides. Reports are never published or applied automatically; use
+            <a href="/admin/companies/versions">Guide Versions</a> to make verified edits.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md">
+        <div class="company-report-stat-card shadow-sm">
+          <small class="text-muted fw-semibold text-uppercase d-block">Total</small>
+          <span class="h4 fw-bold mb-0" id="stat-total">{{ stats.total }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md">
+        <div class="company-report-stat-card shadow-sm">
+          <small class="text-muted fw-semibold text-uppercase d-block">Pending</small>
+          <span class="h4 fw-bold text-warning-emphasis mb-0" id="stat-pending">{{ stats.pending }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md">
+        <div class="company-report-stat-card shadow-sm">
+          <small class="text-muted fw-semibold text-uppercase d-block">Under Review</small>
+          <span class="h4 fw-bold text-info mb-0" id="stat-under-review">{{ stats.under_review }}</span>
+        </div>
+      </div>
+      <div class="col-6 col-md">
+        <div class="company-report-stat-card shadow-sm">
+          <small class="text-muted fw-semibold text-uppercase d-block">Resolved</small>
+          <span class="h4 fw-bold text-success mb-0" id="stat-resolved">{{ stats.resolved }}</span>
+        </div>
+      </div>
+      <div class="col-12 col-md">
+        <div class="company-report-stat-card shadow-sm">
+          <small class="text-muted fw-semibold text-uppercase d-block">Dismissed</small>
+          <span class="h4 fw-bold text-secondary mb-0" id="stat-dismissed">{{ stats.dismissed }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+      <form id="companyReportsFilterForm" class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label for="filterReportStatus" class="form-label small fw-semibold mb-1">Status</label>
+          <select id="filterReportStatus" name="status" class="form-select form-select-sm">
+            <option value="all" {% if current_status == 'all' %}selected{% endif %}>All Reports</option>
+            {% for slug, label in statuses.items() %}
+            <option value="{{ slug }}" {% if current_status == slug %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="filterReportCategory" class="form-label small fw-semibold mb-1">Category</label>
+          <select id="filterReportCategory" name="category" class="form-select form-select-sm">
+            <option value="all" {% if current_category == 'all' %}selected{% endif %}>All Categories</option>
+            {% for slug, label in categories.items() %}
+            <option value="{{ slug }}" {% if current_category == slug %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="filterReportCompany" class="form-label small fw-semibold mb-1">Company</label>
+          <input type="text" id="filterReportCompany" name="company" class="form-control form-control-sm" placeholder="Filter by company..." value="{{ current_company }}">
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill">Apply</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Reports Table -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 company-report-table">
+          <thead class="table-light">
+            <tr>
+              <th>Company</th>
+              <th>Issue Category</th>
+              <th>Explanation</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="companyReportsTableBody">
+            {% if reports %}
+              {% for report in reports %}
+              <tr data-report-id="{{ report.id }}">
+                <td class="fw-semibold">{{ report.company_name }}</td>
+                <td>{{ report.issue_category_label }}</td>
+                <td class="company-report-explanation-cell text-muted">{{ report.explanation or 'No additional explanation provided.' }}</td>
+                <td class="text-nowrap">{{ report.created_at[:10] }}</td>
+                <td>
+                  <span class="badge rounded-pill {% if report.status == 'pending' %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% elif report.status == 'under_review' %}bg-info-subtle text-info border border-info-subtle{% elif report.status == 'resolved' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %}">
+                    {{ report.status_label }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-review-report-id="{{ report.id }}">
+                    Review
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="6" class="text-center text-muted py-4">No company reports match the current filters.</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Report Detail & Review Modal -->
+  <div class="modal fade company-report-modal" id="adminReportDetailModal" tabindex="-1" aria-labelledby="adminReportDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content shadow">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <h5 class="modal-title fw-bold mb-0" id="adminReportDetailModalLabel">Review Report</h5>
+            <span class="badge rounded-pill" id="detailStatusBadge">—</span>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="adminReportDetailError" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+          <div class="row g-3 small mb-3">
+            <div class="col-md-6">
+              <span class="text-muted d-block">Company</span>
+              <strong id="detailCompanyName">—</strong>
+            </div>
+            <div class="col-md-6">
+              <span class="text-muted d-block">Issue Category</span>
+              <strong id="detailCategory">—</strong>
+            </div>
+            <div class="col-md-4">
+              <span class="text-muted d-block">Submitted By</span>
+              <span id="detailStudentId">—</span>
+            </div>
+            <div class="col-md-4">
+              <span class="text-muted d-block">Submitted At</span>
+              <span id="detailSubmittedAt">—</span>
+            </div>
+            <div class="col-md-4">
+              <span class="text-muted d-block">Last Reviewed</span>
+              <span id="detailReviewedMeta">—</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <span class="small text-muted d-block mb-1">Student Explanation</span>
+            <p class="p-3 border rounded-3 bg-light small mb-0" id="detailExplanation">—</p>
+          </div>
+
+          <div class="mb-3">
+            <span class="small text-muted d-block mb-1">Reference URL (unverified external source)</span>
+            <div class="small" id="detailReferenceUrl">None provided</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="adminReportNotesInput" class="form-label small fw-semibold">Internal Maintainer Notes (private)</label>
+            <textarea id="adminReportNotesInput" class="form-control form-control-sm" rows="3" maxlength="2000" placeholder="Record verification findings or next steps (never visible to students)..."></textarea>
+            <div class="mt-2 d-flex justify-content-end">
+              <button type="button" id="btnSaveReportNotes" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Save Notes</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <span class="small text-muted d-block mb-2">Update Status (does not edit public company profile)</span>
+            <div class="d-flex flex-wrap gap-2" id="adminReportStatusActions"></div>
+          </div>
+
+          <div>
+            <span class="small text-muted d-block mb-1">Status History</span>
+            <ul class="list-group list-group-flush" id="adminReportHistoryList"></ul>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/admin_company_reports.js') }}"></script>
+</body>
+</html>

@@ -16,6 +16,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   {% include "_brand_head.html" %}
 </head>
@@ -193,6 +194,70 @@
   </div>
 
   <div id="trackerAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+  {% if duplicate_warning %}
+  <section class="alert alert-warning border-warning-subtle rounded-3 shadow-sm mb-4" id="serverDuplicateWarning"
+    role="alert" aria-labelledby="serverDuplicateWarningHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h2 class="h6 fw-bold mb-0" id="serverDuplicateWarningHeading">Possible Duplicate Application Found</h2>
+      <span class="badge {{ 'bg-danger-subtle text-danger border border-danger-subtle' if duplicate_warning.match_level == 'high' else 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}">
+        {{ 'High Confidence' if duplicate_warning.match_level == 'high' else 'Possible Duplicate' }}
+      </span>
+    </div>
+    <p class="small mb-2">{{ duplicate_warning.message }}</p>
+    {% if duplicate_warning.date_comparison_note %}
+    <p class="small text-muted mb-2">{{ duplicate_warning.date_comparison_note }}</p>
+    {% endif %}
+    <div class="dup-warning-comparison mb-3">
+      <div class="dup-warning-card">
+        <div class="dup-warning-card-title">Existing Application</div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'company' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Company</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.existing_application.company }}</span>
+        </div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'role' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Role</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.existing_application.role }}</span>
+        </div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'application_date' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Application Date</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.existing_application.application_date or 'Not specified' }}</span>
+        </div>
+        <div class="dup-warning-field">
+          <span class="dup-warning-field-label">Status</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.existing_application.status }}</span>
+        </div>
+      </div>
+      <div class="dup-warning-card">
+        <div class="dup-warning-card-title">New Application</div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'company' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Company</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.new_application.company }}</span>
+        </div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'role' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Role</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.new_application.role }}</span>
+        </div>
+        <div class="dup-warning-field {{ 'dup-warning-field-matched' if 'application_date' in duplicate_warning.matched_fields }}">
+          <span class="dup-warning-field-label">Application Date</span>
+          <span class="dup-warning-field-value">{{ duplicate_warning.new_application.application_date or 'Not specified' }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      <a href="/applications" class="btn btn-outline-secondary btn-sm rounded-pill px-4">Cancel</a>
+      {% if pending_application %}
+      <form method="POST" action="/applications" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="duplicate_confirmation_token" value="{{ duplicate_warning.confirmation_token }}">
+        {% for field_key, field_val in pending_application.items() %}
+        <input type="hidden" name="{{ field_key }}" value="{{ field_val }}">
+        {% endfor %}
+        <button type="submit" class="btn btn-warning btn-sm rounded-pill px-4 fw-semibold">Continue Anyway</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
   {% include "_schedule_conflicts_banner.html" %}
 
   <!-- Add Application Form -->
@@ -596,6 +661,9 @@
       })();
     </script>
   </section>
+  {% with svf_activity_type='application_workflow', svf_activity_id='applications-hub', svf_heading='Was this application workflow helpful?' %}
+    {% include "components/feedback_widget.html" %}
+  {% endwith %}
 </main>
 
 <!-- Import Applications Modal -->
@@ -2088,6 +2156,7 @@
       </div>
     </div>
   </section>
+  <script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 
 </html>

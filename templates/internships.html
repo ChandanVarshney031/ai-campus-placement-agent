@@ -44,6 +44,9 @@
         {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/internship-match" class="btn btn-primary btn-sm rounded-pill px-3" id="linkSkillMatchNav">
+          <i class="fa-solid fa-scale-balanced me-1"></i> Skill Match &amp; Compare
+        </a>
         <a href="/internship-stipend" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="linkStipendGuideNav">
           <i class="fa-solid fa-calculator me-1"></i> Stipend &amp; Cost Calculator
         </a>
@@ -401,17 +404,23 @@
                 </div>
               </div>
 
-              <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+              <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span class="small text-muted"><i class="fa-regular fa-calendar-check me-1"></i>{{ opp.posted_date }}</span>
-                <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer"
-                   class="btn btn-sm btn-outline-primary rounded-pill px-3 apply-job-btn"
-                   data-job-id="{{ opp.id or loop.index }}"
-                   data-company="{{ opp.company }}"
-                   data-role="{{ opp.title }}"
-                   data-location="{{ opp.location }}"
-                   data-url="{{ opp.apply_url }}">
-                  Apply Online <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
-                </a>
+                <div class="d-flex flex-wrap gap-2">
+                  <a href="/internship-match/{{ opp.id }}?skills={{ skills_str|urlencode }}"
+                     class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                    View Skill Match
+                  </a>
+                  <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer"
+                     class="btn btn-sm btn-outline-primary rounded-pill px-3 apply-job-btn"
+                     data-job-id="{{ opp.id or loop.index }}"
+                     data-company="{{ opp.company }}"
+                     data-role="{{ opp.title }}"
+                     data-location="{{ opp.location }}"
+                     data-url="{{ opp.apply_url }}">
+                    Apply Online <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                  </a>
+                </div>
               </div>
             </div>
           </div>

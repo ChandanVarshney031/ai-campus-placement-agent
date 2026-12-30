@@ -16,6 +16,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/company_reports.css') }}" rel="stylesheet">
   {% include "_brand_head.html" %}
 </head>
 <body class="bg-light">
@@ -690,6 +691,15 @@
                 <a href="/companies/suggest?type=update&company_id={{ company.id }}&company_name={{ company.company_name }}" class="btn btn-outline-warning rounded-3" title="Suggest improvements or update rounds">
                   <i class="fa-solid fa-pen-to-square me-1"></i> Suggest Update
                 </a>
+                <button
+                  type="button"
+                  class="btn btn-outline-danger rounded-3"
+                  data-report-company-btn
+                  data-company-id="{{ company.id }}"
+                  data-company-name="{{ company.company_name }}"
+                >
+                  <i class="fa-solid fa-flag me-1"></i> Report Incorrect Information
+                </button>
                 {% if company.careers_url or company.website_url %}
                 <a href="{{ (company.careers_url or company.website_url)|safe_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary rounded-3">
                   <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Official Careers
@@ -775,6 +785,7 @@
     });
   });
   </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/company_reports.js') }}"></script>
   <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 </html>

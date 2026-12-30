@@ -151,12 +151,36 @@ def get_distraction_analytics(user_id: str) -> Dict[str, Any]:
     else:
         correlation_insight = f"Short distractions (<15m) kept your average focus score at {avg_focus}/10."
 
+    # Time-of-day pattern detection & blocker recommendations
+    time_buckets: Dict[str, int] = {"morning": 0, "afternoon": 0, "evening": 0, "late_night": 0}
+    for r in rows:
+        try:
+            hr = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).hour
+        except ValueError:
+            hr = 14
+        if 5 <= hr < 12:
+            time_buckets["morning"] += 1
+        elif 12 <= hr < 17:
+            time_buckets["afternoon"] += 1
+        elif 17 <= hr < 22:
+            time_buckets["evening"] += 1
+        else:
+            time_buckets["late_night"] += 1
+
+    peak_window = max(time_buckets, key=lambda k: time_buckets[k])
+    blocker_recommendations = [
+        "Use a browser site-blocker (e.g., LeechBlock / StayFocusd) during your peak distraction window.",
+        f"Peak distraction window detected: {peak_window.replace('_', ' ').title()} — schedule lighter or shorter blocks then.",
+    ]
+
     return {
         "total_logs": len(rows),
         "total_minutes_lost": total_minutes,
         "avg_focus_score": avg_focus,
         "top_triggers": top_triggers,
         "recommendations": recommendations,
+        "peak_distraction_window": peak_window,
+        "blocker_recommendations": blocker_recommendations,
         "correlation_insight": correlation_insight,
         "logs": [dict(r) for r in rows[:20]],
     }

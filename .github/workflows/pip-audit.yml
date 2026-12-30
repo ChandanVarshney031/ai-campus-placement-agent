@@ -1,0 +1,129 @@
+name: Scheduled Python Pip Audit
+
+on:
+  schedule:
+    # Run weekly on Mondays at 05:00 UTC against pinned requirements-lock.txt
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      open_issue:
+        description: "Open or update a single tracking issue for findings with a fix version"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-pip-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pip-audit:
+    name: Audit Pinned Requirements (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      has_fixable: ${{ steps.audit.outputs.has_fixable }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements.txt
+
+      - name: Install pip-audit and PyYAML
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit pyyaml
+
+      - name: Run pip-audit against pinned requirements-lock.txt
+        id: audit
+        continue-on-error: true
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/pip_audit_report.py \
+            --requirements requirements-lock.txt \
+            --ignore-file .pip-audit-ignore.yml \
+            --report-out pip-audit-report.json \
+            --issue-out pip-audit-issue.json \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload pip-audit JSON and tracking issue payload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pip-audit-report
+          path: |
+            pip-audit-report.json
+            pip-audit-issue.json
+          retention-days: 30
+
+      - name: Fail job if unhandled vulnerabilities or expired ignores remain
+        if: steps.audit.outcome != 'success'
+        run: |
+          echo "::error::Scheduled pip-audit reported unhandled vulnerabilities or expired exemptions in .pip-audit-ignore.yml."
+          exit 1
+
+  open-tracking-issue:
+    name: Open or Update Tracking Issue (Optional)
+    needs: [pip-audit]
+    if: always() && needs.pip-audit.outputs.has_fixable == 'true' && (vars.PIP_AUDIT_OPEN_ISSUE == 'true' || inputs.open_issue == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Generate tracking issue body from latest report or run metadata
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const marker = "<!-- pip-audit-tracker:3396 -->";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const title = "security(deps): fixable pip-audit vulnerabilities in pinned requirements";
+            const body = [
+              marker,
+              `The scheduled \`pip-audit\` scan detected vulnerabilities with available fix versions in \`requirements-lock.txt\`.`,
+              "",
+              `- **Workflow Run & Report Artifact:** ${runUrl}`,
+              "- **Action:** Review the Findings With a Fix Version table in the workflow job summary, upgrade pins in `requirements.txt` / `requirements-lock.txt`, or add a time-bound exception (`reason` + `expiry`) to `.pip-audit-ignore.yml`.",
+            ].join("\n");
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 50,
+            });
+            const existing = issues.find((iss) => !iss.pull_request && iss.body && iss.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                title,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ["security", "dependencies"],
+              });
+            }
