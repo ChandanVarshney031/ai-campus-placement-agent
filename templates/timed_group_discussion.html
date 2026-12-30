@@ -52,7 +52,7 @@
 
         <div class="d-flex justify-content-between align-items-center">
           <span class="text-muted small"><i class="bi bi-clock me-1"></i>Advance when you finish or let the timer guide you.</span>
-          <button type="button" class="btn btn-primary px-4" id="btnNextPhase" onclick="advancePhase()">
+          <button type="button" class="btn btn-primary px-4" id="btnNextPhase">
             Submit & Next Phase &rarr;
           </button>
         </div>
@@ -133,7 +133,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let remainingSeconds = {{ session.remaining_seconds }};
 const currentPhase = '{{ session.current_phase }}';
 const sessionId = {{ session.id }};
@@ -173,5 +173,7 @@ async function advancePhase() {
     alert('Server error.');
   }
 }
+
+document.getElementById('btnNextPhase')?.addEventListener('click', advancePhase);
 </script>
 {% endblock %}

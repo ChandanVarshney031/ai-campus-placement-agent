@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distraction-Log Analyzer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Distraction-Log Analyzer & Countermeasures</h1>
+        <div class="subtitle">Low-friction distraction logging, focus-score correlation, and targeted countermeasures.</div>
+      </div>
+      <div>
+        <span class="badge">Avg Focus: {{ analytics.avg_focus_score }}/10 · Lost: {{ analytics.total_minutes_lost }}m</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Quick Distraction Logger</h2>
+        <label>Trigger Category</label>
+        <select id="d-cat">
+          {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+        <label>Minutes Lost</label>
+        <input id="d-min" type="number" min="1" max="180" value="10" />
+        <label>Session Focus Score (1-10)</label>
+        <input id="d-focus" type="number" min="1" max="10" value="7" />
+        <label>Optional Note</label>
+        <input id="d-note" placeholder="e.g., Checked notifications mid-problem" />
+        <button onclick="logDistraction()">Log Distraction</button>
+      </div>
+
+      <div class="card">
+        <h2>Focus Correlation & Countermeasures</h2>
+        <div class="item">
+          <strong>Focus-Score Correlation</strong>
+          <div class="muted">{{ analytics.correlation_insight }}</div>
+        </div>
+        {% for rec in analytics.recommendations %}
+        <div class="item">
+          <strong>{{ rec.category }} ({{ rec.minutes_lost }}m lost)</strong>
+          <div class="muted">{{ rec.countermeasure }}</div>
+        </div>
+        {% else %}
+        <div class="muted">Log a distraction to receive tailored countermeasures.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function logDistraction() {
+      const res = await fetch('/api/distractions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          category: document.getElementById('d-cat').value,
+          minutes_lost: parseInt(document.getElementById('d-min').value, 10),
+          focus_score: parseInt(document.getElementById('d-focus').value, 10),
+          note: document.getElementById('d-note').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

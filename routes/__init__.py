@@ -34,6 +34,7 @@ from flask import (
 )
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.csrf import csrf, CSRFError
+from utils.safe_temp_upload import UnsafeUploadPathError
 from utils.logger_config import (
     configure_logging,
     set_current_request_id,
@@ -53,7 +54,6 @@ from utils.i18n import (
     DEFAULT_LOCALE,
     LOCALE_NAMES,
 )
-from utils.api_versioning import register_api_versioning
 from utils.response_optimizer import (
     apply_cache_headers,
     compress_response,
@@ -249,6 +249,16 @@ def create_app(config_override=None) -> Flask:
         logger.critical(startup_err)
         raise RuntimeError(startup_err) from exc
 
+    # Optional startup SQLite schema drift check (#3412)
+    if app.config.get("ENABLE_SCHEMA_DRIFT_CHECK", getattr(config, "ENABLE_SCHEMA_DRIFT_CHECK", False)):
+        from utils.schema_drift import run_startup_schema_drift_check
+
+        app.config["SCHEMA_DRIFT_STARTUP_CHECK"] = run_startup_schema_drift_check(
+            db_target,
+            migrations_dir=migrations_dir,
+            target_logger=app.logger,
+        )
+
     # Log effective feature flag states at startup (#1808)
     try:
         from utils.feature_flags import log_feature_flags_startup_status
@@ -308,18 +318,15 @@ def create_app(config_override=None) -> Flask:
         allowed, reason = validate_request_host(request)
         if not allowed:
             logger.warning("Rejected request due to host validation: %s", reason)
-            is_json_request = (
-                request.path.startswith("/api/")
-                or request.is_json
-                or "application/json" in request.headers.get("Accept", "")
-                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-            )
-            if is_json_request:
-                return jsonify({
-                    "status": "error",
-                    "error": "invalid_host",
-                    "message": "Invalid or disallowed Host header.",
-                }), 400
+            if is_json_error_request(request):
+                from flask import g
+                return make_json_error_response(
+                    code="invalid_host",
+                    message="Invalid or disallowed Host header.",
+                    status_code=400,
+                    error_label="invalid_host",
+                    request_id=getattr(g, "request_id", None),
+                )
             return make_response("Invalid or disallowed Host header.", 400)
         return None
 
@@ -356,18 +363,15 @@ def create_app(config_override=None) -> Flask:
 
         if is_write_request_blocked(request.method, request.path, flask_session):
             msg = "Write action blocked: Read-Only Support View mode is active. End the support session before making changes."
-            is_json_request = (
-                request.path.startswith("/api/")
-                or request.is_json
-                or "application/json" in request.headers.get("Accept", "")
-                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-            )
-            if is_json_request:
-                return jsonify({
-                    "success": False,
-                    "error": "read_only_support_view",
-                    "message": msg,
-                }), 403
+            if is_json_error_request(request):
+                from flask import g
+                return make_json_error_response(
+                    code="read_only_support_view",
+                    message=msg,
+                    status_code=403,
+                    error_label="read_only_support_view",
+                    request_id=getattr(g, "request_id", None),
+                )
             return make_response(msg, 403)
         return None
 
@@ -518,6 +522,8 @@ def create_app(config_override=None) -> Flask:
             "calm_reset_view",
             "answer_shortener_page",
             "api_shorten_portal_answer",
+            "tools_directory_page",
+            "api_tools_directory",
         }
 
         user_id = flask_session.get("user_id")
@@ -529,19 +535,16 @@ def create_app(config_override=None) -> Flask:
             if user_record and user_record.get("is_active") is not None and not bool(user_record.get("is_active", 1)):
                 logger.info("Rejected request for deactivated user_id=%s", user_id)
                 flask_session.clear()
-                is_json_request = (
-                    request.path.startswith("/api/")
-                    or request.is_json
-                    or "application/json" in request.headers.get("Accept", "")
-                    or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-                )
-                if is_json_request:
-                    resp = jsonify({
-                        "status": "error",
-                        "error": "account_deactivated",
-                        "message": "Your account has been deactivated. Please contact an administrator."
-                    })
-                    resp.status_code = 403
+                if is_json_error_request(request):
+                    from flask import g
+                    resp = make_json_error_response(
+                        code="account_deactivated",
+                        message="Your account has been deactivated. Please contact an administrator.",
+                        status_code=403,
+                        error_label="account_deactivated",
+                        request_id=getattr(g, "request_id", None),
+                        extra={"status": "error"},
+                    )
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                     return resp
                 flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
@@ -556,19 +559,16 @@ def create_app(config_override=None) -> Flask:
                 if not active_auth_session:
                     logger.info("Rejected revoked or invalid authenticated session for user_id=%s", user_id)
                     flask_session.clear()
-                    is_json_request = (
-                        request.path.startswith("/api/")
-                        or request.is_json
-                        or "application/json" in request.headers.get("Accept", "")
-                        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-                    )
-                    if is_json_request:
-                        resp = jsonify({
-                            "status": "error",
-                            "error": "session_revoked",
-                            "message": "This session is no longer active. Please sign in again."
-                        })
-                        resp.status_code = 401
+                    if is_json_error_request(request):
+                        from flask import g
+                        resp = make_json_error_response(
+                            code="session_revoked",
+                            message="This session is no longer active. Please sign in again.",
+                            status_code=401,
+                            error_label="session_revoked",
+                            request_id=getattr(g, "request_id", None),
+                            extra={"status": "error"},
+                        )
                         resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                         return resp
                     flash("This session is no longer active. Please sign in again.", "warning")
@@ -605,20 +605,16 @@ def create_app(config_override=None) -> Flask:
                 )
                 flask_session.clear()
 
-                is_json_request = (
-                    request.path.startswith("/api/")
-                    or request.is_json
-                    or "application/json" in request.headers.get("Accept", "")
-                    or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-                )
-
-                if is_json_request:
-                    resp = jsonify({
-                        "status": "error",
-                        "error": "session_expired",
-                        "message": "Your session has expired due to inactivity. Please log in again."
-                    })
-                    resp.status_code = 401
+                if is_json_error_request(request):
+                    from flask import g
+                    resp = make_json_error_response(
+                        code="session_expired",
+                        message="Your session has expired due to inactivity. Please log in again.",
+                        status_code=401,
+                        error_label="session_expired",
+                        request_id=getattr(g, "request_id", None),
+                        extra={"status": "error"},
+                    )
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
                     resp.headers["Pragma"] = "no-cache"
@@ -653,20 +649,16 @@ def create_app(config_override=None) -> Flask:
                 flask_session["last_activity"] = now
                 return None
 
-            is_json_request = (
-                request.path.startswith("/api/")
-                or request.is_json
-                or "application/json" in request.headers.get("Accept", "")
-                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-            )
-            if is_json_request:
-                resp = jsonify({
-                    "status": "error",
-                    "error": "unauthorized",
-                    "message": "Authentication required."
-                })
-                resp.status_code = 401
-                return resp
+            if is_json_error_request(request):
+                from flask import g
+                return make_json_error_response(
+                    code="unauthorized",
+                    message="Authentication required.",
+                    status_code=401,
+                    error_label="unauthorized",
+                    request_id=getattr(g, "request_id", None),
+                    extra={"status": "error"},
+                )
 
             raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
             next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
@@ -692,14 +684,16 @@ def create_app(config_override=None) -> Flask:
 
         if is_user_read_only(active_user_id, db_path=current_app.config.get("DATABASE_PATH")):
             msg = "This alumni account is read-only following batch rollover. Historical records remain viewable and exportable."
-            is_json_request = (
-                request.path.startswith("/api/")
-                or request.is_json
-                or "application/json" in request.headers.get("Accept", "")
-                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-            )
-            if is_json_request:
-                return jsonify({"status": "error", "error": "alumni_read_only", "message": msg}), 403
+            if is_json_error_request(request):
+                from flask import g
+                return make_json_error_response(
+                    code="alumni_read_only",
+                    message=msg,
+                    status_code=403,
+                    error_label="alumni_read_only",
+                    request_id=getattr(g, "request_id", None),
+                    extra={"status": "error"},
+                )
             flash(msg, "warning")
             return make_response(msg, 403)
         return None
@@ -724,18 +718,16 @@ def create_app(config_override=None) -> Flask:
             return None
 
         msg = "Graduated alumni accounts are read-only. You can still view and export historical records."
-        is_json_request = (
-            request.path.startswith("/api/")
-            or request.is_json
-            or "application/json" in request.headers.get("Accept", "")
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json_request:
-            return jsonify({
-                "status": "error",
-                "error": "alumni_read_only",
-                "message": msg,
-            }), 403
+        if is_json_error_request(request):
+            from flask import g
+            return make_json_error_response(
+                code="alumni_read_only",
+                message=msg,
+                status_code=403,
+                error_label="alumni_read_only",
+                request_id=getattr(g, "request_id", None),
+                extra={"status": "error"},
+            )
         flash(msg, "warning")
         return redirect(get_safe_redirect_target(request.referrer, fallback_url="/"))
 
@@ -1036,9 +1028,10 @@ def create_app(config_override=None) -> Flask:
 
     @app.before_request
     def assign_request_id():
-        """Assign or extract an X-Request-ID for distributed tracing and structured correlation (#301, #1501)."""
+        """Assign X-Request-ID and per-request CSP nonce for tracing and script policy (#301, #1501, #3409)."""
         import re
         from flask import g
+        from utils.csp_nonce import generate_csp_nonce
         from utils.logger import bind_log_context
 
         raw_req_id = request.headers.get("X-Request-ID") or ""
@@ -1046,9 +1039,17 @@ def create_app(config_override=None) -> Flask:
         if not req_id:
             req_id = str(uuid.uuid4())
         g.request_id = req_id
+        g.csp_nonce = generate_csp_nonce()
         set_current_request_id(req_id)
         sess_id = flask_session.get("user_id") or flask_session.get("_id") or "-"
         bind_log_context(request_id=req_id, session_id=str(sess_id))
+
+    @app.context_processor
+    def inject_csp_nonce():
+        """Expose per-request CSP nonce helper to all Jinja templates (#3409)."""
+        from utils.csp_nonce import get_csp_nonce
+
+        return {"csp_nonce": get_csp_nonce}
 
 
     @app.before_request
@@ -1080,28 +1081,36 @@ def create_app(config_override=None) -> Flask:
         return response
 
 
+    @app.errorhandler(UnsafeUploadPathError)
+    def handle_unsafe_path_error(error):
+        """Reject invalid/traversal file identifiers or paths cleanly with HTTP 400 (#3406)."""
+        logger.warning("Blocked unsafe path request on %s: %s", request.path, error)
+        return jsonify({
+            "success": False,
+            "error": str(error),
+        }), 400
+
     @app.errorhandler(CSRFError)
     def handle_csrf_error(error):
         """
         Renders a clear user-friendly error page or JSON response when CSRF token
         validation fails (#300).
         """
+        from flask import g
+
+        req_id = getattr(g, "request_id", None)
         reason = getattr(error, "description", "CSRF token missing or invalid.")
         logger.warning(f"CSRF protection validation failed for {request.method} {request.path}: {reason}")
 
-        is_json = (
-            request.is_json
-            or request.path.startswith("/api/")
-            or request.headers.get("Accept") == "application/json"
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json:
-            return jsonify({
-                "success": False,
-                "error": "CSRF validation failed",
-                "message": "Your security token was missing or has expired. Please refresh the page and try again.",
-                "details": str(reason),
-            }), 400
+        if is_json_error_request(request):
+            return make_json_error_response(
+                code="csrf_error",
+                message="Your security token was missing or has expired. Please refresh the page and try again.",
+                status_code=400,
+                error_label="CSRF validation failed",
+                request_id=req_id,
+                extra={"details": str(reason)},
+            )
 
         return render_template("csrf_error.html", error_message=reason), 400
 
@@ -1149,20 +1158,15 @@ def create_app(config_override=None) -> Flask:
         """
         from flask import g
         req_id = getattr(g, "request_id", None)
-        is_json = (
-            request.is_json
-            or request.path.startswith("/api/")
-            or request.headers.get("Accept") == "application/json"
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json:
-            return jsonify({
-                "success": False,
-                "error": "Not Found",
-                "message": "The requested resource could not be found.",
-                "path": request.path,
-                "request_id": req_id,
-            }), 404
+        if is_json_error_request(request):
+            return make_json_error_response(
+                code="not_found",
+                message="The requested resource could not be found.",
+                status_code=404,
+                error_label="Not Found",
+                request_id=req_id,
+                extra={"path": request.path},
+            )
 
         return render_template(
             "404.html",
@@ -1181,20 +1185,15 @@ def create_app(config_override=None) -> Flask:
         from flask import g
         req_id = getattr(g, "request_id", None)
         description = getattr(error, "description", None) or "You do not have permission to access this page or resource."
-        is_json = (
-            request.is_json
-            or request.path.startswith("/api/")
-            or request.headers.get("Accept") == "application/json"
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json:
-            return jsonify({
-                "success": False,
-                "error": "Forbidden",
-                "message": description,
-                "path": request.path,
-                "request_id": req_id,
-            }), 403
+        if is_json_error_request(request):
+            return make_json_error_response(
+                code="forbidden",
+                message=description,
+                status_code=403,
+                error_label="Forbidden",
+                request_id=req_id,
+                extra={"path": request.path},
+            )
 
         return render_template(
             "403.html",
@@ -1220,27 +1219,24 @@ def create_app(config_override=None) -> Flask:
         except (ValueError, TypeError):
             retry_after_int = 60
 
-        is_json = (
-            request.is_json
-            or request.path.startswith("/api/")
-            or request.headers.get("Accept") == "application/json"
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json:
-            response = jsonify({
-                "success": False,
-                "error": "Too Many Requests",
-                "message": description,
-                "retry_after": retry_after_int,
-                "retry_after_seconds": retry_after_int,
-                "retry_after_hint": retry_hint,
-                "request_id": req_id,
-            })
-            response.status_code = 429
-            response.headers["Retry-After"] = str(retry_after_int)
-            response.headers["X-RateLimit-Remaining"] = "0"
-            response.headers["X-RateLimit-Reset"] = str(retry_after_int)
-            return response
+        if is_json_error_request(request):
+            return make_json_error_response(
+                code="rate_limit_exceeded",
+                message=description,
+                status_code=429,
+                error_label="Too Many Requests",
+                request_id=req_id,
+                extra={
+                    "retry_after": retry_after_int,
+                    "retry_after_seconds": retry_after_int,
+                    "retry_after_hint": retry_hint,
+                },
+                headers={
+                    "Retry-After": str(retry_after_int),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(retry_after_int),
+                },
+            )
 
         rendered = render_template(
             "429.html",
@@ -1283,20 +1279,15 @@ def create_app(config_override=None) -> Flask:
 
         ref_id = err_info["reference_id"]
 
-        is_json = (
-            request.is_json
-            or request.path.startswith("/api/")
-            or request.headers.get("Accept") == "application/json"
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-        )
-        if is_json:
-            return jsonify({
-                "success": False,
-                "error": "Internal Server Error",
-                "message": "An internal error occurred. Please quote the reference ID when contacting support.",
-                "reference_id": ref_id,
-                "request_id": req_id,
-            }), 500
+        if is_json_error_request(request):
+            return make_json_error_response(
+                code="internal_error",
+                message="An internal error occurred. Please quote the reference ID when contacting support.",
+                status_code=500,
+                error_label="Internal Server Error",
+                request_id=req_id,
+                reference_id=ref_id,
+            )
 
         return render_template(
             "500.html",
@@ -1316,20 +1307,33 @@ def create_app(config_override=None) -> Flask:
     @app.after_request
     def set_security_headers(response):
         """
-        Applies standard defense-in-depth security headers to every HTTP response (#1502):
-        - Content-Security-Policy (CSP) permitting local scripts and Bootstrap/CDN assets
-        - X-Content-Type-Options: nosniff
-        - X-Frame-Options: SAMEORIGIN
-        - Referrer-Policy: strict-origin-when-cross-origin
-        - Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+        Applies standard defense-in-depth security headers to every HTTP response (#1502, #3409).
         """
+        from utils.csp_nonce import get_csp_nonce
         from utils.security_headers import apply_security_headers
 
         report_only_enabled = current_app.config.get(
             "CSP_REPORT_ONLY_ENABLED",
             getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
         )
-        apply_security_headers(response, report_only_enabled=report_only_enabled)
+        enforcement_stage = current_app.config.get(
+            "CSP_ENFORCEMENT_STAGE",
+            getattr(config, "CSP_ENFORCEMENT_STAGE", "enforce"),
+        )
+        apply_security_headers(
+            response,
+            report_only_enabled=report_only_enabled,
+            nonce=get_csp_nonce(),
+            enforcement_stage=enforcement_stage,
+        )
+
+        from flask import g
+
+        response = normalize_json_error_response(
+            response,
+            req=request,
+            request_id=getattr(g, "request_id", None),
+        )
 
         # Apply caching directives and personal data protection (#857)
         is_authenticated = bool(flask_session.get("user_id"))
@@ -1489,29 +1493,83 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
+    from blueprints.coding_debrief import coding_debrief_bp
+    app.register_blueprint(coding_debrief_bp)
+    from blueprints.system_design_whiteboard import system_design_bp
+    app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.parsing_drills import parsing_drills_bp
+    app.register_blueprint(parsing_drills_bp)
+    from blueprints.devtools_lab import devtools_lab_bp
+    app.register_blueprint(devtools_lab_bp)
+    from blueprints.rest_api_trainer import rest_api_trainer_bp
+    app.register_blueprint(rest_api_trainer_bp)
+    from blueprints.oop_drills import oop_drills_bp
+    app.register_blueprint(oop_drills_bp)
+    from blueprints.oa_test_series import oa_test_series_bp
+    app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
+    from blueprints.sql_builder import sql_builder_bp
+    app.register_blueprint(sql_builder_bp)
+    from blueprints.clean_code import clean_code_bp
+    app.register_blueprint(clean_code_bp)
+    from blueprints.dsa_pattern_mastery import dsa_pattern_mastery_bp
+    app.register_blueprint(dsa_pattern_mastery_bp)
     app.register_blueprint(tracker_bp)
+    from blueprints.habit_stacking import habit_stacking_bp
+    app.register_blueprint(habit_stacking_bp)
+    from blueprints.study_ritual import study_ritual_bp
+    app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.caffeine_optimizer import caffeine_optimizer_bp
+    app.register_blueprint(caffeine_optimizer_bp)
+    from blueprints.mastery_velocity import mastery_velocity_bp
+    app.register_blueprint(mastery_velocity_bp)
+    from blueprints.burnout_risk import burnout_risk_bp
+    app.register_blueprint(burnout_risk_bp)
+    from blueprints.tpo_analytics import tpo_analytics_bp
+    app.register_blueprint(tpo_analytics_bp)
+    from blueprints.weekly_review import weekly_review_bp
+    app.register_blueprint(weekly_review_bp)
     app.register_blueprint(admin_bp)
+    from blueprints.placement_broadcast import placement_broadcast_bp
+    app.register_blueprint(placement_broadcast_bp)
+    from blueprints.student_value_feedback import student_value_feedback_bp
+    app.register_blueprint(student_value_feedback_bp)
     app.register_blueprint(api_bp)
+    from blueprints.distraction_analyzer import distraction_analyzer_bp
+    app.register_blueprint(distraction_analyzer_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    from blueprints.elevator_pitch import elevator_pitch_bp
+    app.register_blueprint(elevator_pitch_bp)
     app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)
+    from blueprints.vark_quiz import vark_quiz_bp
+    app.register_blueprint(vark_quiz_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
     app.register_blueprint(higher_studies_bp)
+    from blueprints.group_study import group_study_bp
+    app.register_blueprint(group_study_bp)
+    from blueprints.digital_footprint import digital_footprint_bp
+    app.register_blueprint(digital_footprint_bp)
     from blueprints.course_tracker import course_tracker_bp
     app.register_blueprint(course_tracker_bp)
+    from blueprints.branding_consistency import branding_consistency_bp
+    app.register_blueprint(branding_consistency_bp)
     from blueprints.phone_screening import phone_screening_bp
     app.register_blueprint(phone_screening_bp)
+    from blueprints.interview_optimizer import interview_optimizer_bp
+    app.register_blueprint(interview_optimizer_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.exam_hall_logistics import exam_hall_bp
+    app.register_blueprint(exam_hall_bp)
     from blueprints.ctc_benchmarks import ctc_benchmarks_bp
     app.register_blueprint(ctc_benchmarks_bp)
     from blueprints.recruiter_skim import recruiter_skim_bp
@@ -1606,6 +1664,12 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(intro_video_bp)
     from blueprints.ats_percentile import ats_percentile_bp
     app.register_blueprint(ats_percentile_bp)
+    from blueprints.tools_directory import tools_directory_bp
+    app.register_blueprint(tools_directory_bp)
+    from blueprints.placement_progress import placement_progress_bp
+    app.register_blueprint(placement_progress_bp)
+    from blueprints.company_reports import company_reports_bp
+    app.register_blueprint(company_reports_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
@@ -1659,8 +1723,5 @@ def create_app(config_override=None) -> Flask:
     def favicon():
         """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
         return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
-
-    # Initialize API versioning (/api/v1/...) with legacy alias support & RFC 8594 headers (#445)
-    register_api_versioning(app)
 
     return app

@@ -85,7 +85,7 @@
                 {% endif %}
               </td>
               <td>
-                <button class="btn btn-outline-danger btn-sm" onclick="deleteContact({{ c.id }})">
+                <button type="button" class="btn btn-outline-danger btn-sm js-delete-recruiter-contact" data-contact-id="{{ c.id }}">
                   <i class="bi bi-trash"></i>
                 </button>
               </td>
@@ -148,13 +148,13 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary" onclick="submitRecruiterForm()">Save Contact</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitRecruiterForm">Save Contact</button>
       </div>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function submitRecruiterForm() {
   const name = document.getElementById('rcName').value.trim();
   const company = document.getElementById('rcCompany').value.trim();
@@ -187,5 +187,11 @@ async function deleteContact(id) {
   const res = await fetch(`/api/recruiter-contacts/${id}`, { method: 'DELETE' });
   if (res.ok) location.reload();
 }
+
+document.getElementById('btnSubmitRecruiterForm')?.addEventListener('click', submitRecruiterForm);
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.js-delete-recruiter-contact');
+  if (btn) deleteContact(Number(btn.dataset.contactId));
+});
 </script>
 {% endblock %}

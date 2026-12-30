@@ -1,3 +1,4 @@
+
 # AI Prompt Catalog & Maintenance Guide
 
 Every AI feature in AI Campus Placement Agent is backed by a versioned prompt template in [`prompts/`](../prompts/) and loaded through [`utils/prompt_loader.py`](../utils/prompt_loader.py). This guide documents every prompt's purpose, version, required input fields, expected output schema, and known failure modes.
@@ -238,3 +239,115 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 - **Input Fields:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` bounded by `JOB_DESCRIPTION_MAX_CHARS`)
 - **Expected Output Schema:** Structured JSON dictionary matching the coordinator placement analysis schema, tagged with `Config.PROMPT_VERSION`.
 - **Known Failure Modes:** Non-dictionary model response raises `ValueError`; long inputs exceeding configured limits are truncated prior to prompt construction.
+
+---
+
+## Additional Documentation Standards
+
+### 1. Prompt Input and Output Contracts
+
+Every prompt entry must accurately describe the interface used by its calling code.
+
+For each prompt, document:
+
+- Required input placeholders.
+- Optional input placeholders, where applicable.
+- Expected input types and constraints.
+- Required output fields.
+- Output data types and nested structures.
+- Expected behavior when information is missing.
+- Validation and recovery behavior.
+
+The actual prompt template, calling code, and response schema are authoritative. Do not document fields that are not implemented.
+
+### 2. Prompt Security Guidelines
+
+Prompts may process resumes, job descriptions, interview answers, and other user-provided information. Treat all such content as untrusted input.
+
+Follow these practices:
+
+- Keep trusted instructions separate from user-provided content.
+- Do not allow candidate-provided content to override system instructions.
+- Use existing prompt-security utilities.
+- Never expose API keys, credentials, or internal configuration.
+- Avoid generating unsupported candidate qualifications or achievements.
+- Validate AI responses before passing them to application components.
+
+### 3. Known Failure Modes and Recovery
+
+Review prompts for these common failure conditions:
+
+| Failure condition | Recommended handling |
+|---|---|
+| Invalid JSON | Use the existing JSON repair or retry mechanism. |
+| Missing required fields | Validate the response and retry or return a controlled error. |
+| Incorrect data types | Reject the response before downstream processing. |
+| Truncated output | Apply bounded input and output handling. |
+| Empty user input | Return an appropriate validation message. |
+| Model timeout | Use existing retry or error handling. |
+| AI provider unavailable | Use an implemented fallback or report service unavailability. |
+| Unsupported candidate claims | Preserve grounding in supplied candidate information. |
+
+Document only recovery mechanisms that are actually implemented.
+
+### 4. Prompt Versioning Examples
+
+Use the following examples when deciding how to update a prompt version:
+
+| Change | Example |
+|---|---|
+| Wording clarification without behavior changes | `1.0.0` → `1.0.1` |
+| Backward-compatible optional output field | `1.0.0` → `1.1.0` |
+| Breaking required-input or output-schema change | `1.0.0` → `2.0.0` |
+
+Whenever a version changes, update the corresponding catalog entry and relevant regression tests.
+
+### 5. Prompt Change Review Checklist
+
+Before submitting a prompt-related pull request, verify:
+
+- [ ] The prompt's purpose is accurately documented.
+- [ ] All required placeholders match the implementation.
+- [ ] Optional inputs are identified.
+- [ ] The expected output schema matches the implementation.
+- [ ] Known failure modes are documented.
+- [ ] Recovery behavior is accurately described.
+- [ ] The prompt version is updated when necessary.
+- [ ] All relevant calling code has been reviewed.
+- [ ] Regression tests have been added or updated.
+- [ ] Documentation consistency tests pass.
+
+### 6. Documentation Maintenance
+
+Keep the following project resources synchronized:
+
+| Resource | Responsibility |
+|---|---|
+| `prompts/*.txt` | Reusable prompt instructions |
+| `prompts.py` | Prompt registry and rendering interface |
+| `utils/prompt_loader.py` | Template loading and placeholder handling |
+| `utils/prompt_security.py` | Prompt security protections |
+| `agents/coordinator.py` | Coordinator prompt construction |
+| `agents/coordinator_schema.py` | Coordinator response schema |
+| `docs/PROMPT_CATALOG.md` | Central prompt reference |
+| `docs/prompts.md` | Prompt architecture and maintenance guidance |
+| `tests/test_prompt_catalog_docs.py` | Catalog consistency validation |
+
+Any change affecting prompt behavior, input fields, output schemas, or versions should include corresponding documentation and test updates in the same pull request.
+
+### 7. Final Documentation Verification
+
+Run the catalog consistency test:
+
+```bash
+python -m unittest tests.test_prompt_catalog_docs -v
+```
+
+Review the final changes:
+
+```bash
+git diff --check
+git diff -- docs/PROMPT_CATALOG.md
+```
+
+The catalog should remain consistent with all registered prompt templates and their actual implementations.

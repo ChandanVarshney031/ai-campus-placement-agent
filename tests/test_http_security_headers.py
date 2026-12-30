@@ -72,10 +72,12 @@ class TestHTTPResponseSecurityHeaders(unittest.TestCase):
         self.assertIn("'self'", csp.get("base-uri", []))
 
     def test_csp_permits_bootstrap_and_local_scripts_across_templates(self):
-        directives = _parse_csp("; ".join(build_csp_directives()))
+        directives = _parse_csp("; ".join(build_csp_directives(nonce="test-csp-nonce")))
 
         self.assertIn("'self'", directives["script-src"])
-        self.assertIn("'unsafe-inline'", directives["script-src"])
+        self.assertIn("'nonce-test-csp-nonce'", directives["script-src"])
+        self.assertNotIn("'unsafe-inline'", directives["script-src"])
+        self.assertNotIn("'unsafe-eval'", directives["script-src"])
         self.assertIn(BOOTSTRAP_CDN_ORIGIN, directives["script-src"])
         self.assertIn("'self'", directives["style-src"])
         self.assertIn(BOOTSTRAP_CDN_ORIGIN, directives["style-src"])

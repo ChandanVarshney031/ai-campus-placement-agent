@@ -92,7 +92,7 @@
         <a href="/" class="btn btn-primary rounded-pill px-4 py-2">
           <i class="fa-solid fa-house me-1"></i> Return Home
         </a>
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2" onclick="window.history.back()">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2" id="btnErrorGoBack">
           <i class="fa-solid fa-arrow-left me-1"></i> Go Back
         </button>
       </div>
@@ -111,7 +111,7 @@
     </div>
   </footer>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     const toggleBtn = document.getElementById("themeToggleBtn");
     if (toggleBtn) {
       function syncToggleIcon() {
@@ -127,6 +127,7 @@
         syncToggleIcon();
       });
     }
+    document.getElementById("btnErrorGoBack")?.addEventListener("click", () => window.history.back());
 
     {% if retry_after_seconds %}
     let remainingSeconds = {{ retry_after_seconds }};

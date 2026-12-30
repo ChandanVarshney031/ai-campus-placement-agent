@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OA Test-Series Catalog</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    input {
+      width: 100%; padding: 6px 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      background: #0f172a88;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>OA Test-Series Catalog</h1>
+        <div class="subtitle">Full-length timed mocks modeled on real exam patterns, with cohort percentile estimation and section-wise weak-area reports.</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      {% for s in catalog %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>{{ s.title }}</h2>
+          <span class="badge">{{ s.company }}</span>
+        </div>
+        <div class="muted">{{ s.duration_minutes }} min · Difficulty: {{ s.difficulty }}</div>
+        <div>
+          {% for sec in s.sections %}
+          <div class="muted" style="margin-top:4px;">
+            • {{ sec.name }} ({{ sec.questions_count }} Qs, {{ sec.time_minutes }}m)
+            <input type="number" min="0" max="100" placeholder="Score % (0-100)" id="score-{{ s.series_id }}-{{ sec.id }}" style="margin-top:4px;" />
+          </div>
+          {% endfor %}
+        </div>
+        <button onclick="submitMock('{{ s.series_id }}', {{ s.sections | map(attribute='id') | list | tojson }})">Submit Timed Mock</button>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>Recent Attempts & Section-Wise Weak-Area Reports</h2>
+      {% for a in attempts %}
+      <div class="item">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>{{ a.series_id }} ({{ a.company }})</strong>
+          <span class="badge">Score: {{ a.total_score }}% · {{ a.percentile }}th Percentile</span>
+        </div>
+        {% if a.weak_areas %}
+        <div class="muted" style="margin-top:6px;">
+          Weak Areas:
+          {% for w in a.weak_areas %}
+          <div>- {{ w.section_name }} ({{ w.score }}%): {{ w.recommendation }}</div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="muted" style="margin-top:6px;">No weak areas detected (all sections ≥ 60%).</div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="muted">No mock attempts submitted yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function submitMock(seriesId, sectionIds) {
+      const section_scores = {};
+      sectionIds.forEach(sid => {
+        const val = document.getElementById(`score-${seriesId}-${sid}`).value;
+        section_scores[sid] = val ? parseFloat(val) : 0;
+      });
+      const res = await fetch(`/api/oa-test-series/${seriesId}/submit`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ section_scores })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Mock Drive Day Simulator — AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 860px;">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">
+      <i class="fa-solid fa-flag-checkered text-primary me-2" aria-hidden="true"></i>Mock Drive Day Simulator
+    </h1>
+    <p class="text-muted mb-0">
+      Full-event placement runner: Aptitude &rarr; Coding &rarr; Group Discussion &rarr; Interview.
+    </p>
+  </div>
+
+  <div class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-body p-4">
+      <form id="mockDriveForm" class="row g-3">
+        <div class="col-md-8">
+          <label for="driveCompanyName" class="form-label fw-semibold">Target Company</label>
+          <input type="text" id="driveCompanyName" class="form-control" value="Target Campus Recruiter">
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="toggleFatigueModeling">
+            <label class="form-check-label fw-semibold" for="toggleFatigueModeling">Energy / Fatigue Modeling</label>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label for="scoreAptitude" class="form-label small fw-semibold">1. Aptitude (%)</label>
+          <input type="number" id="scoreAptitude" class="form-control" min="0" max="100" value="75">
+        </div>
+        <div class="col-md-3">
+          <label for="scoreCoding" class="form-label small fw-semibold">2. Coding (%)</label>
+          <input type="number" id="scoreCoding" class="form-control" min="0" max="100" value="80">
+        </div>
+        <div class="col-md-3">
+          <label for="scoreGd" class="form-label small fw-semibold">3. GD (%)</label>
+          <input type="number" id="scoreGd" class="form-control" min="0" max="100" value="72">
+        </div>
+        <div class="col-md-3">
+          <label for="scoreInterview" class="form-label small fw-semibold">4. Interview (%)</label>
+          <input type="number" id="scoreInterview" class="form-control" min="0" max="100" value="78">
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+          <button type="submit" class="btn btn-primary rounded-pill px-4">Complete Mock Drive Day</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="mockDriveResultCard" class="card shadow-sm border-success-subtle rounded-4 d-none">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill mb-1" id="driveCertId"></span>
+          <h2 class="h5 fw-bold mb-0" id="driveOverallScore"></h2>
+        </div>
+        <a href="/notes?category=Company%20Preparation" id="compareRealDriveLink" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+          Compare vs. Real Drive Outcomes
+        </a>
+      </div>
+      <ul class="list-group list-group-flush small" id="driveSectionBreakdown"></ul>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const form = document.getElementById("mockDriveForm");
+    const resultCard = document.getElementById("mockDriveResultCard");
+    if (!form || !resultCard) return;
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        company_name: document.getElementById("driveCompanyName").value.trim(),
+        fatigue_enabled: document.getElementById("toggleFatigueModeling").checked,
+        section_scores: {
+          aptitude: Number(document.getElementById("scoreAptitude").value || 0),
+          coding: Number(document.getElementById("scoreCoding").value || 0),
+          gd: Number(document.getElementById("scoreGd").value || 0),
+          interview: Number(document.getElementById("scoreInterview").value || 0),
+        },
+      };
+      const resp = await fetch("/api/mock-drive-day/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) return;
+      resultCard.classList.remove("d-none");
+      document.getElementById("driveCertId").textContent = `Certificate ${data.certificate.certificate_id} (${data.certificate.status})`;
+      document.getElementById("driveOverallScore").textContent = `Overall Drive Score: ${data.overall_drive_score}%`;
+      document.getElementById("driveSectionBreakdown").innerHTML = data.sections
+        .map((s) => `<li class="list-group-item d-flex justify-content-between px-0"><span>${s.label}</span><strong>${s.adjusted_score}%</strong></li>`)
+        .join("");
+    });
+  })();
+</script>
+{% endblock %}

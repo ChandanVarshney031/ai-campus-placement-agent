@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Day Before One-Pager — {{ one_pager.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 820px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Day Before One-Pager: {{ one_pager.company_name }}</h1>
+      <p class="text-muted mb-0">
+        Role: <strong>{{ one_pager.target_role }}</strong> &bull; Date: <strong>{{ one_pager.interview_date }}</strong>
+      </p>
+    </div>
+    <a href="/interview/{{ analysis_id }}/day-before?format=pdf" class="btn btn-primary btn-sm rounded-pill px-3">
+      <i class="fa-solid fa-file-pdf me-1"></i>Download PDF
+    </a>
+  </div>
+
+  <div class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-header bg-light fw-bold">Fresh Warm-Up Questions (Deduped vs. Past Sessions)</div>
+    <ol class="list-group list-group-numbered list-group-flush">
+      {% for q in one_pager.warmup_questions %}
+      <li class="list-group-item">{{ q }}</li>
+      {% endfor %}
+    </ol>
+  </div>
+
+  <div class="card shadow-sm border-0 rounded-4">
+    <div class="card-header bg-light fw-bold">Day-Before Checklist</div>
+    <ul class="list-group list-group-flush">
+      {% for item in one_pager.checklist %}
+      <li class="list-group-item"><i class="fa-regular fa-square-check text-success me-2"></i>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

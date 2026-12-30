@@ -146,7 +146,7 @@
   </div>
 </div>
 
-<script type="module">
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module">
 import { writeToClipboard } from "{{ url_for('static', filename='js/modules/utils.js') }}";
 
 (function () {

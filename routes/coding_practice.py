@@ -645,6 +645,9 @@ def api_record_spaced_repetition_review(problem_id):
     """Submits a performance review score for a scheduled coding problem (#509)."""
     from utils.coding_spaced_repetition_service import CodingSpacedRepetitionService
     student_id = flask_session.get("user_id") or "default_student"
+    record = CodingSpacedRepetitionService.get_problem_record(student_id, problem_id)
+    if not record:
+        return jsonify({"status": "error", "message": f"Problem '{problem_id}' not found in your schedule."}), 404
     payload = request.get_json(silent=True) or request.form.to_dict()
     rating = payload.get("rating")
     if not rating:
@@ -676,6 +679,9 @@ def api_reset_spaced_repetition(problem_id):
     """Resets repetition level back to Day 1 interval (#509)."""
     from utils.coding_spaced_repetition_service import CodingSpacedRepetitionService
     student_id = flask_session.get("user_id") or "default_student"
+    record = CodingSpacedRepetitionService.get_problem_record(student_id, problem_id)
+    if not record:
+        return jsonify({"status": "error", "message": f"Problem '{problem_id}' not found in your schedule."}), 404
     try:
         updated = CodingSpacedRepetitionService.reset_schedule(student_id, problem_id)
         return jsonify({"status": "success", "record": updated}), 200

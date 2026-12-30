@@ -21,10 +21,18 @@ def setup_db():
 
 @pytest.fixture
 def client():
+    sentinel = object()
+    prev_bypass = app.config.get("TESTING_BYPASS_VERIFICATION", sentinel)
     app.config["TESTING"] = True
     app.config["TESTING_BYPASS_VERIFICATION"] = False
-    with app.test_client() as client:
-        yield client
+    try:
+        with app.test_client() as client:
+            yield client
+    finally:
+        if prev_bypass is sentinel:
+            app.config.pop("TESTING_BYPASS_VERIFICATION", None)
+        else:
+            app.config["TESTING_BYPASS_VERIFICATION"] = prev_bypass
 
 
 class TestEmailVerificationDatabase:

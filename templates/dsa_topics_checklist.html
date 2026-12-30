@@ -69,7 +69,7 @@
 </div>
 
 <script type="application/json" id="initialDsaChecklistData">{{ checklist_json | safe }}</script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 (function() {
   const STORAGE_KEY = "dsa_topic_checklist_v1";
   const initialData = JSON.parse(document.getElementById("initialDsaChecklistData").textContent);

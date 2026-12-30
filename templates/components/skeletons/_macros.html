@@ -1,0 +1,32 @@
+{# Reusable Jinja macros for server-rendered skeleton placeholders #}
+
+{% macro sr_status(label="Loading content...") %}
+<span class="skeleton-sr-only" role="status" aria-live="polite">{{ label }}</span>
+{% endmacro %}
+
+{% macro line(width="w-100", size="") %}
+<span class="skeleton-line {{ size }} skeleton-{{ width }} skeleton-shimmer" aria-hidden="true"></span>
+{% endmacro %}
+
+{% macro badge(large=false) %}
+<span class="skeleton-badge {% if large %}skeleton-badge-lg{% endif %} skeleton-shimmer" aria-hidden="true"></span>
+{% endmacro %}
+
+{% macro button(small=false) %}
+<span class="skeleton-button {% if small %}skeleton-button-sm{% endif %} skeleton-shimmer" aria-hidden="true"></span>
+{% endmacro %}
+
+{% macro stat_cards(count=6) %}
+{% set col_class = 'col-6 col-md-4 col-xl-2' if count >= 6 else ('col-6 col-lg-3' if count == 4 else 'col-12 col-md-4') %}
+<div class="row g-3" aria-hidden="true">
+  {% for _ in range(count) %}
+  <div class="{{ col_class }}">
+    <div class="skeleton-stat-card">
+      <span class="skeleton-line skeleton-line-sm skeleton-w-50 skeleton-shimmer" aria-hidden="true"></span>
+      <span class="skeleton-block skeleton-stat-value skeleton-shimmer" aria-hidden="true"></span>
+      <span class="skeleton-line skeleton-line-sm skeleton-w-70 skeleton-shimmer" aria-hidden="true"></span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}

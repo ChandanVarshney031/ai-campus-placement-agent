@@ -253,13 +253,20 @@ def process_in_temp_dir(
     processor: Callable[[Path], T],
 ) -> T:
     """
-    Write ``file_bytes`` into an isolated temporary directory, run ``processor(path)``,
+    Write ``file_bytes`` into an isolated temporary directory using a generated
+    identifier verified to stay inside the temp directory, run ``processor(path)``,
     and always delete the temporary directory afterwards.
     """
+    from utils.safe_temp_upload import resolve_safe_upload_path
+
     temp_dir = tempfile.mkdtemp(prefix="resume_sandbox_")
     try:
-        safe_name = os.path.basename(filename or "upload.bin") or "upload.bin"
-        target_path = Path(temp_dir) / safe_name
+        resolved_str = resolve_safe_upload_path(
+            temp_dir,
+            filename or "upload.bin",
+            allowed_extensions={".pdf", ".docx", ".txt", ".bin"},
+        )
+        target_path = Path(resolved_str)
         target_path.write_bytes(file_bytes)
         return processor(target_path)
     finally:

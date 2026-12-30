@@ -1,43 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
+{% extends "base.html" %}
+{% block meta %}
   {% set seo_noindex = True %}
   {% include "_seo_meta.html" %}
-  <title>CSP Violation Reports (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
-  <!-- Bootstrap 5 CSS -->
-  {% include "_theme_head.html" %}
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-  <!-- FontAwesome Icons -->
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
-  <!-- Custom CSS -->
-  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-</head>
-<body class="bg-light">
-<main id="main-content" tabindex="-1">
+{% endblock %}
+{% block title %}CSP Violation Reports (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/admin/csp-violations">
-        <i class="fa-solid fa-shield-halved text-info me-2"></i>Admin &bull; CSP Violation Summary
+{% block content %}
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+      <a href="/admin/announcements" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-bullhorn me-1"></i> Announcements
       </a>
-      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
-        <a href="/admin/announcements" class="btn btn-outline-warning btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-bullhorn me-1"></i> Announcements
-        </a>
-        <a href="/admin/feature-flags" class="btn btn-outline-info btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-flag me-1"></i> Feature Flags
-        </a>
-        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
-          <i class="fa-solid fa-house me-1"></i> Home
-        </a>
-      </div>
+      <a href="/admin/feature-flags" class="btn btn-outline-info btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-flag me-1"></i> Feature Flags
+      </a>
     </div>
-  </nav>
-
-  <div class="container py-4 my-2">
     <div class="row align-items-center mb-4 g-3">
       <div class="col-md-8">
         <h1 class="h3 fw-bold mb-1">
@@ -154,8 +131,9 @@
       </div>
     </div>
   </div>
+{% endblock %}
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const clearBtn = document.getElementById('clearCspBtn');
       const alertBox = document.getElementById('statusAlert');
@@ -191,6 +169,4 @@
       }
     })();
   </script>
-</main>
-</body>
-</html>
+{% endblock %}

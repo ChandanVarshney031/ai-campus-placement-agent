@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regex Practice Trainer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    mark { background: #38bdf844; color: #f8fafc; padding: 0 2px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Regex Practice Trainer</h1>
+      <div class="subtitle">Live match visualization, hints, Python/JS variant notes, and common-pattern cookbook.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Exercise</h2>
+        <select id="rx-ex" onchange="loadEx()">
+          {% for ex in exercises %}
+          <option value="{{ ex.id }}">{{ ex.title }}</option>
+          {% endfor %}
+        </select>
+        <div id="rx-sample" class="item">{{ exercises[0].sample_text }}</div>
+        <input id="rx-pattern" placeholder="Enter regex pattern (e.g., \b\d{4}-\d{2}-\d{2}\b)" oninput="liveHighlight()" />
+        <div style="display:flex; gap:8px;">
+          <button onclick="testRegex()">Verify Matches</button>
+          <button class="secondary" onclick="toggleHint()">Show Hint</button>
+        </div>
+        <div id="rx-hint" class="muted" style="display:none;"><strong>Hint:</strong> {{ exercises[0].hint }}</div>
+        <div id="rx-out" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h2>Common-Pattern Cookbook</h2>
+        {% for c in cookbook %}
+        <div class="item">
+          <strong>{{ c.name }}</strong>
+          <div class="muted"><code>{{ c.pattern }}</code> — {{ c.note }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXERCISES = {{ exercises | tojson }};
+    function getCurrentEx() {
+      const id = document.getElementById('rx-ex').value;
+      return EXERCISES.find(e => e.id === id);
+    }
+    function loadEx() {
+      const ex = getCurrentEx();
+      document.getElementById('rx-sample').textContent = ex.sample_text;
+      document.getElementById('rx-hint').innerHTML = `<strong>Hint:</strong> ${ex.hint}`;
+      document.getElementById('rx-hint').style.display = 'none';
+      document.getElementById('rx-out').textContent = '';
+    }
+    function toggleHint() {
+      const el = document.getElementById('rx-hint');
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+    function liveHighlight() {
+      const ex = getCurrentEx();
+      const pat = document.getElementById('rx-pattern').value;
+      const box = document.getElementById('rx-sample');
+      if (!pat) { box.textContent = ex.sample_text; return; }
+      try {
+        const re = new RegExp(pat, 'g');
+        box.innerHTML = ex.sample_text.replace(re, m => `<mark>${m}</mark>`);
+      } catch (e) {
+        box.textContent = ex.sample_text;
+      }
+    }
+    async function testRegex() {
+      const res = await fetch('/api/regex-trainer/test', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          exercise_id: document.getElementById('rx-ex').value,
+          pattern: document.getElementById('rx-pattern').value
+        })
+      });
+      const data = await res.json();
+      const r = data.result;
+      const out = document.getElementById('rx-out');
+      if (!r.valid) { out.textContent = r.error; return; }
+      out.innerHTML = `<strong>${r.is_correct ? 'Exact Match!' : 'Mismatch'}</strong> Matches: ${JSON.stringify(r.matches)}<br/>${r.explanation}<br/><em>${r.variant_notes}</em>`;
+    }
+  </script>
+</body>
+</html>

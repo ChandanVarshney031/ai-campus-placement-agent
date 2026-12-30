@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mind-Map Builder</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    input {
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    canvas {
+      width: 100%; height: 340px; background: #0b1120;
+      border: 1px solid var(--border); border-radius: 10px; display: block; margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mind-Map Builder for Topic Relationships</h1>
+      <div class="subtitle">Add topic nodes with attached notes, auto-layout radially, save/share, and export as PNG or PDF.</div>
+    </header>
+
+    <div class="card" style="margin-bottom: 18px;">
+      <div class="toolbar">
+        <input id="mm-title" placeholder="Mind-Map Title (e.g., System Design)" />
+        <input id="mm-label" placeholder="Node Label (e.g., Caching)" />
+        <input id="mm-note" placeholder="Attached study note (optional)" />
+        <button onclick="addNode()">+ Add Node</button>
+        <button class="secondary" onclick="autoLayout()">Auto-Layout</button>
+        <button class="secondary" onclick="exportPNG()">Export PNG</button>
+        <button class="secondary" onclick="window.print()">Export PDF</button>
+        <button onclick="saveMap()">Save & Share</button>
+      </div>
+      <canvas id="mm-canvas" width="900" height="340"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Saved Mind Maps</h2>
+      {% for m in maps %}
+      <div class="item" style="display:flex; justify-content:space-between;">
+        <strong>{{ m.title }} ({{ m.nodes | length }} nodes)</strong>
+        <a href="/mind-map/share/{{ m.share_token }}" target="_blank" style="color:var(--accent);">Shareable Link</a>
+      </div>
+      {% else %}
+      <div class="muted">No mind maps saved yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    let nodes = [{ label: 'Core Topic', note: 'Root node', x: 450, y: 170 }];
+    const canvas = document.getElementById('mm-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const root = nodes[0];
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      for (let i = 1; i < nodes.length; i++) {
+        ctx.beginPath();
+        ctx.moveTo(root.x, root.y);
+        ctx.lineTo(nodes[i].x, nodes[i].y);
+        ctx.stroke();
+      }
+      nodes.forEach((n, idx) => {
+        ctx.fillStyle = idx === 0 ? '#0ea5e9' : '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(n.x - 60, n.y - 20, 120, 40, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = idx === 0 ? '#0f172a' : '#f8fafc';
+        ctx.font = '12px system-ui';
+        ctx.fillText(n.label.slice(0, 16), n.x - 50, n.y + 4);
+      });
+    }
+
+    function autoLayout() {
+      const cx = 450, cy = 170, r = 120;
+      nodes[0].x = cx; nodes[0].y = cy;
+      const count = Math.max(1, nodes.length - 1);
+      for (let i = 1; i < nodes.length; i++) {
+        const angle = ((i - 1) / count) * Math.PI * 2;
+        nodes[i].x = Math.round(cx + Math.cos(angle) * r);
+        nodes[i].y = Math.round(cy + Math.sin(angle) * r);
+      }
+      draw();
+    }
+
+    function addNode() {
+      const label = document.getElementById('mm-label').value.trim();
+      if (!label) return;
+      const note = document.getElementById('mm-note').value.trim();
+      nodes.push({ label, note, x: 450, y: 170 });
+      document.getElementById('mm-label').value = '';
+      document.getElementById('mm-note').value = '';
+      autoLayout();
+    }
+
+    function exportPNG() {
+      const a = document.createElement('a');
+      a.download = 'mind_map.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    async function saveMap() {
+      const res = await fetch('/api/mind-map/save', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: document.getElementById('mm-title').value || 'Topic Mind Map',
+          nodes
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+
+    draw();
+  </script>
+</body>
+</html>

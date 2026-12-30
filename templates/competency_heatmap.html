@@ -69,7 +69,7 @@
     </div>
   </div>
 </div>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const btn = document.getElementById("btnCopyCompetencySummary");
     const txt = document.getElementById("shareSummaryText");

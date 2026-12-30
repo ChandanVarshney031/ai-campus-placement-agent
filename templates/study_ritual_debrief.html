@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-Study Ritual & Post-Study Debrief</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, textarea, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; color: var(--success); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Pre-Study Ritual & Post-Study Debrief</h1>
+        <div class="subtitle">Build consistent study habits with customizable pre-study rituals and debrief-driven next-session suggestions.</div>
+      </div>
+      <div>
+        <span class="badge">Consistency: {{ dashboard.stats.consistency_pct }}% ({{ dashboard.stats.rituals_completed }}/{{ dashboard.stats.total_sessions }} sessions)</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Pre-Study Ritual Prompts</h2>
+        {% for p in dashboard.prompts %}
+        <label style="display:flex; align-items:center; gap:8px; color:var(--text);">
+          <input type="checkbox" class="ritual-chk" style="width:auto;" checked />
+          <span>{{ p }}</span>
+        </label>
+        {% endfor %}
+        <label style="margin-top:8px;">Customize Prompts (one per line)</label>
+        <textarea id="custom-prompts" rows="3">{{ dashboard.prompts | join('\n') }}</textarea>
+        <button class="secondary" onclick="savePrompts()">Save Custom Ritual</button>
+        <div id="prompt-msg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Post-Study Debrief</h2>
+        <label>Session Topic</label>
+        <input id="d-topic" placeholder="e.g., Graphs & Topological Sort" />
+        <label>What Clicked?</label>
+        <input id="d-clicked" placeholder="e.g., Kahn's algorithm BFS pattern" />
+        <label>Any Blocker / Weak Spot?</label>
+        <input id="d-blocker" placeholder="e.g., Cycle detection edge cases" />
+        <label>Energy Level (1-5)</label>
+        <select id="d-energy">
+          <option value="5">5 - High</option>
+          <option value="4">4 - Good</option>
+          <option value="3" selected>3 - Moderate</option>
+          <option value="2">2 - Low</option>
+          <option value="1">1 - Exhausted</option>
+        </select>
+        <button onclick="submitDebrief()">Save Debrief & Get Next Suggestion</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Recent Debriefs & Next-Session Suggestions</h2>
+      {% for d in dashboard.debriefs %}
+      <div class="item">
+        <div style="display:flex; justify-content:space-between;">
+          <strong>{{ d.session_topic }}</strong>
+          <span class="badge">Energy {{ d.energy_level }}/5</span>
+        </div>
+        <div class="muted">Next Session: <strong>{{ d.next_suggestion }}</strong></div>
+      </div>
+      {% else %}
+      <div class="muted">No debriefs recorded yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function savePrompts() {
+      const res = await fetch('/api/study-rituals/prompts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ prompts: document.getElementById('custom-prompts').value })
+      });
+      const data = await res.json();
+      document.getElementById('prompt-msg').textContent = data.success ? 'Ritual prompts updated!' : data.message;
+    }
+
+    async function submitDebrief() {
+      const chks = Array.from(document.querySelectorAll('.ritual-chk'));
+      const ritual_completed = chks.every(c => c.checked);
+      const res = await fetch('/api/study-rituals/debrief', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          session_topic: document.getElementById('d-topic').value,
+          what_clicked: document.getElementById('d-clicked').value,
+          blocker: document.getElementById('d-blocker').value,
+          energy_level: parseInt(document.getElementById('d-energy').value, 10),
+          ritual_completed
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

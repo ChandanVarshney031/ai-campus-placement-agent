@@ -1,0 +1,23 @@
+{% from "components/skeletons/_macros.html" import sr_status, badge %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="profile" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading details...")) }}
+  <div class="skeleton-card skeleton-profile" aria-hidden="true">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+      <span class="skeleton-circle skeleton-avatar-lg skeleton-shimmer"></span>
+      <div class="flex-grow-1">
+        <span class="skeleton-title skeleton-w-50 skeleton-shimmer"></span>
+        <span class="skeleton-line skeleton-w-75 skeleton-shimmer"></span>
+        <div class="d-flex flex-wrap gap-2">
+          {{ badge() }}{{ badge() }}
+        </div>
+      </div>
+    </div>
+    {% for _ in range(skeleton_rows|default(3)) %}
+    <div class="mb-3">
+      <span class="skeleton-line skeleton-line-sm skeleton-w-35 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-100 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-85 mb-0 skeleton-shimmer"></span>
+    </div>
+    {% endfor %}
+  </div>
+</div>

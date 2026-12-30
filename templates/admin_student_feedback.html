@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Student Value Feedback &amp; Insights – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"
+  integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0"
+  crossorigin="anonymous"
+></script>
+{% endblock %}
+
+{% block content %}
+<main id="main-content" class="container py-3" tabindex="-1">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Student Value Feedback &amp; Insights</h1>
+      <p class="text-body-secondary small mb-0">
+        Aggregate satisfaction metrics, deterministic feedback themes, and confusing-recommendation triage. Student identities are never shown in aggregate views.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/admin/analysis-feedback" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Section Feedback</a>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="svfAdminRefreshBtn">Refresh</button>
+    </div>
+  </header>
+
+  <!-- Filters -->
+  <section class="svf-panel mb-4" aria-label="Analytics filters">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label for="svfFilterActivity" class="form-label small fw-semibold mb-1">Activity</label>
+        <select id="svfFilterActivity" class="form-select form-select-sm">
+          <option value="all">All Activities</option>
+          {% for key, label in taxonomy.activity_types.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="svfFilterRating" class="form-label small fw-semibold mb-1">Rating</label>
+        <select id="svfFilterRating" class="form-select form-select-sm">
+          <option value="all">All Ratings</option>
+          <option value="up">Thumbs Up</option>
+          <option value="down">Thumbs Down</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="svfFilterIssue" class="form-label small fw-semibold mb-1">Issue Category</label>
+        <select id="svfFilterIssue" class="form-select form-select-sm">
+          <option value="all">All Issues</option>
+          {% for key, label in taxonomy.issue_categories.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="svfFilterStatus" class="form-label small fw-semibold mb-1">Report Status</label>
+        <select id="svfFilterStatus" class="form-select form-select-sm">
+          <option value="all">All Statuses</option>
+          {% for key, label in taxonomy.report_statuses.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="svfFilterStart" class="form-label small fw-semibold mb-1">From Date</label>
+        <input type="date" id="svfFilterStart" class="form-control form-control-sm">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="svfFilterEnd" class="form-label small fw-semibold mb-1">To Date</label>
+        <input type="date" id="svfFilterEnd" class="form-control form-control-sm">
+      </div>
+    </div>
+  </section>
+
+  <div id="svfAdminError" class="alert alert-danger d-none mb-4" role="alert"></div>
+
+  <!-- Summary KPI Cards -->
+  <section class="row g-3 mb-4" aria-label="Summary metrics">
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Active Feedback</div>
+        <div class="svf-kpi-value" id="svfKpiTotal">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Thumbs Up</div>
+        <div class="svf-kpi-value text-success" id="svfKpiUp">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Thumbs Down</div>
+        <div class="svf-kpi-value text-danger" id="svfKpiDown">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Satisfaction</div>
+        <div class="svf-kpi-value" id="svfKpiSatisfaction">—</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Total Reports</div>
+        <div class="svf-kpi-value" id="svfKpiReports">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="svf-kpi-card">
+        <div class="svf-kpi-label">Pending Reports</div>
+        <div class="svf-kpi-value text-warning" id="svfKpiPending">0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Charts -->
+  <section class="row g-3 mb-4" aria-label="Feedback visualizations">
+    <div class="col-12 col-lg-4">
+      <div class="svf-panel h-100">
+        <h2 class="h6 fw-bold mb-2">Positive vs Negative</h2>
+        <div class="svf-chart-box"><canvas id="svfChartPosNeg" role="img" aria-label="Positive versus negative feedback counts"></canvas></div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-8">
+      <div class="svf-panel h-100">
+        <h2 class="h6 fw-bold mb-2">Satisfaction by Activity Type (%)</h2>
+        <div class="svf-chart-box"><canvas id="svfChartByActivity" role="img" aria-label="Satisfaction percentage by activity type"></canvas></div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-6">
+      <div class="svf-panel h-100">
+        <h2 class="h6 fw-bold mb-2">Feedback Trend Over Time</h2>
+        <div class="svf-chart-box"><canvas id="svfChartTrend" role="img" aria-label="Daily positive and negative feedback trend"></canvas></div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-lg-3">
+      <div class="svf-panel h-100">
+        <h2 class="h6 fw-bold mb-2">Top Reported Issues</h2>
+        <div class="svf-chart-box"><canvas id="svfChartIssues" role="img" aria-label="Most frequently reported issue categories"></canvas></div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-lg-3">
+      <div class="svf-panel h-100">
+        <h2 class="h6 fw-bold mb-2">Report Status Distribution</h2>
+        <div class="svf-chart-box"><canvas id="svfChartStatuses" role="img" aria-label="Distribution of recommendation report statuses"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Common Feedback Themes -->
+  <section class="svf-panel mb-4" aria-labelledby="svfThemesHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 id="svfThemesHeading" class="h5 fw-bold mb-0">Common Feedback Themes</h2>
+        <p class="small text-body-secondary mb-0" id="svfThemesMeta">
+          Deterministic category and keyword aggregation. Comment-derived themes require a minimum threshold to protect privacy.
+        </p>
+      </div>
+      <span class="badge bg-secondary-subtle text-secondary-emphasis border">Deterministic (Non-AI)</span>
+    </div>
+    <div id="svfThemesContainer"></div>
+  </section>
+
+  <!-- Confusing Recommendation Reports Queue -->
+  <section class="svf-panel" aria-labelledby="svfAdminReportsHeading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+      <h2 id="svfAdminReportsHeading" class="h5 fw-bold mb-0">Recommendation Reports Review Queue</h2>
+      <span class="badge bg-secondary-subtle text-secondary-emphasis border" id="svfAdminReportsCount">0</span>
+    </div>
+    <div id="svfAdminReportsContainer"></div>
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/modules/admin_student_feedback.js') }}"></script>
+{% endblock %}

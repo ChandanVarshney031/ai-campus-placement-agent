@@ -200,10 +200,33 @@ def update_saved_internship_note(student_id: str, saved_id: str, notes: str) -> 
         conn.close()
 
 
+def get_saved_internship_by_id(student_id: str, saved_id: str) -> Optional[Dict[str, Any]]:
+    """Retrieves a single saved internship record owned by the student."""
+    if not student_id or not saved_id:
+        return None
+
+    init_saved_internships_table()
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT * FROM saved_internships
+            WHERE id = ? AND student_id = ?
+            """,
+            (saved_id, student_id),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
 def convert_saved_internship_to_application(
     student_id: str,
     saved_id: str,
-    status: str = "Applied"
+    status: str = "Applied",
+    application_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Allows a user to explicitly convert a saved internship into an active tracked job application.
@@ -222,25 +245,47 @@ def convert_saved_internship_to_application(
             raise KeyError("Saved internship not found or access denied.")
 
         app_id = f"app-from-int-{uuid.uuid4().hex[:8]}"
-        cursor.execute(
-            """
-            INSERT INTO job_applications (
-                id, student_id, company_name, role_title, status,
-                application_date, location, job_url, notes
+        if application_date and str(application_date).strip():
+            cursor.execute(
+                """
+                INSERT INTO job_applications (
+                    id, student_id, company_name, role_title, status,
+                    application_date, location, job_url, notes
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    app_id,
+                    student_id,
+                    item["company_name"],
+                    item["title"],
+                    status,
+                    str(application_date).strip(),
+                    item["location"],
+                    item["url"],
+                    f"Converted from saved internship. Personal notes: {item['notes'] or 'None'}"
+                )
             )
-            VALUES (?, ?, ?, ?, ?, CURRENT_DATE, ?, ?, ?)
-            """,
-            (
-                app_id,
-                student_id,
-                item["company_name"],
-                item["title"],
-                status,
-                item["location"],
-                item["url"],
-                f"Converted from saved internship. Personal notes: {item['notes'] or 'None'}"
+        else:
+            cursor.execute(
+                """
+                INSERT INTO job_applications (
+                    id, student_id, company_name, role_title, status,
+                    application_date, location, job_url, notes
+                )
+                VALUES (?, ?, ?, ?, ?, CURRENT_DATE, ?, ?, ?)
+                """,
+                (
+                    app_id,
+                    student_id,
+                    item["company_name"],
+                    item["title"],
+                    status,
+                    item["location"],
+                    item["url"],
+                    f"Converted from saved internship. Personal notes: {item['notes'] or 'None'}"
+                )
             )
-        )
         conn.commit()
         return {
             "success": True,

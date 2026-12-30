@@ -70,7 +70,7 @@
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
-                  <form action="#" method="POST" onsubmit="return confirm('Are you sure you want to delete this resume? Past analyses will remain accessible.');">
+                  <form action="#" method="POST" data-csp-confirm="Are you sure you want to delete this resume? Past analyses will remain accessible.">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <button type="submit" class="dropdown-item text-danger">
                       <i class="fa-solid fa-trash-can me-2"></i> Delete Resume
@@ -238,7 +238,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 document.addEventListener("DOMContentLoaded", function() {
   const editModal = new bootstrap.Modal(document.getElementById("editResumeModal"));
   const replaceModal = new bootstrap.Modal(document.getElementById("replaceResumeModal"));

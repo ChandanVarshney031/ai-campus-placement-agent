@@ -43,7 +43,7 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <button id="search-btn" class="btn btn-primary w-100" onclick="performSearch()">
+                            <button type="button" id="search-btn" class="btn btn-primary w-100">
                                 Search
                             </button>
                         </div>
@@ -71,7 +71,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function performSearch() {
     const q = document.getElementById('search-input').value.trim();
     const category = document.getElementById('category-filter').value;
@@ -158,6 +158,7 @@ function getBadgeColor(cat) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('search-btn')?.addEventListener('click', performSearch);
     const input = document.getElementById('search-input');
     if (input.value.trim()) {
         performSearch();

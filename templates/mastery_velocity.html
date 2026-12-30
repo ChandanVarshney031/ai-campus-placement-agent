@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mastery-Velocity Analyzer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .bar-bg { width: 100%; height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: var(--accent); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mastery-Velocity Analyzer</h1>
+      <div class="subtitle">Track learning speed (points/hour) per domain, classify strengths vs bottlenecks, and get personalized recommendations.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Log Mastery Event</h2>
+        <select id="mv-domain">
+          {% for d in domains %}<option value="{{ d }}">{{ d | upper }}</option>{% endfor %}
+        </select>
+        <input id="mv-topic" placeholder="Topic (e.g., Dynamic Programming)" />
+        <input id="mv-pts" type="number" min="1" max="100" value="15" placeholder="Points gained" />
+        <input id="mv-hrs" type="number" step="0.25" min="0.25" max="24" value="1.5" placeholder="Hours spent" />
+        <button onclick="logEvent()">Record Mastery Event</button>
+      </div>
+
+      <div class="card">
+        <h2>Velocity & Classification</h2>
+        {% for d in dashboard.domains %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ d.domain | upper }} ({{ d.velocity_pts_per_hr }} pts/hr)</strong>
+            <span class="badge">{{ d.classification }}</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width: {{ [100, d.velocity_pts_per_hr * 5] | min }}%;"></div></div>
+          <div class="muted">{{ d.events_count }} events · {{ d.total_points }} pts in {{ d.total_hours }}h</div>
+        </div>
+        {% else %}
+        <div class="muted">No mastery events logged yet.</div>
+        {% endfor %}
+        {% for rec in dashboard.recommendations %}
+        <div class="muted">• {{ rec }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function logEvent() {
+      const res = await fetch('/api/mastery-velocity', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          domain: document.getElementById('mv-domain').value,
+          topic: document.getElementById('mv-topic').value,
+          points_gained: parseFloat(document.getElementById('mv-pts').value),
+          hours_spent: parseFloat(document.getElementById('mv-hrs').value)
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

@@ -377,7 +377,7 @@
   </main>
 
   <!-- Script for ATS Trend Chart Initialization -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", function() {
       const container = document.getElementById("compareContainer");
       const canvas = document.getElementById("atsTrendCanvas");

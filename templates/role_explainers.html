@@ -153,7 +153,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 (function () {
   var searchInput = document.getElementById("roleSearchInput");
   var categorySelect = document.getElementById("roleCategorySelect");

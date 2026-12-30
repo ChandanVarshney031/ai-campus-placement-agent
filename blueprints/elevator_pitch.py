@@ -1,57 +1,66 @@
-import re
-from flask import Blueprint, Response, jsonify, render_template, request
+import uuid
+from flask import Blueprint, jsonify, render_template, request, session
 
-from utils.elevator_pitch_engine import (
-    DEFAULT_WPM,
-    MAX_WPM,
-    MIN_WPM,
-    TONE_PRESETS,
+from utils.elevator_pitch_trainer import (
     ElevatorPitchError,
-    build_elevator_pitch,
+    build_pitch_script,
+    evaluate_pitch_take,
+    get_pitch_history,
+    get_shared_take,
 )
 
 elevator_pitch_bp = Blueprint("elevator_pitch", __name__)
 
 
-@elevator_pitch_bp.route("/elevator-pitch", methods=["GET"])
+def _resolve_user_id() -> str:
+    if session.get("user_id"):
+        return str(session["user_id"])
+    uid = f"user-{uuid.uuid4().hex[:12]}"
+    session["user_id"] = uid
+    return uid
+
+
+@elevator_pitch_bp.route("/elevator-pitch-trainer", methods=["GET"])
 def elevator_pitch_page():
-    """Render the interactive 45-to-90-second elevator pitch builder."""
+    user_id = _resolve_user_id()
+    history = get_pitch_history(user_id)
+    default_script = build_pitch_script({})
     return render_template(
-        "elevator_pitch.html",
-        tone_presets=TONE_PRESETS,
-        default_wpm=DEFAULT_WPM,
-        min_wpm=MIN_WPM,
-        max_wpm=MAX_WPM,
+        "elevator_pitch_trainer.html",
+        history=history,
+        default_script=default_script,
     )
 
 
-@elevator_pitch_bp.route("/api/elevator-pitch/build", methods=["POST"])
-def api_build_elevator_pitch():
-    """Assemble a spoken introduction and return speaking-pace telemetry."""
-    payload = request.get_json(silent=True) or {}
+@elevator_pitch_bp.route("/elevator-pitch/share/<share_token>", methods=["GET"])
+def shared_pitch_page(share_token: str):
     try:
-        report = build_elevator_pitch(payload)
-        return jsonify({"success": True, "report": report}), 200
+        take = get_shared_take(share_token)
+        return jsonify({"success": True, "best_take": take}), 200
     except ElevatorPitchError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code
 
 
-@elevator_pitch_bp.route("/api/elevator-pitch/export.md", methods=["POST"])
-def api_export_elevator_pitch_markdown():
-    """Export the elevator pitch cue sheet as a downloadable Markdown file."""
+@elevator_pitch_bp.route("/api/elevator-pitch/build-script", methods=["POST"])
+def api_build_pitch_script():
+    payload = request.get_json(silent=True) or {}
+    script = build_pitch_script(payload)
+    return jsonify({"success": True, "script": script}), 200
+
+
+@elevator_pitch_bp.route("/api/elevator-pitch/evaluate", methods=["POST"])
+def api_evaluate_pitch():
+    user_id = _resolve_user_id()
     payload = request.get_json(silent=True) or {}
     try:
-        report = build_elevator_pitch(payload)
-        slug = (
-            re.sub(r"[^A-Za-z0-9_-]+", "_", report["target_role"]).strip("_")
-            or "Elevator_Pitch"
-        )
-        return Response(
-            report["markdown_export"],
-            mimetype="text/markdown; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="{slug}_Elevator_Pitch.md"'
-            },
-        )
+        take = evaluate_pitch_take(user_id, payload)
+        return jsonify({"success": True, "take": take}), 201
     except ElevatorPitchError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@elevator_pitch_bp.route("/api/elevator-pitch/history", methods=["GET"])
+def api_pitch_history():
+    user_id = _resolve_user_id()
+    history = get_pitch_history(user_id)
+    return jsonify({"success": True, "history": history}), 200

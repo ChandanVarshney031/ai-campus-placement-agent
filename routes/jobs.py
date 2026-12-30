@@ -241,6 +241,182 @@ def api_eligibility_checker_evaluate():
     return jsonify({"success": True, "evaluation": evaluation}), 200
 
 
+@jobs_bp.route("/api/eligibility/what-if/simulate", methods=["POST"])
+def api_eligibility_whatif_simulate():
+    """Simulate CGPA/backlog/branch changes against saved company eligibility rules."""
+    from utils.eligibility_rules_store import EligibilityRuleError, resolve_guest_user_id
+    from utils.whatif_eligibility_service import simulate_whatif_eligibility
+
+    payload = request.get_json(silent=True) or {}
+    baseline = payload.get("baseline") or {}
+    whatif = payload.get("whatif") or {}
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+
+    try:
+        simulation = simulate_whatif_eligibility(
+            user_id=user_id,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+        )
+        return jsonify({"success": True, "simulation": simulation}), 200
+    except EligibilityRuleError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@jobs_bp.route("/api/eligibility/what-if/scenarios", methods=["GET", "POST"])
+def api_eligibility_whatif_scenarios():
+    """List or save what-if eligibility scenarios for the current user."""
+    from utils.eligibility_rules_store import EligibilityRuleError, resolve_guest_user_id
+    from utils.whatif_eligibility_service import (
+        list_whatif_scenarios,
+        save_whatif_scenario,
+        simulate_whatif_eligibility,
+    )
+
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+
+    if request.method == "GET":
+        scenarios = list_whatif_scenarios(user_id=user_id)
+        return jsonify({"success": True, "scenarios": scenarios}), 200
+
+    payload = request.get_json(silent=True) or {}
+    baseline = payload.get("baseline") or {}
+    whatif = payload.get("whatif") or {}
+    name = payload.get("name", "")
+    try:
+        sim = simulate_whatif_eligibility(
+            user_id=user_id,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+        )
+        scenario = save_whatif_scenario(
+            user_id=user_id,
+            name=name,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+            headline=sim["delta"]["headline"],
+            unlocked_count=sim["delta"]["unlocked_count"],
+        )
+        return jsonify({"success": True, "scenario": scenario}), 201
+    except EligibilityRuleError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@jobs_bp.route("/api/eligibility/what-if/scenarios/<int:scenario_id>", methods=["DELETE"])
+def api_eligibility_whatif_scenario_delete(scenario_id: int):
+    """Delete a saved what-if eligibility scenario."""
+    from utils.eligibility_rules_store import resolve_guest_user_id
+    from utils.whatif_eligibility_service import delete_whatif_scenario
+
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+    deleted = delete_whatif_scenario(user_id=user_id, scenario_id=scenario_id)
+    if not deleted:
+        return jsonify({"success": False, "message": "Scenario not found."}), 404
+    return jsonify({"success": True}), 200
+@jobs_bp.route("/offer-decoder", methods=["GET"])
+def offer_decoder_page():
+    """Render the offer-letter authenticity checker and clause decoder."""
+    return render_template("offer_decoder.html")
+
+
+@jobs_bp.route("/api/offer-decoder/analyze", methods=["POST"])
+def api_offer_decoder_analyze():
+    """Analyze offer letter text for clauses, risks, and scam indicators."""
+    from utils.offer_letter_decoder import analyze_offer_letter
+
+    payload = request.get_json(silent=True) or {}
+    analysis = analyze_offer_letter(
+        offer_text=payload.get("offer_text", ""),
+        sender_email=payload.get("sender_email", ""),
+        company_domain=payload.get("company_domain", ""),
+    )
+    return jsonify({"success": True, "analysis": analysis}), 200
+
+
+@jobs_bp.route("/salary-decoder", methods=["GET"])
+def salary_decoder_page():
+    """Render the India-specific salary breakup decoder and offer comparison tool."""
+    return render_template("salary_decoder.html")
+
+
+@jobs_bp.route("/api/salary-decoder/decode", methods=["POST"])
+def api_salary_decoder_decode():
+    """Decode a single CTC offer into component-by-component breakdown and HR questions."""
+    from utils.salary_breakup_decoder import decode_salary_breakup
+
+    payload = request.get_json(silent=True) or {}
+    decoded = decode_salary_breakup(payload)
+    return jsonify({"success": True, "decoded": decoded}), 200
+
+
+@jobs_bp.route("/api/salary-decoder/compare", methods=["POST"])
+def api_salary_decoder_compare():
+    """Compare multiple CTC offers side by side."""
+    from utils.salary_breakup_decoder import compare_salary_offers
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    comparison = compare_salary_offers(offers)
+    return jsonify({"success": True, "comparison": comparison}), 200
+@jobs_bp.route("/first-90-days", methods=["GET"])
+def first_90_days_page():
+    """Render the First 90 Days new-joiner planner."""
+    from utils.first_90_days_service import get_first_90_days_data
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    return render_template("first_90_days.html", data=get_first_90_days_data(student_id))
+
+
+@jobs_bp.route("/api/first-90-days/journal", methods=["GET", "POST"])
+def api_first_90_days_journal():
+    """GET or POST weekly reflection entries for the First 90 Days journal."""
+    from utils.first_90_days_service import list_reflection_entries, save_reflection_entry
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        reflection = (payload.get("reflection") or "").strip()
+        if not reflection:
+            return jsonify({"success": False, "message": "Reflection text is required."}), 400
+        save_reflection_entry(
+            student_id=student_id,
+            week_number=int(payload.get("week_number") or 1),
+            prompt=payload.get("prompt") or "Weekly reflection",
+            reflection=reflection,
+        )
+        return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 201
+
+    return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 200
+
+
+@jobs_bp.route("/exit-tracker", methods=["GET"])
+def exit_tracker_page():
+    """Render the notice-period and relieving-letter tracker."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return render_template(
+        "exit_tracker.html",
+        data=get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+    )
+
+
+@jobs_bp.route("/api/exit-tracker", methods=["GET"])
+def api_exit_tracker():
+    """Return exit-document checklist, reminders, carryover docs, and letter templates."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return jsonify(
+        {
+            "success": True,
+            "data": get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+        }
+    ), 200
+
+
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
 def api_get_company_process_timeline(company_name: str):
     """Returns typical stages, average durations, and official/community split (#624)."""
@@ -280,7 +456,14 @@ def download_company_cheat_sheet(company_name: str):
             return redirect(url_for("companies_search_view"))
 
         # Identify student and fetch top skill gaps for this company (if any)
-        student_id = request.args.get("student_id") or flask_session.get("user_id")
+        raw_student_arg = request.args.get("student_id")
+        if raw_student_arg is not None and str(raw_student_arg).strip():
+            from utils.safe_temp_upload import UnsafeUploadPathError, validate_safe_identifier
+            try:
+                validate_safe_identifier(raw_student_arg, "student_id")
+            except UnsafeUploadPathError as path_err:
+                return jsonify({"success": False, "error": str(path_err)}), 400
+        student_id = raw_student_arg or flask_session.get("user_id")
         skill_gaps = []
         if student_id:
             try:
@@ -289,12 +472,14 @@ def download_company_cheat_sheet(company_name: str):
                 logger.warning("Could not fetch skill gaps for student %s: %s", student_id, gap_err)
                 skill_gaps = []
 
-        # Create output file in reports directory
-        safe_company_slug = "".join(c if c.isalnum() else "_" for c in clean_company)
-        student_slug = "".join(c if c.isalnum() else "_" for c in (student_id or "general"))
+        # Create output file in reports directory with containment verification (#3406)
+        from utils.safe_temp_upload import resolve_safe_path_in_directory, safe_send_file_in_directory
+
+        safe_company_slug = "".join(c if c.isalnum() else "_" for c in clean_company) or "Company"
+        student_slug = "".join(c if c.isalnum() else "_" for c in (student_id or "general")) or "general"
         pdf_filename = f"Cheat_Sheet_{safe_company_slug}_{student_slug}.pdf"
         os.makedirs(config.REPORT_FOLDER, exist_ok=True)
-        pdf_path = os.path.join(config.REPORT_FOLDER, pdf_filename)
+        pdf_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, pdf_filename)
 
         generate_company_cheat_sheet_pdf(
             company_name=clean_company,
@@ -303,11 +488,12 @@ def download_company_cheat_sheet(company_name: str):
             skill_gaps=skill_gaps,
         )
 
-        return send_file(
-            pdf_path,
+        return safe_send_file_in_directory(
+            config.REPORT_FOLDER,
+            pdf_filename,
             as_attachment=True,
             download_name=f"{safe_company_slug}_Interview_Cheat_Sheet.pdf",
-            mimetype="application/pdf"
+            mimetype="application/pdf",
         )
     except Exception as e:
         logger.error(f"Failed to generate company cheat sheet for {company_name}: {e}")
@@ -1547,12 +1733,73 @@ def api_internships_saved_item(saved_id):
 @jobs_bp.route("/api/internships/saved/<saved_id>/convert", methods=["POST"])
 def api_internships_saved_convert(saved_id):
     """
-    Converts a saved internship to an active tracked job application (#357).
+    Converts a saved internship to an active tracked job application (#357),
+    checking for possible duplicates before creating a new record.
     """
-    from utils.saved_internships_service import convert_saved_internship_to_application
-    student_id = flask_session.get("user_id") or "default_student"
+    from datetime import date as _date
+    from utils.application_duplicate_service import evaluate_application_duplicate_gate
+    from utils.saved_internships_service import (
+        convert_saved_internship_to_application,
+        get_saved_internship_by_id,
+    )
+
+    student_id = (flask_session.get("user_id") or flask_session.get("student_id") or "").strip()
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form or {}
+
+    supplied_student_id = str(payload.get("student_id") or request.args.get("student_id") or "").strip()
+    if supplied_student_id and supplied_student_id != student_id:
+        return jsonify({
+            "success": False,
+            "error": "You cannot convert saved internships for another student account.",
+        }), 403
+
     try:
-        res = convert_saved_internship_to_application(student_id, saved_id)
+        saved_item = get_saved_internship_by_id(student_id, saved_id)
+        if not saved_item:
+            return jsonify({"success": False, "error": "Saved internship not found or access denied."}), 404
+
+        secret_key = str(current_app.config.get("SECRET_KEY") or current_app.secret_key or "")
+        if not secret_key:
+            return jsonify({
+                "success": False,
+                "error": "Application duplicate verification is temporarily unavailable.",
+            }), 500
+
+        requested_date = str(payload.get("application_date") or "").strip() or _date.today().isoformat()
+        confirmation_token = str(
+            payload.get("duplicate_confirmation_token")
+            or payload.get("confirmation_token")
+            or ""
+        ).strip()
+
+        gate = evaluate_application_duplicate_gate(
+            student_id=student_id,
+            company_name=saved_item.get("company_name") or "",
+            role_title=saved_item.get("title") or "",
+            application_date=requested_date,
+            confirmation_token=confirmation_token or None,
+            secret_key=secret_key,
+        )
+        if gate["action"] == "reject":
+            return jsonify({
+                "success": False,
+                "error": gate["message"],
+                "message": gate["message"],
+                "code": gate.get("error_code"),
+            }), gate["status_code"]
+        if gate["action"] == "warn":
+            return jsonify(gate["payload"]), gate["status_code"]
+
+        res = convert_saved_internship_to_application(
+            student_id,
+            saved_id,
+            application_date=gate.get("canonical_date") or requested_date,
+        )
         return jsonify(res), 200
     except KeyError as e:
         return jsonify({"success": False, "error": str(e)}), 404

@@ -1,0 +1,104 @@
+/* Duplicate Application Warning Modal & Banner Styles */
+/* Reuses existing theme tokens from static/css/style.css; flat SaaS styling. */
+
+.dup-warning-modal .modal-content {
+  background-color: var(--surface-bg, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--border-radius-md, 12px);
+}
+
+.dup-warning-modal .modal-header,
+.dup-warning-modal .modal-footer {
+  border-color: var(--border-color, #e2e8f0);
+}
+
+.dup-warning-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 575.98px) {
+  .dup-warning-comparison {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dup-warning-card {
+  background-color: var(--surface-secondary, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--border-radius-sm, 6px);
+  padding: 0.875rem;
+}
+
+.dup-warning-card-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #475569);
+  margin-bottom: 0.625rem;
+}
+
+.dup-warning-field {
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.375rem;
+  border-left: 3px solid transparent;
+}
+
+.dup-warning-field:last-child {
+  margin-bottom: 0;
+}
+
+.dup-warning-field-matched {
+  background-color: rgba(161, 98, 7, 0.1);
+  border-left-color: var(--warning-yellow, #a16207);
+}
+
+.dup-warning-field-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted, #64748b);
+}
+
+.dup-warning-field-value {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  word-break: break-word;
+}
+
+.dup-warning-fallback-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.5);
+  z-index: 1050;
+}
+
+[data-bs-theme="dark"] .dup-warning-modal .modal-content {
+  background-color: var(--card-bg, #1e293b);
+  color: var(--text-primary, #f1f5f9);
+  border-color: var(--border-color, #334155);
+}
+
+[data-bs-theme="dark"] .dup-warning-card {
+  background-color: var(--surface-secondary, #0f172a);
+  border-color: var(--border-color, #334155);
+}
+
+[data-bs-theme="dark"] .dup-warning-field-matched {
+  background-color: rgba(234, 179, 8, 0.16);
+  border-left-color: #eab308;
+}
+
+[data-bs-theme="dark"] .dup-warning-field-value {
+  color: var(--text-primary, #f8fafc);
+}
+
+[data-bs-theme="dark"] .dup-warning-field-label,
+[data-bs-theme="dark"] .dup-warning-card-title {
+  color: var(--text-secondary, #cbd5e1);
+}

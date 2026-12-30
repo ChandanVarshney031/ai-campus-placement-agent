@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Offer-Letter Authenticity &amp; Clause Decoder – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  {% include "_theme_head.html" %}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+        <a href="/offer-decoder" class="btn btn-primary btn-sm">Offer Decoder</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container pb-5">
+    <div class="mb-3">
+      <h1 class="h3 mb-1">Offer-Letter Authenticity Checker &amp; Clause Decoder</h1>
+      <p class="text-muted mb-0">
+        Paste your offer letter text to decode clauses in plain language, spot red flags, and run a scam-verification checklist.
+      </p>
+    </div>
+
+    <div class="alert alert-warning small" role="note">
+      <strong>Disclaimer:</strong> Informational guidance only — not legal advice. Consult a qualified legal professional or your campus placement cell before signing binding agreements.
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <form id="offerDecoderForm" class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h5 mb-0">1. Offer Letter Input</h2>
+          </div>
+          <div class="card-body vstack gap-3">
+            <div>
+              <label for="senderEmail" class="form-label small fw-semibold">Sender Email (optional)</label>
+              <input type="email" id="senderEmail" class="form-control form-control-sm" placeholder="hr@company.com">
+            </div>
+            <div>
+              <label for="companyDomain" class="form-label small fw-semibold">Official Company Domain (optional)</label>
+              <input type="text" id="companyDomain" class="form-control form-control-sm" placeholder="company.com">
+            </div>
+            <div>
+              <label for="offerText" class="form-label small fw-semibold">Offer Letter Text</label>
+              <textarea id="offerText" class="form-control form-control-sm" rows="9" placeholder="Paste offer letter clauses here (bond, probation, notice period, IP, clawback, etc.)..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Decode &amp; Check Authenticity</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="col-lg-7 vstack gap-3">
+        <div class="card shadow-sm">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h5 mb-0">2. Risk-Flagged Summary</h2>
+            <span id="overallRiskBadge" class="badge bg-secondary">Awaiting Input</span>
+          </div>
+          <div class="card-body" id="clausesContainer">
+            <div class="text-muted small">Submit offer text to view clause-by-clause plain-language explanations.</div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h6 mb-0">3. Scam-Verification Checklist</h2>
+          </div>
+          <div class="card-body" id="scamChecklistContainer">
+            <div class="text-muted small">Checklist results will appear after analysis.</div>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h6 mb-0">4. Questions Before Signing</h2>
+          </div>
+          <div class="card-body">
+            <ul id="questionsBeforeSigning" class="small mb-0 ps-3 vstack gap-2"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      function getCsrfToken() {
+        return document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+      }
+
+      document.getElementById("offerDecoderForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const resp = await fetch("/api/offer-decoder/analyze", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: JSON.stringify({
+            offer_text: document.getElementById("offerText").value,
+            sender_email: document.getElementById("senderEmail").value,
+            company_domain: document.getElementById("companyDomain").value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) return;
+        const a = data.analysis;
+
+        document.getElementById("overallRiskBadge").textContent = a.overall_risk;
+
+        const clausesEl = document.getElementById("clausesContainer");
+        if (!a.clauses.length) {
+          clausesEl.innerHTML = '<div class="text-muted small">No high-risk clauses matched. Still verify notice period, probation, and CTC breakup.</div>';
+        } else {
+          clausesEl.innerHTML = a.clauses.map((c) => `
+            <div class="border rounded p-2 mb-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong class="small">${c.title}</strong>
+                <span class="badge bg-${c.risk === "critical" || c.risk === "high" ? "danger" : "warning text-dark"} text-uppercase">${c.risk}</span>
+              </div>
+              <div class="small mt-1">${c.plain_language}</div>
+              <div class="text-muted small fst-italic mt-1">${c.excerpt}</div>
+            </div>
+          `).join("");
+        }
+
+        document.getElementById("scamChecklistContainer").innerHTML = a.scam_checklist.map((item) => `
+          <div class="d-flex justify-content-between align-items-start border-bottom py-1 small">
+            <div>
+              <div class="fw-semibold">${item.check}</div>
+              <div class="text-muted">${item.detail}</div>
+            </div>
+            <span class="badge bg-${item.status === "pass" ? "success" : (item.status === "fail" ? "danger" : "warning text-dark")} text-uppercase">${item.status}</span>
+          </div>
+        `).join("");
+
+        document.getElementById("questionsBeforeSigning").innerHTML = a.questions_before_signing
+          .map((q) => `<li>${q}</li>`)
+          .join("");
+      });
+    });
+  </script>
+</body>
+
+</html>

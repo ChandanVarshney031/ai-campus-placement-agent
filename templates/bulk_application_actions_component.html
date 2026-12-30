@@ -18,25 +18,25 @@
         <option value="rejected">Mark Rejected</option>
         <option value="archived">Archive</option>
       </select>
-      <button class="btn btn-sm btn-primary" onclick="applyBulkStatus()">Apply Status</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnApplyBulkStatus">Apply Status</button>
 
       <!-- Tag Add Input -->
       <div class="input-group input-group-sm" style="width: 200px;">
         <input type="text" class="form-control bg-dark text-white border-secondary" id="bulkTagInput" placeholder="Add Tag (e.g. Dream)">
-        <button class="btn btn-outline-light" onclick="applyBulkTag()">Tag</button>
+        <button type="button" class="btn btn-outline-light" id="btnApplyBulkTag">Tag</button>
       </div>
 
       <!-- Delete Button -->
-      <button class="btn btn-sm btn-danger" onclick="applyBulkDelete()">
+      <button type="button" class="btn btn-sm btn-danger" id="btnApplyBulkDelete">
         <i class="bi bi-trash"></i>
       </button>
 
-      <button class="btn btn-sm btn-outline-secondary" onclick="clearBulkSelection()">Cancel</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnClearBulkSelection">Cancel</button>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let selectedApplicationIds = new Set();
 
 function toggleSelectApplication(appId, isChecked) {
@@ -122,4 +122,9 @@ function applyBulkDelete() {
   if (!confirm(`Delete ${selectedApplicationIds.size} selected application(s)? This cannot be undone.`)) return;
   executeBulkRequest('delete', {});
 }
+
+document.getElementById('btnApplyBulkStatus')?.addEventListener('click', applyBulkStatus);
+document.getElementById('btnApplyBulkTag')?.addEventListener('click', applyBulkTag);
+document.getElementById('btnApplyBulkDelete')?.addEventListener('click', applyBulkDelete);
+document.getElementById('btnClearBulkSelection')?.addEventListener('click', clearBulkSelection);
 </script>

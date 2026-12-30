@@ -72,7 +72,7 @@
   <!-- Swagger UI Bundle JS -->
   <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.35.1/swagger-ui-bundle.js" integrity="sha384-J5eKRXKO1KzUTPkO0GRmGH2WEYUg6SSZlufilxvTwI6nmhLumjNWFMby3QQnyobZ" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.35.1/swagger-ui-standalone-preset.js" integrity="sha384-My2aDM4r2Mbm3ybHcubKm9O9U8FEjvF/O5nGvE9YK5dzqOTbWEKa79RPJ1krdMaF" crossorigin="anonymous"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     window.onload = function () {
       SwaggerUIBundle({
         url: "{{ spec_url|default('/api/openapi.json') }}",

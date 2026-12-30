@@ -14,6 +14,7 @@ import { escapeHtml, showToast } from "./utils.js";
 import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./common.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
+import { SkeletonLoader } from "./skeleton-loader.js";
 import {
   analyzeTranscriptDelivery,
   getLocalSessionSpeechProgress,
@@ -1638,8 +1639,14 @@ export function initMockInterview() {
     answerInput.value = "";
     triggerWordCounter(answerInput);
 
-    // Append loader bubble from Interview Agent
-    const loaderBubble = appendChatBubble("<i>Interview Agent & STAR Story Coach are analyzing your response and verbal delivery...</i>", "agent");
+    // Append skeleton loader bubble from Interview Agent without resetting active timer or state
+    const loaderBubble = appendChatBubble("", "agent");
+    if (loaderBubble) {
+      SkeletonLoader.show(loaderBubble, "mock-interview", {
+        includeInput: false,
+        label: "Evaluating your interview response...",
+      });
+    }
 
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";

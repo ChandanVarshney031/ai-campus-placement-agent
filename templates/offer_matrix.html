@@ -122,7 +122,7 @@
   </nav>
 </main>
 
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         document.addEventListener("DOMContentLoaded", () => {
             const slotsHost = document.getElementById("offerSlotsContainer");
             const addSlotBtn = document.getElementById("btnAddOfferSlot");

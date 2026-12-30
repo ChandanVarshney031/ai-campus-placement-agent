@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weekly Review Generator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Weekly-Review Generator</h1>
+      <div class="subtitle">Auto-populated from your prep activity data, with reflection prompts, plan carry-over, and shareable summaries.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Auto-Populated Activity Summary</h2>
+        <div class="item">DSA Problems Reviewed: <strong>{{ activity.dsa_problems_reviewed }}</strong></div>
+        <div class="item">OA Mocks Completed: <strong>{{ activity.oa_mocks_completed }}</strong></div>
+        <div class="item">Study Debriefs Logged: <strong>{{ activity.study_debriefs_logged }}</strong></div>
+        <div class="item">Active Habit Intentions: <strong>{{ activity.habit_intentions_active }}</strong></div>
+      </div>
+
+      <div class="card">
+        <h2>Reflection & Plan Carry-Over</h2>
+        <label>Top Wins This Week</label>
+        <textarea id="w-wins" rows="2" placeholder="e.g., Mastered Sliding Window pattern, scored 82% in TCS NQT mock"></textarea>
+        <label>Key Bottlenecks</label>
+        <textarea id="w-bottlenecks" rows="2" placeholder="e.g., DP state transitions took too long"></textarea>
+        <label>Carry-Over Priorities for Next Week (one per line)</label>
+        <textarea id="w-carry" rows="3" placeholder="Finish Graphs & DP pattern&#10;Complete 1 Amazon OA mock"></textarea>
+        <button onclick="saveReview()">Generate & Save Weekly Review</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Saved Weekly Reviews</h2>
+      {% for r in reviews %}
+      <div class="item">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Week {{ r.week_label }}</strong>
+          <a href="/weekly-review/share/{{ r.share_token }}" target="_blank" style="color:var(--accent);">Shareable Summary</a>
+        </div>
+        <div class="muted">Wins: {{ r.wins or '—' }}</div>
+        <div class="muted">Carry-Over: {{ r.carry_over | join(', ') if r.carry_over else 'None' }}</div>
+      </div>
+      {% else %}
+      <div class="muted">No weekly reviews saved yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function saveReview() {
+      const res = await fetch('/api/weekly-review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          wins: document.getElementById('w-wins').value,
+          bottlenecks: document.getElementById('w-bottlenecks').value,
+          carry_over: document.getElementById('w-carry').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

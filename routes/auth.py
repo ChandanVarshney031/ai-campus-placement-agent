@@ -2242,6 +2242,7 @@ def notification_settings_view():
 
     from utils.simple_english_settings import get_simple_english_preference
     from utils.user_timezone_service import get_user_timezone_metadata
+    from utils.notification_policy_service import COMMON_TIMEZONES, get_quiet_hours_settings
 
     from utils.ats_percentile_service import (
         WHAT_IS_SHARED_EXPLANATION,
@@ -2271,6 +2272,7 @@ def notification_settings_view():
         browser_timezone=flask_session.get("user_timezone"),
     )
     ats_percentile_opted_in = get_student_ats_percentile_opt_in(student_id)
+    quiet_hours = get_quiet_hours_settings(student_id)
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
@@ -2294,6 +2296,8 @@ def notification_settings_view():
         timezone_info=timezone_info,
         ats_percentile_opted_in=ats_percentile_opted_in,
         ats_percentile_explanation=WHAT_IS_SHARED_EXPLANATION,
+        quiet_hours=quiet_hours,
+        available_timezones=COMMON_TIMEZONES,
     )
 
 
@@ -2385,7 +2389,40 @@ def api_update_notification_preferences():
         }), 200
     except Exception as e:
         logger.error(f"Error updating notification preferences: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Could not update notification preferences."}), 500
+
+
+@auth_bp.route("/api/notifications/quiet-hours", methods=["GET", "PUT", "POST"])
+def api_user_notification_quiet_hours():
+    """Retrieve or update per-user timezone-aware quiet hours and defer/drop rules (#2947)."""
+    from utils.notification_policy_service import (
+        get_quiet_hours_settings,
+        update_quiet_hours_settings,
+    )
+
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    if request.method == "GET":
+        return jsonify({"success": True, "quiet_hours": get_quiet_hours_settings(user_id)}), 200
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        updated = update_quiet_hours_settings(
+            user_id,
+            quiet_hours_enabled=payload.get("quiet_hours_enabled") if "quiet_hours_enabled" in payload else None,
+            quiet_start=payload.get("quiet_start") if "quiet_start" in payload else None,
+            quiet_end=payload.get("quiet_end") if "quiet_end" in payload else None,
+            timezone_id=payload.get("timezone_id") if "timezone_id" in payload else None,
+            deadlines_quiet_action=payload.get("deadlines_quiet_action") if "deadlines_quiet_action" in payload else None,
+            streak_quiet_action=payload.get("streak_quiet_action") if "streak_quiet_action" in payload else None,
+            system_quiet_action=payload.get("system_quiet_action") if "system_quiet_action" in payload else None,
+        )
+        return jsonify({"success": True, "quiet_hours": updated}), 200
+    except ValueError as exc:
+        logger.warning(f"Invalid quiet hours configuration: {exc}")
+        return jsonify({"success": False, "error": "Invalid quiet hours or delivery policy settings."}), 400
 
 
 @auth_bp.route("/api/notifications/preferences/master-toggle", methods=["POST"])
@@ -2408,7 +2445,7 @@ def api_toggle_master_notifications():
         }), 200
     except Exception as e:
         logger.error(f"Error toggling master notifications: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Could not update master notification setting."}), 500
 
 
 @auth_bp.route("/notification-preferences", methods=["GET"])

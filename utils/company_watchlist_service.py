@@ -358,7 +358,9 @@ class CompanyWatchlistService:
             email_svc.send_email(
                 recipient_email=user["email"],
                 subject=subject,
-                html_content=content
+                html_content=content,
+                user_id=student_id,
+                category="placement_drive_alerts",
             )
         except Exception as e:
             logger.debug("Optional email dispatch skipped or failed for student %s: %s", student_id, e)

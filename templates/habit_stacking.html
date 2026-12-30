@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habit-Stacking & Implementation Intentions</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Habit-Stacking & Implementation Intentions</h1>
+      <div class="subtitle">Pair placement prep with existing daily routines and track your adherence.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Implementation-Intention Builder</h2>
+        <label>When (Existing Routine Cue)</label>
+        <input id="h-cue" placeholder="e.g., After morning coffee" />
+        <label>I will (Prep Action)</label>
+        <input id="h-action" placeholder="e.g., Solve 1 DSA medium problem" />
+        <label>Duration (minutes)</label>
+        <input id="h-dur" type="number" min="5" max="180" value="25" />
+        <label>Location</label>
+        <input id="h-loc" value="Study desk" />
+        <button onclick="saveIntention()">Save Implementation Intention</button>
+      </div>
+
+      <div class="card">
+        <h2>Suggested Habit Stacks</h2>
+        {% for s in dashboard.suggestions %}
+        <div class="item">
+          <strong>{{ s.routine }}</strong>
+          <div class="muted">{{ s.suggested_stack }} ({{ s.location }})</div>
+          <button class="secondary" style="margin-top:6px;"
+                  onclick="fillSuggestion('{{ s.routine }}', '{{ s.suggested_stack }}', '{{ s.location }}')">Use Template</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>My Active Intentions & Adherence</h2>
+      {% for i in dashboard.intentions %}
+      <div class="item" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div>
+          <strong>{{ i.statement }}</strong>
+          <div class="muted">Adherence: {{ i.adherence_pct }}% ({{ i.checkins_completed }}/{{ i.checkins_total }} check-ins)</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button onclick="checkin('{{ i.intention_id }}', true)">Done Today</button>
+          <button class="secondary" onclick="checkin('{{ i.intention_id }}', false)">Missed</button>
+        </div>
+      </div>
+      {% else %}
+      <div class="muted">No implementation intentions saved yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    function fillSuggestion(cue, action, loc) {
+      document.getElementById('h-cue').value = cue;
+      document.getElementById('h-action').value = action;
+      document.getElementById('h-loc').value = loc;
+    }
+
+    async function saveIntention() {
+      const res = await fetch('/api/habit-stacking/intentions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          cue_routine: document.getElementById('h-cue').value,
+          prep_action: document.getElementById('h-action').value,
+          duration_minutes: document.getElementById('h-dur').value,
+          location: document.getElementById('h-loc').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+
+    async function checkin(id, completed) {
+      const res = await fetch(`/api/habit-stacking/intentions/${id}/checkin`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ completed })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

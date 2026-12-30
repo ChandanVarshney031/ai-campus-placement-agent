@@ -11,6 +11,7 @@ import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart
 import { isReducedMotion } from "./motion.js";
 import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
 import { initResumeSuggestionDraft } from "./resume_suggestion_draft.js";
+import { SkeletonLoader } from "./skeleton-loader.js";
 
 export function initSkillGapFilter() {
   const searchInput = document.getElementById("skillSearchInput");
@@ -88,10 +89,11 @@ export function initRoleSkillGapSelector() {
   const container = document.getElementById("dashboardContainer");
   const analysisId = (container && container.getAttribute("data-analysis-id")) ||
     (window.location.pathname.split("/")[2] || "");
+  const roleGapGuard = SkeletonLoader.createRequestGuard();
 
-  roleSelector.addEventListener("change", async function () {
-    const selectedRoleId = this.value;
+  async function loadRoleSkillGap(selectedRoleId) {
     if (!selectedRoleId) return;
+    const req = roleGapGuard.next();
 
     // Elements to update
     const scoreBadge = document.getElementById("roleMatchScore");
@@ -104,13 +106,24 @@ export function initRoleSkillGapSelector() {
     const countBadge = document.getElementById("skillFilterCount");
 
     if (scoreBadge) {
-      scoreBadge.innerHTML = '<span class="spinner-border spinner-border-sm text-primary" role="status"></span>';
+      scoreBadge.setAttribute("aria-busy", "true");
+      scoreBadge.textContent = "—";
+    }
+    if (tableBody) {
+      SkeletonLoader.show(tableBody, "table", {
+        rows: 4,
+        cols: 6,
+        tableBodyMode: true,
+        label: "Loading role skill-gap breakdown...",
+      });
     }
 
     try {
       let data = null;
       if (analysisId) {
-        const resp = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/role-skill-gap?role=${encodeURIComponent(selectedRoleId)}`);
+        const resp = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/role-skill-gap?role=${encodeURIComponent(selectedRoleId)}`, {
+          signal: req.signal,
+        });
         if (resp.ok) {
           data = await resp.json();
         }
@@ -121,16 +134,20 @@ export function initRoleSkillGapSelector() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ role_id: selectedRoleId, analysis_id: analysisId }),
+          signal: req.signal,
         });
         if (resp.ok) {
           data = await resp.json();
         }
       }
+      if (!req.isCurrent()) return;
 
       if (!data || (!data.success && data.status !== "success")) {
         throw new Error((data && data.error) ? data.error : "Failed to load role skill gap data");
       }
 
+      if (tableBody) SkeletonLoader.hide(tableBody);
+      if (scoreBadge) scoreBadge.removeAttribute("aria-busy");
       const roleData = data.data || data;
 
       // 1. Update Match Score
@@ -256,9 +273,25 @@ export function initRoleSkillGapSelector() {
       window.history.replaceState({}, "", newUrl.toString());
 
     } catch (err) {
+      if (!req.isCurrent() || (err && err.name === "AbortError")) return;
       console.error("Error switching target role benchmark:", err);
-      if (scoreBadge) scoreBadge.textContent = "Error";
+      if (scoreBadge) {
+        scoreBadge.removeAttribute("aria-busy");
+        scoreBadge.textContent = "—";
+      }
+      if (tableBody) {
+        SkeletonLoader.showError(
+          tableBody,
+          "Unable to load skill-gap analysis for this role. Please try again.",
+          () => loadRoleSkillGap(selectedRoleId),
+          { cols: 6, tableBodyMode: true }
+        );
+      }
     }
+  }
+
+  roleSelector.addEventListener("change", function () {
+    loadRoleSkillGap(this.value);
   });
 }
 
@@ -360,6 +393,33 @@ export function initRoadmapTracker() {
     }
   }
 
+  const isDemoDashboard =
+    analysisId === "demo-sample-analysis" ||
+    analysisId === "demo_sample_analysis" ||
+    analysisId === "demo" ||
+    Boolean(document.getElementById("demoDataBanner"));
+
+  function syncRoadmapToServer(taskIds, replace = true) {
+    if (isDemoDashboard || typeof fetch !== "function") return;
+    const csrfToken = typeof getCsrfToken === "function" ? getCsrfToken() : "";
+    if (!csrfToken) return;
+    fetch("/api/v1/placement-progress/roadmap/sync", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify({
+        analysis_id: analysisId,
+        completed_task_ids: taskIds,
+        replace: Boolean(replace),
+      }),
+    }).catch((err) => {
+      console.debug("Roadmap server sync skipped:", err);
+    });
+  }
+
   allCheckboxes.forEach((cb) => {
     const taskId = cb.getAttribute("data-task-id");
     if (taskId && completedTasks.has(taskId)) {
@@ -378,13 +438,15 @@ export function initRoadmapTracker() {
         if (span) span.style.textDecoration = "none";
       }
 
+      const serializedIds = Array.from(completedTasks);
       try {
-        localStorage.setItem(storageKey, JSON.stringify(Array.from(completedTasks)));
+        localStorage.setItem(storageKey, JSON.stringify(serializedIds));
       } catch (e) {
         console.warn("Failed saving roadmap task progress to localStorage:", e);
       }
 
       updateVisuals();
+      syncRoadmapToServer(serializedIds, true);
     });
   });
 
@@ -402,6 +464,7 @@ export function initRoadmapTracker() {
         if (span) span.style.textDecoration = "none";
       });
       updateVisuals();
+      syncRoadmapToServer([], true);
     });
   }
 
@@ -939,28 +1002,57 @@ export function initProgressTracker() {
 
   if (diffModal && selectBaseline) {
     const currentAnalysisId = diffModal.getAttribute("data-current-id");
+    const diffGuard = SkeletonLoader.createRequestGuard();
 
-    selectBaseline.addEventListener("change", async () => {
+    async function loadVersionDiff() {
       const baselineId = selectBaseline.value;
       if (!baselineId || !currentAnalysisId) return;
+      const req = diffGuard.next();
 
-      if (diffLoadingSpinner) diffLoadingSpinner.classList.remove("d-none");
-      if (diffContentArea) diffContentArea.classList.add("opacity-25");
+      if (diffLoadingSpinner) {
+        diffLoadingSpinner.classList.remove("d-none");
+        SkeletonLoader.show(diffLoadingSpinner, "resume-analysis", {
+          rows: 2,
+          label: "Computing granular iteration diff...",
+        });
+      }
+      if (diffContentArea) diffContentArea.classList.add("d-none");
 
       try {
-        const response = await fetch(`/api/progress/diff/${baselineId}/${currentAnalysisId}`);
+        const response = await fetch(`/api/progress/diff/${encodeURIComponent(baselineId)}/${encodeURIComponent(currentAnalysisId)}`, {
+          signal: req.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
         const data = await response.json();
+        if (!req.isCurrent()) return;
 
         if (data.status === "success" && data.diff) {
           renderDiffModalContent(data.diff);
+          if (diffLoadingSpinner) {
+            SkeletonLoader.hide(diffLoadingSpinner);
+            diffLoadingSpinner.classList.add("d-none");
+          }
+          if (diffContentArea) diffContentArea.classList.remove("d-none");
+        } else {
+          throw new Error(data.error || "Comparison data unavailable");
         }
       } catch (err) {
+        if (!req.isCurrent() || (err && err.name === "AbortError")) return;
         console.error("Failed to fetch version diff comparison:", err);
-      } finally {
-        if (diffLoadingSpinner) diffLoadingSpinner.classList.add("d-none");
-        if (diffContentArea) diffContentArea.classList.remove("opacity-25");
+        if (diffLoadingSpinner) {
+          diffLoadingSpinner.classList.remove("d-none");
+          SkeletonLoader.showError(
+            diffLoadingSpinner,
+            "Unable to load resume version comparison. Please try again.",
+            loadVersionDiff
+          );
+        }
       }
-    });
+    }
+
+    selectBaseline.addEventListener("change", loadVersionDiff);
   }
 
   function renderDiffModalContent(diff) {
@@ -1680,11 +1772,13 @@ export function initRoleBasedPrep() {
   const roleBtns = container.querySelectorAll(".dashboard-role-btn");
   const spinner = document.getElementById("rolePrepLoadingSpinner");
   const mainContent = document.getElementById("rolePrepMainContentArea");
+  const rolePrepGuard = SkeletonLoader.createRequestGuard();
 
   roleBtns.forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    async function loadRolePrep() {
       const selectedRole = btn.getAttribute("data-role");
       if (!selectedRole) return;
+      const req = rolePrepGuard.next();
 
       // Update button visual states
       roleBtns.forEach((b) => {
@@ -1694,24 +1788,51 @@ export function initRoleBasedPrep() {
       btn.classList.remove("btn-outline-secondary", "border-0");
       btn.classList.add("btn-primary", "shadow-sm", "active");
 
-      // Show loader
-      if (spinner) spinner.classList.remove("d-none");
-      if (mainContent) mainContent.style.opacity = "0.4";
+      // Show skeleton loader
+      if (spinner) {
+        spinner.classList.remove("d-none");
+        SkeletonLoader.show(spinner, "skill-gap", {
+          rows: 3,
+          label: `Loading ${selectedRole} preparation plan...`,
+        });
+      }
+      if (mainContent) mainContent.classList.add("d-none");
 
       try {
-        const response = await fetch(`/api/role-prep/${encodeURIComponent(analysisId)}?role=${encodeURIComponent(selectedRole)}`);
+        const response = await fetch(`/api/role-prep/${encodeURIComponent(analysisId)}?role=${encodeURIComponent(selectedRole)}`, {
+          signal: req.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
         const data = await response.json();
+        if (!req.isCurrent()) return;
 
         if (data && data.success) {
           updateRolePreparationUI(data);
+          if (spinner) {
+            SkeletonLoader.hide(spinner);
+            spinner.classList.add("d-none");
+          }
+          if (mainContent) mainContent.classList.remove("d-none");
+        } else {
+          throw new Error((data && data.error) || "Role preparation plan unavailable.");
         }
       } catch (err) {
+        if (!req.isCurrent() || (err && err.name === "AbortError")) return;
         console.error("Failed to load role preparation mode data:", err);
-      } finally {
-        if (spinner) spinner.classList.add("d-none");
-        if (mainContent) mainContent.style.opacity = "1";
+        if (spinner) {
+          spinner.classList.remove("d-none");
+          SkeletonLoader.showError(
+            spinner,
+            "Unable to load role preparation plan. Please try again.",
+            loadRolePrep
+          );
+        }
       }
-    });
+    }
+
+    btn.addEventListener("click", loadRolePrep);
   });
 
   function updateRolePreparationUI(data) {
@@ -2428,8 +2549,10 @@ export function initJobRecommendations() {
   const countBadge = document.getElementById("jobMatchedCount");
 
   let searchTimeout = null;
+  const jobsRequestGuard = SkeletonLoader.createRequestGuard();
 
   async function fetchJobRecommendations() {
+    const req = jobsRequestGuard.next();
     const loc = locationFilter ? locationFilter.value : "all";
     const rt = roleTypeFilter ? roleTypeFilter.value : "all";
     const exp = experienceFilter ? experienceFilter.value : "all";
@@ -2442,25 +2565,40 @@ export function initJobRecommendations() {
       search: q
     });
 
+    if (emptyState) emptyState.classList.add("d-none");
+    if (listContainer) {
+      SkeletonLoader.show(listContainer, "job-listing", {
+        count: 4,
+        layout: "card",
+        label: "Loading job recommendations...",
+      });
+    }
+
     try {
-      if (listContainer) {
-        listContainer.style.opacity = "0.6";
-      }
-      const response = await fetch(`/api/jobs/recommendations/${encodeURIComponent(analysisId)}?${params.toString()}`);
+      const response = await fetch(`/api/jobs/recommendations/${encodeURIComponent(analysisId)}?${params.toString()}`, {
+        signal: req.signal,
+      });
       if (!response.ok) {
         throw new Error(`Server returned ${response.status}`);
       }
       const data = await response.json();
+      if (!req.isCurrent()) return;
       if (!data.success) {
         throw new Error(data.error || "Failed to load job recommendations");
       }
 
+      if (listContainer) SkeletonLoader.hide(listContainer);
       renderJobRecommendations(data.jobs || [], data.suggestions_to_broaden || []);
     } catch (err) {
+      if (!req.isCurrent() || (err && err.name === "AbortError")) return;
       console.warn("Error fetching filtered job recommendations:", err);
-    } finally {
+      if (emptyState) emptyState.classList.add("d-none");
       if (listContainer) {
-        listContainer.style.opacity = "1";
+        SkeletonLoader.showError(
+          listContainer,
+          "Unable to load job recommendations. Please try again.",
+          fetchJobRecommendations
+        );
       }
     }
   }

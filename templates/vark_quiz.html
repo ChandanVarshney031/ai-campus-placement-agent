@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VARK Learning-Style Quiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.85rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>VARK Learning-Style Quiz</h1>
+        <div class="subtitle">Discover your Visual, Auditory, Read/Write, or Kinesthetic preference and adapt your placement prep format.</div>
+      </div>
+      <div>
+        {% if profile.has_profile %}
+        <span class="badge">Dominant: {{ profile.adaptation.modality }}</span>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Assessment</h2>
+        {% for q in questions %}
+        <div class="item">
+          <strong>{{ q.prompt }}</strong>
+          <select id="ans-{{ q.id }}" style="margin-top:6px;">
+            {% for key, text in q.options.items() %}
+            <option value="{{ key }}">{{ key }} — {{ text }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        <label class="muted">Reassessment Cadence (days)</label>
+        <select id="vark-cadence">
+          <option value="60">Every 60 days</option>
+          <option value="90" selected>Every 90 days</option>
+        </select>
+        <button onclick="submitVark()">Save Learning Profile</button>
+      </div>
+
+      <div class="card">
+        <h2>Adapted Content Recommendations</h2>
+        <div class="item">
+          <strong>Modality: {{ profile.adaptation.modality }}</strong>
+          <div class="muted">{{ profile.adaptation.format_hint }}</div>
+        </div>
+        {% for tool in profile.adaptation.recommended_tools %}
+        <div class="item">
+          <a href="{{ tool.url }}" style="color:var(--accent); font-weight:600;">{{ tool.label }}</a>
+        </div>
+        {% endfor %}
+        {% if profile.next_reassessment_date %}
+        <div class="muted">Next reassessment due: <strong>{{ profile.next_reassessment_date }}</strong></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const QIDS = {{ questions | map(attribute='id') | list | tojson }};
+    async function submitVark() {
+      const answers = {};
+      QIDS.forEach(id => {
+        answers[id] = document.getElementById(`ans-${id}`).value;
+      });
+      const res = await fetch('/api/vark/submit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          answers,
+          cadence_days: parseInt(document.getElementById('vark-cadence').value, 10)
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

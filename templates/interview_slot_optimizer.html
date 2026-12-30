@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Slot Optimizer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      background: #0f172a88;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; color: var(--success); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Interview Slot Optimizer</h1>
+        <div class="subtitle">Import interview slots, rank by offer likelihood × deadline, and auto-allocate prep micro-schedules with buffers.</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Import Interview Slot</h2>
+        <label>Company</label>
+        <input id="s-company" placeholder="e.g., Acme Corp" />
+        <label>Role</label>
+        <input id="s-role" value="Software Engineer" />
+        <label>Round Type</label>
+        <select id="s-round">
+          <option value="Technical">Technical</option>
+          <option value="System Design">System Design</option>
+          <option value="HR / Behavioral">HR / Behavioral</option>
+        </select>
+        <label>Start Date & Time (ISO)</label>
+        <input id="s-start" type="datetime-local" />
+        <label>Duration (minutes)</label>
+        <input id="s-dur" type="number" min="15" max="240" value="60" />
+        <label>Offer Likelihood (0.1 - 1.0)</label>
+        <input id="s-like" type="number" step="0.1" min="0.1" max="1.0" value="0.7" />
+        <button onclick="importSlot()">Add Interview Slot</button>
+        <div id="slot-msg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Prioritized Interview Slots</h2>
+        {% for s in plan.slots %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>{{ s.company }} · {{ s.round_type }}</strong>
+            <span class="badge">Priority {{ s.priority_score }}</span>
+          </div>
+          <div class="muted">{{ s.start_iso }} ({{ s.duration_minutes }}m) · Likelihood {{ (s.offer_likelihood * 100) | int }}%</div>
+          <button class="secondary" style="margin-top:6px;" onclick="deleteSlot('{{ s.slot_id }}')">Remove</button>
+        </div>
+        {% else %}
+        <div class="muted">No interview slots imported yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Auto-Generated Prep Micro-Schedules</h2>
+        {% for m in plan.micro_schedule %}
+        <div class="item">
+          <strong>{{ m.focus }}</strong>
+          <div class="muted">{{ m.start }} → {{ m.end }} ({{ m.duration_minutes }} min)</div>
+        </div>
+        {% else %}
+        <div class="muted">Add at least two spaced interview slots to auto-generate prep micro-schedules between them.</div>
+        {% endfor %}
+      </div>
+
+      <div class="card">
+        <h2>Buffer Recommendations</h2>
+        {% for b in plan.buffer_recommendations %}
+        <div class="item">
+          <strong>{{ b.company }}</strong>
+          <div class="muted">Warm-up: {{ b.warmup_window }}</div>
+          <div class="muted">Cool-down: {{ b.cooldown_window }}</div>
+          <div class="muted">{{ b.note }}</div>
+        </div>
+        {% else %}
+        <div class="muted">Buffer recommendations will appear once you import slots.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function importSlot() {
+      const res = await fetch('/api/interview-optimizer/slots', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          company: document.getElementById('s-company').value,
+          role: document.getElementById('s-role').value,
+          round_type: document.getElementById('s-round').value,
+          start_iso: document.getElementById('s-start').value,
+          duration_minutes: document.getElementById('s-dur').value,
+          offer_likelihood: document.getElementById('s-like').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        window.location.reload();
+      } else {
+        document.getElementById('slot-msg').textContent = data.message;
+      }
+    }
+
+    async function deleteSlot(slotId) {
+      await fetch(`/api/interview-optimizer/slots/${slotId}`, { method: 'DELETE' });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

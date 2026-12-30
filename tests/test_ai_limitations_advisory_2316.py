@@ -114,13 +114,15 @@ class TestAiLimitationsAdvisory2316(unittest.TestCase):
 
     def test_limitations_template_and_route_wiring(self) -> None:
         lim_html = (REPO_ROOT / "templates" / "limitations.html").read_text(encoding="utf-8")
-        self.assertIn('href="#main-content"', lim_html)
+        base_html = (REPO_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        combined_lim_html = lim_html + ("\n" + base_html if '{% extends "base.html" %}' in lim_html else "")
+        self.assertIn('href="#main-content"', combined_lim_html)
         self.assertIn("<h1", lim_html)
         self.assertIn("What the Scores Mean", lim_html)
         self.assertIn("Common Failure Cases", lim_html)
         self.assertIn("Why Results Can Vary", lim_html)
         self.assertIn("Report a problem", lim_html)
-        self.assertIn('integrity="sha384-', lim_html)
+        self.assertIn('integrity="sha384-', combined_lim_html)
 
         routes_analysis = (REPO_ROOT / "routes" / "analysis.py").read_text(encoding="utf-8")
         self.assertIn('@analysis_bp.route("/limitations"', routes_analysis)

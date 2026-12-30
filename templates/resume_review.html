@@ -685,7 +685,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 
   <!-- Review & Correction Page Script -->
-  <script type="module">
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module">
     import { buildResumeSummaries, summaryWordCount } from "{{ url_for('static', filename='js/modules/resume_summary.js') }}";
 
     document.addEventListener("DOMContentLoaded", function () {

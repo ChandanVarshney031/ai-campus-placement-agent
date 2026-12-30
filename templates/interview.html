@@ -12,8 +12,10 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
   <!-- Early Reduced Motion Resolution -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       try {
         var pref = localStorage.getItem("placement_motion_pref") || "system";
@@ -245,7 +247,7 @@
                     <span class="badge bg-primary text-white rounded-pill px-2 py-1"><i class="fa-solid fa-microphone-lines me-1"></i> Delivery & Speech Metrics</span>
                     <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2" id="speechDeliveryScoreBadge">Delivery Score: 100/100</span>
                   </div>
-                  <button type="button" class="btn btn-sm btn-link text-muted p-0" id="btnDismissSpeechMetrics" title="Dismiss speech metrics" onclick="document.getElementById('speechDeliveryMetricsCard').classList.add('d-none');">
+                  <button type="button" class="btn btn-sm btn-link text-muted p-0" id="btnDismissSpeechMetrics" title="Dismiss speech metrics" data-csp-action="hide-target" data-csp-target="speechDeliveryMetricsCard">
                     <i class="fa-solid fa-xmark"></i>
                   </button>
                 </div>
@@ -2166,7 +2168,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/interview.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/bookmarks.js') }}"></script>
   <!-- In-Interview Stories Script (#687) -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", () => {
       const useMyStoriesModal = document.getElementById("useMyStoriesModal");
       const matchingStoriesContainer = document.getElementById("matchingStoriesContainer");
@@ -2282,7 +2284,7 @@
       }
     });
   </script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const micBtn = document.getElementById("btnMic");
       const panel = document.getElementById("voiceTranscriptReviewPanel");
@@ -2412,7 +2414,7 @@
     </div>
   </div>
   <!-- Vercel Web Analytics -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const submitBtn = document.getElementById("btnSubmitQuestionReport");
       const reasonEl = document.getElementById("reportQuestionReason");
@@ -2450,7 +2452,7 @@
       });
     })();
   </script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const pasteEl = document.getElementById("jdPasteInput");
       const savedSel = document.getElementById("jdSavedSelect");
@@ -2503,7 +2505,7 @@
     })();
   </script>
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const notice = document.getElementById("timerVisibilityNotice");
       if (!notice) return;
@@ -2535,7 +2537,7 @@
       });
     })();
   </script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const translateBtn = document.getElementById("btnTranslateTranscript");
       const langSelect = document.getElementById("voiceLanguageSelect");
@@ -2574,5 +2576,14 @@
       });
     })();
   </script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
+  <div class="container pb-4">
+    {% set svf_interview_id = (interview.id if (interview is defined and interview and interview.id is defined and interview.id) else (analysis_id if analysis_id is defined else 'interview-session')) %}
+    {% with svf_activity_type='interview_evaluation', svf_activity_id=svf_interview_id, svf_heading='Was this mock interview helpful?' %}
+      {% include "components/feedback_widget.html" %}
+    {% endwith %}
+  </div>
+  {% include "components/feedback_report_modal.html" %}
+  <script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 </html>

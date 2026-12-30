@@ -519,17 +519,50 @@
         });
     }
 
+    var historyRequestGuard =
+      window.SkeletonLoader && typeof window.SkeletonLoader.createRequestGuard === "function"
+        ? window.SkeletonLoader.createRequestGuard()
+        : null;
+
     function refreshHistory() {
       var tbody = document.getElementById("mockHistoryTableBody");
       if (!tbody) return;
-      fetch("/api/mock-assessment/history")
+      var req = historyRequestGuard ? historyRequestGuard.next() : null;
+      if (window.SkeletonLoader) {
+        window.SkeletonLoader.show(tbody, "table", {
+          rows: 3,
+          cols: 4,
+          tableBodyMode: true,
+          label: "Loading mock assessment history...",
+        });
+      }
+      fetch("/api/mock-assessment/history", {
+        signal: req ? req.signal : undefined,
+      })
         .then(function (r) {
-          return r.ok ? r.json() : null;
+          if (!r.ok) {
+            throw new Error("HTTP " + r.status);
+          }
+          return r.json();
         })
         .then(function (data) {
-          if (!data || !Array.isArray(data.attempts)) return;
+          if (req && !req.isCurrent()) return;
+          if (window.SkeletonLoader) {
+            window.SkeletonLoader.hide(tbody);
+          }
+          if (!data || !Array.isArray(data.attempts)) {
+            throw new Error("Invalid response");
+          }
           if (data.attempts.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">No submitted mock assessments yet.</td></tr>';
+            if (window.SkeletonLoader) {
+              window.SkeletonLoader.showEmpty(
+                tbody,
+                "No submitted mock assessments yet.",
+                { cols: 4, tableBodyMode: true }
+              );
+            } else {
+              tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">No submitted mock assessments yet.</td></tr>';
+            }
             return;
           }
           tbody.innerHTML = data.attempts
@@ -545,7 +578,17 @@
             })
             .join("");
         })
-        .catch(function () {});
+        .catch(function (err) {
+          if ((req && !req.isCurrent()) || (err && err.name === "AbortError")) return;
+          if (window.SkeletonLoader) {
+            window.SkeletonLoader.showError(
+              tbody,
+              "Unable to load mock assessment history. Please try again.",
+              refreshHistory,
+              { cols: 4, tableBodyMode: true }
+            );
+          }
+        });
     }
 
     if (patternSelect) {

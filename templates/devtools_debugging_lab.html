@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browser DevTools Debugging Practice Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .solution { display: none; border-top: 1px solid var(--border); padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Browser DevTools Debugging Practice Lab</h1>
+      <div class="subtitle">Practice diagnosing seeded bugs across Console, Network, and Elements panels with guided steps and self-check solutions.</div>
+    </header>
+
+    <div class="grid">
+      {% for ex in exercises %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>{{ ex.title }}</strong>
+          <span class="badge">{{ ex.panel }} Panel</span>
+        </div>
+        <ol class="muted" style="margin:0; padding-left:18px;">
+          {% for step in ex.steps %}<li>{{ step }}</li>{% endfor %}
+        </ol>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          {% if ex.id == 'console-null-ref' %}
+          <button onclick="triggerConsoleBug()">Trigger Buggy Profile Render</button>
+          {% elif ex.id == 'network-404-payload' %}
+          <button onclick="triggerNetworkBug()">Fetch Non-Existent Endpoint</button>
+          {% endif %}
+          <button class="secondary" onclick="toggleSolution('{{ ex.id }}')">Show Self-Check Solution</button>
+        </div>
+        <div id="sol-{{ ex.id }}" class="solution muted">
+          <strong>Solution:</strong> {{ ex.solution }}<br/>
+          <a href="{{ ex.interview_link }}" style="color:var(--accent);">Related Interview Questions →</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    function triggerConsoleBug() {
+      const user = { id: 42 };
+      // Intentional seeded bug for DevTools Console practice
+      console.log(user.profile.name.toUpperCase());
+    }
+
+    async function triggerNetworkBug() {
+      await fetch('/api/devtools-lab/non-existent-endpoint');
+    }
+
+    function toggleSolution(id) {
+      const el = document.getElementById(`sol-${id}`);
+      el.style.display = el.style.display === 'block' ? 'none' : 'block';
+    }
+  </script>
+</body>
+</html>

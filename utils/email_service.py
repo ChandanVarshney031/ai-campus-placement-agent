@@ -1000,12 +1000,45 @@ class EmailNotificationService:
         subject: str,
         html_content: str,
         plain_text: Optional[str] = None,
+        *,
+        user_id: Optional[str] = None,
+        category: Optional[str] = None,
+        priority: str = "normal",
+        now_dt: Optional[Any] = None,
     ) -> bool:
         """
         Sends an HTML email with guaranteed plain-text alternative (#889).
+        When ``user_id`` and ``category`` are supplied, checks per-user category
+        preferences and timezone-aware quiet hours before dispatching (#2947).
         Catches all network and SMTP failures gracefully without crashing calling workflows.
         Never logs email bodies.
         """
+        if user_id and category:
+            try:
+                from utils.notification_policy_service import evaluate_notification_delivery
+
+                decision = evaluate_notification_delivery(
+                    user_id,
+                    category=category,
+                    channel="email",
+                    priority=priority,
+                    now_dt=now_dt,
+                    defer_payload={
+                        "recipient_email": (recipient_email or "").strip(),
+                        "subject": subject,
+                    },
+                )
+                if not decision["allowed"]:
+                    logger.info(
+                        "Suppressed email user_id=%s category=%s reason=%s",
+                        user_id,
+                        category,
+                        decision["reason"],
+                    )
+                    return False
+            except Exception as policy_err:
+                logger.warning("Email notification policy check warning: %s", policy_err)
+
         recipient_email = (recipient_email or "").strip()
         if not recipient_email or "@" not in recipient_email:
             logger.warning(
@@ -1322,6 +1355,8 @@ class EmailNotificationService:
         role_title: str,
         applied_date: str,
         locale: str = DEFAULT_OUTPUT_LOCALE,
+        *,
+        user_id: Optional[str] = None,
     ) -> bool:
         """Dispatches confirmation when candidate logs a new application (#186, #889)."""
         data = self.build_templated_email(
@@ -1337,6 +1372,8 @@ class EmailNotificationService:
             subject=data["subject"],
             html_content=data["html"],
             plain_text=data["plain_text"],
+            user_id=user_id,
+            category="application_status_updates",
         )
 
     def send_status_change_email(
@@ -1349,6 +1386,8 @@ class EmailNotificationService:
         new_status: str,
         notes: Optional[str] = None,
         locale: str = DEFAULT_OUTPUT_LOCALE,
+        *,
+        user_id: Optional[str] = None,
     ) -> bool:
         """Dispatches notification when application pipeline stage changes (#186, #889)."""
         data = self.build_templated_email(
@@ -1366,6 +1405,8 @@ class EmailNotificationService:
             subject=data["subject"],
             html_content=data["html"],
             plain_text=data["plain_text"],
+            user_id=user_id,
+            category="application_status_updates",
         )
 
     def send_interview_reminder_email(

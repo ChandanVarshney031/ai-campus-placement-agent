@@ -406,7 +406,7 @@
       No questions match this difficulty. <button type="button" id="qbDifficultyReset" class="btn btn-link btn-sm p-0 align-baseline">Reset filter</button>
     </div>
   </section>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var bar = document.getElementById("qbDifficultyFilter");
       var empty = document.getElementById("qbDifficultyEmpty");
@@ -471,7 +471,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     // State management for session favorites
     let favoritesSet = new Set({{ session_favorites_json|safe }});
 

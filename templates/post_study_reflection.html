@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Post-Study Reflection Generator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Post-Study Reflection Generator</h1>
+      <div class="subtitle">Auto-generated retention prompts, reflection logging, next-step integration, and reflection history.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>New Reflection</h2>
+        <select id="r-tpl">
+          {% for key, tpl in templates.items() %}
+          <option value="{{ key }}">{{ tpl.name }}</option>
+          {% endfor %}
+        </select>
+        <input id="r-topic" placeholder="Session Topic (e.g., Dijkstra's Algorithm)" />
+        <button class="secondary" onclick="generatePrompts()">Generate Prompts</button>
+        <div id="r-prompts" class="muted"></div>
+        <textarea id="r-text" rows="4" placeholder="Write your reflection here..."></textarea>
+        <button onclick="saveReflection()">Save Reflection</button>
+      </div>
+
+      <div class="card">
+        <h2>Reflection History</h2>
+        {% for h in history %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ h.session_topic }}</strong>
+            <span class="badge">{{ h.template_id }}</span>
+          </div>
+          <div class="muted">{{ h.reflection_text }}</div>
+          <div class="muted" style="margin-top:4px;">Next Step: <strong>{{ h.next_step }}</strong></div>
+        </div>
+        {% else %}
+        <div class="muted">No reflections logged yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function generatePrompts() {
+      const res = await fetch('/api/post-study-reflection/prompts', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          session_topic: document.getElementById('r-topic').value,
+          template_id: document.getElementById('r-tpl').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById('r-prompts').innerHTML = data.prompts.map(p => `• ${p}`).join('<br/>');
+      }
+    }
+
+    async function saveReflection() {
+      const res = await fetch('/api/post-study-reflection', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          template_id: document.getElementById('r-tpl').value,
+          session_topic: document.getElementById('r-topic').value,
+          reflection_text: document.getElementById('r-text').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

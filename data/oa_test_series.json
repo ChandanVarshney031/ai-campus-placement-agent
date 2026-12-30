@@ -1,0 +1,50 @@
+{
+  "series": [
+    {
+      "series_id": "tcs-nqt-2026",
+      "title": "TCS NQT Full-Length Mock",
+      "company": "TCS",
+      "duration_minutes": 90,
+      "difficulty": "Medium",
+      "sections": [
+        {"id": "aptitude", "name": "Numerical & Verbal Ability", "questions_count": 20, "time_minutes": 35},
+        {"id": "reasoning", "name": "Reasoning Ability", "questions_count": 15, "time_minutes": 25},
+        {"id": "coding", "name": "Hands-On Coding (2 Problems)", "questions_count": 2, "time_minutes": 30}
+      ]
+    },
+    {
+      "series_id": "amazon-sde-oa",
+      "title": "Amazon SDE-1 Online Assessment",
+      "company": "Amazon",
+      "duration_minutes": 75,
+      "difficulty": "Hard",
+      "sections": [
+        {"id": "dsa_coding", "name": "DSA Coding (Graphs & DP)", "questions_count": 2, "time_minutes": 60},
+        {"id": "work_style", "name": "Leadership Principles Work Style", "questions_count": 15, "time_minutes": 15}
+      ]
+    },
+    {
+      "series_id": "infosys-sp-oa",
+      "title": "Infosys Specialist Programmer Mock",
+      "company": "Infosys",
+      "duration_minutes": 120,
+      "difficulty": "Medium-Hard",
+      "sections": [
+        {"id": "coding_easy_med", "name": "Greedy & Arrays", "questions_count": 1, "time_minutes": 35},
+        {"id": "coding_hard", "name": "Trees & Dynamic Programming", "questions_count": 2, "time_minutes": 85}
+      ]
+    },
+    {
+      "series_id": "general-campus-oa",
+      "title": "General Campus Placement OA",
+      "company": "General",
+      "duration_minutes": 60,
+      "difficulty": "Medium",
+      "sections": [
+        {"id": "aptitude", "name": "Quantitative Aptitude", "questions_count": 15, "time_minutes": 20},
+        {"id": "core_cs", "name": "Core CS MCQs (OS/DBMS/CN)", "questions_count": 15, "time_minutes": 20},
+        {"id": "coding", "name": "Coding Problem", "questions_count": 1, "time_minutes": 20}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Group-Study Matcher & Prep Partners</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+      border: 1px solid #38bdf844;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h2 { margin: 0; font-size: 1.15rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      background: #0f172a88;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; min-height: 20px; color: var(--success); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .tab-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Group-Study Matcher & Prep Partners</h1>
+        <div class="subtitle">Find compatible peers, schedule calendar-synced sessions, practice in group rooms, and build your reputation.</div>
+      </div>
+      <div>
+        <span class="badge">Trust Tier: {{ reputation.trust_tier }} ({{ reputation.overall_rating }}★)</span>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('matches', this)">Partner Matcher</button>
+      <button class="tab-btn" onclick="switchTab('rooms', this)">Practice Rooms</button>
+      <button class="tab-btn" onclick="switchTab('sessions', this)">Schedule & Calendar</button>
+      <button class="tab-btn" onclick="switchTab('profile', this)">My Profile & Safety</button>
+      <button class="tab-btn" onclick="switchTab('feedback', this)">Feedback & Moderation</button>
+    </div>
+
+    <!-- MATCHES PANEL -->
+    <section id="panel-matches" class="panel active">
+      <div class="card" style="margin-bottom: 20px;">
+        <h2>Compatibility Filters</h2>
+        <div class="grid">
+          <div>
+            <label for="f-track">Prep Track</label>
+            <select id="f-track">
+              <option value="">Any Track</option>
+              {% for t in prep_tracks %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="f-skill">Skill Level</label>
+            <select id="f-skill">
+              <option value="">Any Level</option>
+              {% for s in skill_levels %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="f-style">Study Style</label>
+            <select id="f-style">
+              <option value="">Any Style</option>
+              {% for st in study_styles %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="f-avail">Availability Slot</label>
+            <select id="f-avail">
+              <option value="">Any Slot</option>
+              {% for av in availability_slots %}<option value="{{ av }}">{{ av }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button onclick="loadMatches()">Apply Filters</button>
+        </div>
+      </div>
+      <div id="matches-list" class="grid">
+        {% for m in matches %}
+        <div class="card">
+          <div class="row" style="justify-content: space-between;">
+            <strong>{{ m.profile.display_name }}</strong>
+            <span class="badge">{{ m.compatibility.score }}% Match</span>
+          </div>
+          <div class="muted">{{ m.profile.target_role }} · {{ m.profile.skill_level }} · {{ m.profile.study_style }}</div>
+          <div class="muted">Tracks: {{ m.profile.prep_tracks | join(', ') }}</div>
+          <div class="muted">Reputation: {{ m.reputation.overall_rating }}★ ({{ m.reputation.trust_tier }})</div>
+        </div>
+        {% else %}
+        <div class="card"><div class="muted">No partner profiles found yet. Create your profile or invite peers!</div></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- ROOMS PANEL -->
+    <section id="panel-rooms" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Create Practice Room</h2>
+          <label for="r-name">Room Name</label>
+          <input id="r-name" placeholder="e.g., Graph & DP Mock Sprint" />
+          <label for="r-track">Track</label>
+          <select id="r-track">
+            {% for t in prep_tracks %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+          <label for="r-topic">Topic</label>
+          <input id="r-topic" placeholder="e.g., LeetCode Mediums + Complexity" />
+          <label for="r-max">Max Participants</label>
+          <input id="r-max" type="number" min="2" max="10" value="4" />
+          <button onclick="createRoom()">Create Room</button>
+          <div id="room-msg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Active Group Rooms</h2>
+          <div id="rooms-list" style="display:flex; flex-direction:column; gap:10px;">
+            {% for r in rooms %}
+            <div class="item">
+              <div class="row" style="justify-content:space-between;">
+                <strong>{{ r.name }}</strong>
+                <span class="badge">{{ r.participant_count }}/{{ r.max_participants }}</span>
+              </div>
+              <div class="muted">{{ r.track }} · {{ r.topic or 'General Practice' }}</div>
+              <div class="row" style="margin-top:8px;">
+                <button class="secondary" onclick="joinRoom('{{ r.room_id }}')">Join Room</button>
+              </div>
+            </div>
+            {% else %}
+            <div class="muted">No rooms created yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SESSIONS PANEL -->
+    <section id="panel-sessions" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Schedule Study Session</h2>
+          <label for="s-room">Room ID</label>
+          <input id="s-room" placeholder="e.g., room-abc123" />
+          <label for="s-title">Session Title</label>
+          <input id="s-title" placeholder="e.g., Mock System Design: URL Shortener" />
+          <label for="s-date">Date</label>
+          <input id="s-date" type="date" />
+          <label for="s-time">Start Time</label>
+          <input id="s-time" type="time" value="19:00" />
+          <label for="s-dur">Duration (minutes)</label>
+          <input id="s-dur" type="number" min="15" max="240" value="60" />
+          <button onclick="scheduleSession()">Schedule & Sync Calendar</button>
+          <div id="sess-msg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Upcoming Sessions</h2>
+          <div id="sessions-list" style="display:flex; flex-direction:column; gap:10px;">
+            {% for s in sessions %}
+            <div class="item">
+              <strong>{{ s.title }}</strong>
+              <div class="muted">{{ s.scheduled_date }} at {{ s.start_time }} ({{ s.duration_minutes }} min) · {{ s.track }}</div>
+              <div class="row" style="margin-top:8px;">
+                <a href="/api/group-study/sessions/{{ s.session_id }}/ics"><button class="secondary" type="button">Download .ICS</button></a>
+                <a href="{{ s.google_calendar_url }}" target="_blank" rel="noopener"><button type="button">Google Calendar</button></a>
+              </div>
+            </div>
+            {% else %}
+            <div class="muted">No sessions scheduled yet.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE & SAFETY PANEL -->
+    <section id="panel-profile" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>My Prep Partner Profile</h2>
+          <label for="p-name">Display Name</label>
+          <input id="p-name" value="{{ profile.display_name if profile else '' }}" placeholder="Your name" />
+          <label for="p-role">Target Role</label>
+          <input id="p-role" value="{{ profile.target_role if profile else 'Software Engineer' }}" />
+          <label for="p-tracks">Prep Tracks (comma-separated: dsa, core_cs, system_design, aptitude, behavioral)</label>
+          <input id="p-tracks" value="{{ profile.prep_tracks | join(', ') if profile else 'dsa, core_cs' }}" />
+          <label for="p-avail">Availability (comma-separated, e.g., Mon Evening, Sat Morning)</label>
+          <input id="p-avail" value="{{ profile.availability | join(', ') if profile else 'Mon Evening, Sat Morning' }}" />
+          <label for="p-skill">Skill Level</label>
+          <select id="p-skill">
+            {% for s in skill_levels %}
+            <option value="{{ s }}" {% if profile and profile.skill_level == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          <label for="p-style">Study Style</label>
+          <select id="p-style">
+            {% for st in study_styles %}
+            <option value="{{ st }}" {% if profile and profile.study_style == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+          <button onclick="saveProfile()">Save Profile</button>
+          <div id="profile-msg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Meetup Safety & Code of Conduct</h2>
+          <p class="muted">All prep partners must follow respectful communication, punctuality, and zero-harassment guidelines during group study rooms and meetups.</p>
+          <button class="secondary" onclick="acceptSafety()">Accept Safety Guidelines</button>
+          <div id="safety-msg" class="status-msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEEDBACK & MODERATION PANEL -->
+    <section id="panel-feedback" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Submit Partner Feedback</h2>
+          <label for="fb-user">Partner User ID</label>
+          <input id="fb-user" placeholder="e.g., user-1234abcd" />
+          <label for="fb-rel">Reliability (1-5)</label>
+          <input id="fb-rel" type="number" min="1" max="5" value="5" />
+          <label for="fb-prep">Preparedness (1-5)</label>
+          <input id="fb-prep" type="number" min="1" max="5" value="5" />
+          <label for="fb-comment">Comment</label>
+          <textarea id="fb-comment" rows="3" placeholder="Helpful session!"></textarea>
+          <button onclick="submitFeedback()">Submit Feedback</button>
+          <div id="fb-msg" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Safety Report</h2>
+          <label for="rep-user">Reported User ID</label>
+          <input id="rep-user" placeholder="e.g., user-1234abcd" />
+          <label for="rep-cat">Category</label>
+          <select id="rep-cat">
+            {% for c in report_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          </select>
+          <label for="rep-details">Details</label>
+          <textarea id="rep-details" rows="3" placeholder="Describe the issue..."></textarea>
+          <button class="danger" onclick="submitReport()">Submit Safety Report</button>
+          <div id="rep-msg" class="status-msg"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('panel-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function loadMatches() {
+      const params = new URLSearchParams({
+        track: document.getElementById('f-track').value,
+        skill_level: document.getElementById('f-skill').value,
+        study_style: document.getElementById('f-style').value,
+        availability: document.getElementById('f-avail').value
+      });
+      const res = await fetch('/api/group-study/matches?' + params.toString());
+      const data = await res.json();
+      const container = document.getElementById('matches-list');
+      if (!data.matches || data.matches.length === 0) {
+        container.innerHTML = '<div class="card"><div class="muted">No matching partners found.</div></div>';
+        return;
+      }
+      container.innerHTML = data.matches.map(m => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${m.profile.display_name}</strong>
+            <span class="badge">${m.compatibility.score}% Match</span>
+          </div>
+          <div class="muted">${m.profile.target_role} · ${m.profile.skill_level} · ${m.profile.study_style}</div>
+          <div class="muted">Tracks: ${m.profile.prep_tracks.join(', ')}</div>
+          <div class="muted">Reputation: ${m.reputation.overall_rating}★ (${m.reputation.trust_tier})</div>
+        </div>
+      `).join('');
+    }
+
+    async function saveProfile() {
+      const res = await fetch('/api/group-study/profile', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          display_name: document.getElementById('p-name').value,
+          target_role: document.getElementById('p-role').value,
+          prep_tracks: document.getElementById('p-tracks').value,
+          availability: document.getElementById('p-avail').value,
+          skill_level: document.getElementById('p-skill').value,
+          study_style: document.getElementById('p-style').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('profile-msg').textContent = data.success ? 'Profile saved!' : data.message;
+    }
+
+    async function acceptSafety() {
+      const res = await fetch('/api/group-study/safety/accept', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('safety-msg').textContent = data.success ? 'Safety guidelines accepted.' : data.message;
+    }
+
+    async function createRoom() {
+      const res = await fetch('/api/group-study/rooms', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('r-name').value,
+          track: document.getElementById('r-track').value,
+          topic: document.getElementById('r-topic').value,
+          max_participants: document.getElementById('r-max').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('room-msg').textContent = data.success ? `Room created: ${data.room.room_id}` : data.message;
+    }
+
+    async function joinRoom(roomId) {
+      const res = await fetch(`/api/group-study/rooms/${roomId}/join`, { method: 'POST' });
+      const data = await res.json();
+      alert(data.success ? `Joined ${data.room.name}!` : data.message);
+    }
+
+    async function scheduleSession() {
+      const res = await fetch('/api/group-study/sessions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          room_id: document.getElementById('s-room').value,
+          title: document.getElementById('s-title').value,
+          scheduled_date: document.getElementById('s-date').value,
+          start_time: document.getElementById('s-time').value,
+          duration_minutes: document.getElementById('s-dur').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('sess-msg').textContent = data.success ? `Session scheduled: ${data.session.session_id}` : data.message;
+    }
+
+    async function submitFeedback() {
+      const res = await fetch('/api/group-study/feedback', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          reviewee_user_id: document.getElementById('fb-user').value,
+          reliability: document.getElementById('fb-rel').value,
+          preparedness: document.getElementById('fb-prep').value,
+          comment: document.getElementById('fb-comment').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('fb-msg').textContent = data.success ? 'Feedback submitted!' : data.message;
+    }
+
+    async function submitReport() {
+      const res = await fetch('/api/group-study/safety/report', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          reported_user_id: document.getElementById('rep-user').value,
+          category: document.getElementById('rep-cat').value,
+          details: document.getElementById('rep-details').value
+        })
+      });
+      const data = await res.json();
+      document.getElementById('rep-msg').textContent = data.success ? 'Report submitted.' : data.message;
+    }
+  </script>
+</body>
+</html>

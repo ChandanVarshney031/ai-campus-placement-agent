@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elevator-Pitch Trainer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Elevator-Pitch Trainer & AI Feedback</h1>
+      <div class="subtitle">Build your script from profile data, rehearse with the teleprompter & timer, and track your score trend.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Profile Script Builder</h2>
+        <label>Name</label>
+        <input id="p-name" placeholder="e.g., Alex" />
+        <label>Target Role</label>
+        <input id="p-role" value="Software Engineer" />
+        <label>Top Skills</label>
+        <input id="p-skills" placeholder="e.g., Python, Flask, React" />
+        <label>Key Project</label>
+        <input id="p-project" placeholder="e.g., AI Campus Placement Agent" />
+        <button class="secondary" onclick="buildScript()">Generate Script</button>
+      </div>
+
+      <div class="card">
+        <h2>2. Teleprompter & Recorder</h2>
+        <textarea id="pitch-script" rows="5">{{ default_script }}</textarea>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="secondary" onclick="toggleTimer()" id="timer-btn">Start Rehearsal Timer</button>
+          <span id="timer-display" class="badge">0s</span>
+        </div>
+        <button onclick="submitTake()">Evaluate Pitch (AI Rubric)</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Best Take & Shareable Link</h2>
+        {% if history.best_take %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>Best Score: {{ history.best_take.overall_score }}/100</strong>
+            <a href="/elevator-pitch/share/{{ history.best_take.share_token }}" target="_blank" style="color:var(--accent);">Shareable Link</a>
+          </div>
+          <div class="muted" style="margin-top:6px;">{{ history.best_take.script_text }}</div>
+        </div>
+        {% else %}
+        <div class="muted">Submit your first take to unlock your shareable best-take link.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Iteration History (Trend: {{ history.score_trend | join(' → ') }})</h2>
+        {% for t in history.takes %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ t.overall_score }}/100 ({{ t.duration_seconds }}s)</strong>
+            <span class="badge">Hook {{ t.rubric.hook }}/35 · Rel {{ t.rubric.relevance }}/35 · Close {{ t.rubric.close }}/30</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">{{ t.feedback[0] }}</div>
+        </div>
+        {% else %}
+        <div class="muted">No takes recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let seconds = 0;
+    let timerId = null;
+
+    function toggleTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+        document.getElementById('timer-btn').textContent = 'Start Rehearsal Timer';
+      } else {
+        seconds = 0;
+        document.getElementById('timer-btn').textContent = 'Stop Timer';
+        timerId = setInterval(() => {
+          seconds += 1;
+          document.getElementById('timer-display').textContent = `${seconds}s`;
+        }, 1000);
+      }
+    }
+
+    async function buildScript() {
+      const res = await fetch('/api/elevator-pitch/build-script', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('p-name').value,
+          target_role: document.getElementById('p-role').value,
+          skills: document.getElementById('p-skills').value,
+          key_project: document.getElementById('p-project').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) document.getElementById('pitch-script').value = data.script;
+    }
+
+    async function submitTake() {
+      if (timerId) toggleTimer();
+      const res = await fetch('/api/elevator-pitch/evaluate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          target_role: document.getElementById('p-role').value,
+          script_text: document.getElementById('pitch-script').value,
+          duration_seconds: seconds || 45
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

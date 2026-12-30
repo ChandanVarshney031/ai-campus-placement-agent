@@ -56,7 +56,7 @@
             {% for task in data.tasks %}
             <li class="list-group-item d-flex justify-content-between align-items-center py-3">
               <div class="d-flex align-items-center gap-3">
-                <input class="form-check-input fs-5" type="checkbox" id="task-chk-{{ task.id }}" {{ 'checked' if task.is_completed else '' }} onchange="toggleDailyTask({{ task.id }})">
+                <input class="form-check-input fs-5 js-daily-task-toggle" type="checkbox" id="task-chk-{{ task.id }}" data-task-id="{{ task.id }}" {{ 'checked' if task.is_completed else '' }}>
                 <label class="form-check-label {{ 'text-decoration-line-through text-muted' if task.is_completed else 'fw-semibold text-dark' }}" for="task-chk-{{ task.id }}">
                   {{ task.title }}
                 </label>
@@ -146,13 +146,13 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" onclick="submitCustomTask()">Add Task</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitCustomTask">Add Task</button>
       </div>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 async function toggleDailyTask(taskId) {
   try {
     const res = await fetch(`/api/daily-prep/tasks/${taskId}/toggle`, { method: 'POST' });
@@ -177,5 +177,11 @@ async function submitCustomTask() {
     alert('Failed to add custom task.');
   }
 }
+
+document.addEventListener('change', (e) => {
+  const chk = e.target.closest('.js-daily-task-toggle');
+  if (chk) toggleDailyTask(Number(chk.dataset.taskId));
+});
+document.getElementById('btnSubmitCustomTask')?.addEventListener('click', submitCustomTask);
 </script>
 {% endblock %}

@@ -117,6 +117,7 @@ from .common import (
     get_db_connection,
 )
 from utils.application_csv_import_service import parse_csv_content as _parse_application_csv_content
+from utils.application_duplicate_service import evaluate_application_duplicate_gate
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
@@ -737,8 +738,35 @@ def job_applications_tracker():
         or request.headers.get("X-Requested-With") == "XMLHttpRequest"
     )
 
+    duplicate_warning = None
+    pending_application = None
+    response_status = 200
+
     if request.method == "POST":
-        payload = request.get_json(silent=True) or request.form
+        session_student_id = (
+            flask_session.get("user_id") or flask_session.get("student_id") or ""
+        ).strip()
+        if not session_student_id:
+            if is_api_request:
+                return jsonify({"success": False, "error": "Authentication required."}), 401
+            flash("Please log in to track job applications.", "warning")
+            return redirect(url_for("login", next=request.path))
+        student_id = session_student_id
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            payload = request.form
+
+        supplied_student_id = (
+            str(payload.get("student_id") or request.args.get("student_id") or "").strip()
+        )
+        if supplied_student_id and supplied_student_id != student_id:
+            error_message = "You cannot create applications for another student account."
+            if is_api_request:
+                return jsonify({"success": False, "error": error_message, "message": error_message}), 403
+            flash(error_message, "error")
+            return redirect(url_for("job_applications_tracker"))
+
         company = (payload.get("company_name") or payload.get("company") or "").strip()
         role = (payload.get("role_title") or payload.get("role") or "").strip()
         raw_status = (payload.get("status") or "Applied").strip()
@@ -755,6 +783,11 @@ def job_applications_tracker():
         job_type = (payload.get("job_type") or "Full-Time").strip()
         exp_level = (payload.get("experience_level") or "Entry-Level").strip()
         deadline_date = (payload.get("deadline_date") or "").strip() or None
+        confirmation_token = (
+            payload.get("duplicate_confirmation_token")
+            or payload.get("confirmation_token")
+            or ""
+        ).strip()
 
         if not company or not role:
             if is_api_request:
@@ -796,57 +829,24 @@ def job_applications_tracker():
                 }), 200
         else:
             app_id = f"app-{uuid.uuid4().hex[:12]}"
-        # Detect possible duplicate applications before saving (#1042).
-        duplicate = _find_application_import_duplicate(
-            get_job_applications(student_id=student_id),
-            {
-                "company_name": company,
-                "role_title": role,
-                "job_url": job_url,
-            },
-        )
 
-        if duplicate:
-            error_message = (
-                f"Possible duplicate application detected: "
-                f"{duplicate['reason']}. "
-                f"Existing application ID: {duplicate['application_id']}."
-            )
-
+        # Detect possible duplicate applications with server-validated confirmation.
+        secret_key = str(current_app.config.get("SECRET_KEY") or current_app.secret_key or "")
+        if not secret_key:
+            error_message = "Application duplicate verification is temporarily unavailable."
             if is_api_request:
-                return jsonify({
-                    "success": False,
-                    "duplicate": True,
-                    "error": error_message,
-                    "application_id": duplicate["application_id"],
-                    "reason": duplicate["reason"],
-                }), 409
+                return jsonify({"success": False, "error": error_message}), 500
+            flash(error_message, "error")
+            return redirect(url_for("job_applications_tracker"))
 
-            flash(error_message, "warning")
-            return redirect(
-                url_for("job_applications_tracker", student_id=student_id)
-            )
-        save_job_application(
-            app_id=app_id,
+        gate = evaluate_application_duplicate_gate(
             student_id=student_id,
             company_name=company,
             role_title=role,
-            status=status,
             application_date=app_date or None,
-            job_url=job_url,
-            job_description=job_description,
-            notes=notes,
-            location=location,
-            job_type=job_type,
-            experience_level=exp_level,
-            resume_analysis_id=resume_snapshot["id"] if resume_snapshot else None,
-            resume_filename=resume_snapshot["filename"] if resume_snapshot else None,
-            resume_version=resume_snapshot["version"] if resume_snapshot else None,
-            job_description_snapshot=job_description or None,
-            deadline_date=deadline_date,
+            confirmation_token=confirmation_token or None,
+            secret_key=secret_key,
         )
-        from utils.feature_usage_service import record_feature_usage
-        record_feature_usage("tracker_added")
 
         # Notify candidate via email if preference enabled (#186)
         try:
@@ -865,17 +865,34 @@ def job_applications_tracker():
         except Exception as mail_err:
             logger.warning(f"Error sending application creation email: {mail_err}")
 
-        if is_api_request:
-            created_app = get_job_application_by_id(app_id, student_id)
-            return jsonify({
-                "success": True,
-                "message": f"Application for '{role}' at '{company}' added successfully.",
-                "app_id": app_id,
-                "application": created_app
-            }), 201
+            # Notify candidate via email if preference enabled (#186)
+            try:
+                prefs = get_email_notification_preferences(student_id)
+                if prefs.get("email_enabled") and prefs.get("notify_application_created"):
+                    user_email = prefs.get("email") or payload.get("email") or f"{student_id}@student.campus.edu"
+                    email_service.send_application_created_email(
+                        recipient_email=user_email,
+                        student_name=student_id,
+                        company_name=company,
+                        role_title=role,
+                        applied_date=app_date_to_save or "Today",
+                        locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                        user_id=student_id,
+                    )
+            except Exception as mail_err:
+                logger.warning(f"Error sending application creation email: {mail_err}")
 
-        flash("Application record saved successfully!", "success")
-        return redirect(url_for("job_applications_tracker", student_id=student_id))
+            if is_api_request:
+                created_app = get_job_application_by_id(app_id, student_id)
+                return jsonify({
+                    "success": True,
+                    "message": f"Application for '{role}' at '{company}' added successfully.",
+                    "app_id": app_id,
+                    "application": created_app
+                }), 201
+
+            flash("Application record saved successfully!", "success")
+            return redirect(url_for("job_applications_tracker", student_id=student_id))
 
     applications = get_job_applications(
         student_id=student_id,
@@ -932,7 +949,9 @@ def job_applications_tracker():
         sort_by=sort_by,
         resume_versions=get_student_versions(student_id),
         schedule_conflicts=schedule_conflicts,
-    )
+        duplicate_warning=duplicate_warning,
+        pending_application=pending_application,
+    ), response_status
 
 
 @tracker_bp.route("/api/applications/<app_id>/status", methods=["POST"])
@@ -943,14 +962,18 @@ def api_update_application_status(app_id: str):
     payload = request.get_json(silent=True) or {}
     raw_status = payload.get("status") or request.form.get("status", "")
     new_status = "Selected" if raw_status == "Offered" else raw_status.strip()
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or payload.get("student_id")
         or request.form.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
         or "default_student"
     ).strip()
+
+    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
+    if not existing_app:
+        return jsonify({"success": False, "error": "Application not found."}), 404
 
     if not new_status:
         return jsonify({"success": False, "error": "New status is required."}), 400
@@ -961,8 +984,7 @@ def api_update_application_status(app_id: str):
             "error": f"Invalid stage '{new_status}'. Allowed stages: {', '.join(APPLICATION_STAGES)}."
         }), 400
 
-    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
-    previous_status = existing_app.get("status") if existing_app else None
+    previous_status = existing_app.get("status")
 
     updated = update_job_application_status(app_id=app_id, student_id=student_id, new_status=new_status)
 
@@ -1015,14 +1037,17 @@ def api_undo_application_status(app_id: str):
     """
     payload = request.get_json(silent=True) or {}
     undo_token = (payload.get("undo_token") or request.form.get("undo_token") or "").strip()
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or payload.get("student_id")
         or request.form.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
         or "default_student"
     ).strip()
+
+    if not get_job_application_by_id(app_id=app_id, student_id=student_id):
+        return jsonify({"success": False, "error": "Application not found."}), 404
 
     entry, err = consume_stage_undo_token(
         undo_token=undo_token,
@@ -3186,10 +3211,10 @@ def peer_groups_view(group_id=None):
         get_group_details,
     )
 
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or "default_student"
     ).strip()
 
@@ -3203,9 +3228,9 @@ def peer_groups_view(group_id=None):
         try:
             active_group_data = get_group_details(target_group_id, current_student_id=student_id)
         except PermissionError as pe:
-            group_error = str(pe)
+            return jsonify({"success": False, "error": str(pe)}), 403
         except KeyError:
-            group_error = "Accountability group not found."
+            return jsonify({"success": False, "error": "Accountability group not found."}), 404
         except Exception as e:
             group_error = f"Error loading group: {e}"
     elif groups:
@@ -3364,15 +3389,22 @@ def api_create_peer_group_goal(group_id):
     """
     Creates a new shared goal/milestone in the peer accountability group.
     """
-    from utils.peer_accountability_service import create_group_goal
+    from utils.peer_accountability_service import create_group_goal, get_group_details
 
     payload = request.get_json(silent=True) or request.form or {}
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        payload.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
+        session_uid
+        or payload.get("student_id")
         or "default_student"
     ).strip()
+
+    try:
+        get_group_details(group_id, current_student_id=student_id)
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except KeyError:
+        return jsonify({"status": "error", "message": "Accountability group not found."}), 404
 
     title = (payload.get("title") or "").strip()
     if not title:
@@ -4476,6 +4508,55 @@ def api_xp_progression():
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
 
 
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
+
+    payload = request.get_json(silent=True) or {}
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
+    )
+    return jsonify({"success": True, **draft}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    app_id = (payload.get("app_id") or "").strip()
+    if not app_id:
+        return jsonify({"success": False, "error": "app_id is required."}), 400
+    rec = mark_outreach_sent(
+        student_id=str(student_id),
+        app_id=app_id,
+        doc_type=payload.get("doc_type") or "thank_you",
+        tone=payload.get("tone") or "professional",
+    )
+    return jsonify({"success": True, **rec}), 200
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4491,6 +4572,21 @@ def api_hackathon_item(entry_id: str):
         if not deleted:
             return jsonify({"success": False, "error": "Hackathon entry not found."}), 404
         return jsonify({"success": True, "deleted_id": entry_id}), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        entry = update_hackathon_entry(student_id=owner_id, entry_id=entry_id, payload=payload)
+        return jsonify({"success": True, "entry": entry}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+# ==============================================================================
 # INTERVIEW INVITATION REPLY GENERATOR (#2217)
 # ==============================================================================
 
@@ -4539,77 +4635,76 @@ def api_generate_interview_reply():
     if not isinstance(payload, dict):
         payload = request.form.to_dict() if request.form else {}
 
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    candidate_name = payload.get("candidate_name") or payload.get("student_name") or ""
+    if not str(candidate_name).strip():
+        try:
+            profile = get_student_profile(str(student_id))
+            candidate_name = (profile or {}).get("full_name") or flask_session.get("user_name") or ""
+        except Exception:
+            candidate_name = flask_session.get("user_name") or ""
+
     try:
-        entry = update_hackathon_entry(student_id=owner_id, entry_id=entry_id, payload=payload)
-        return jsonify({"success": True, "entry": entry}), 200
+        draft = generate_interview_reply(
+            reply_type=payload.get("reply_type", "accept"),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            date=payload.get("date") or payload.get("invited_date") or "",
+            alternative_time=payload.get("alternative_time") or payload.get("alt_time") or "",
+            candidate_name=candidate_name,
+            recruiter_name=payload.get("recruiter_name", ""),
+            reason=payload.get("reason", ""),
+            time_zone=payload.get("time_zone", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
 
 
-@tracker_bp.route("/api/guardian-share", methods=["POST"])
-def api_create_guardian_share():
-    """Creates a tokenized, revocable parent/guardian progress share link."""
-    from utils.guardian_progress_service import create_guardian_share_link
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
 
-    student_id = (
-        flask_session.get("user_id")
-        or flask_session.get("student_id")
-        or (request.get_json(silent=True) or {}).get("student_id")
-    )
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
 
     payload = request.get_json(silent=True) or {}
-    link = create_guardian_share_link(
-        student_id=str(student_id),
-        guardian_label=payload.get("guardian_label", "Family"),
-        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
     )
-    return jsonify({
-        "success": True,
-        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
-        **link,
-    }), 201
+    return jsonify({"success": True, **draft}), 200
 
 
-@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
-def api_revoke_guardian_share(token: str):
-    """Revokes an active parent/guardian share link."""
-    from utils.guardian_progress_service import revoke_guardian_share_link
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id")
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
-    return jsonify({"success": revoked}), (200 if revoked else 404)
-
-
-@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
-def guardian_progress_view(token: str):
-    """Read-only, whitelisted parent/guardian progress view."""
-    from utils.guardian_progress_service import get_guardian_progress_by_token
-
-    progress = get_guardian_progress_by_token(token)
-    if not progress:
-        return render_template("guardian_progress.html", progress=None), 404
-    return render_template("guardian_progress.html", progress=progress), 200
-
-
-@tracker_bp.route("/progress", methods=["GET"])
-def xp_progress_view():
-    """Renders the unified /progress XP, level, and badge progression page."""
-    from utils.xp_progression_service import get_student_progression
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    progression = get_student_progression(str(student_id))
-    return render_template("progress_xp.html", progression=progression)
-
-
-@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
-def api_xp_progression():
-    """GET derived XP/level progression or POST an append-only XP event."""
-    from utils.xp_progression_service import get_student_progression, record_xp_event
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
 
     student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
     if request.method == "POST":

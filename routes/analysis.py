@@ -162,6 +162,13 @@ from utils.role_skill_gap_service import *
 from utils.placement_readiness_dashboard_service import PlacementReadinessDashboardService
 from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
+from utils.safe_temp_upload import (
+    UnsafeUploadPathError,
+    resolve_safe_path_in_directory,
+    resolve_safe_upload_path,
+    sanitize_download_filename,
+    validate_safe_identifier,
+)
 
 from utils.job_feed_service import JobFeedService
 from agents.roadmap_agent import generate_learning_roadmap
@@ -703,7 +710,8 @@ def analyze():
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
-                cand_path = os.path.join(config.UPLOAD_FOLDER, secure_filename(f"{file_uuid}_{resume_filename}"))
+                safe_fname = f"{file_uuid}_{sanitize_download_filename(resume_filename, default='resume.pdf')}"
+                cand_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, safe_fname)
                 if os.path.exists(cand_path):
                     target_upload_path = cand_path
             if target_upload_path:
@@ -1214,7 +1222,8 @@ def start_analysis_async():
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
-                cand_path = os.path.join(config.UPLOAD_FOLDER, secure_filename(f"{file_uuid}_{resume_filename}"))
+                safe_fname = f"{file_uuid}_{sanitize_download_filename(resume_filename, default='resume.pdf')}"
+                cand_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, safe_fname)
                 if os.path.exists(cand_path):
                     target_upload_path = cand_path
             if target_upload_path:
@@ -1521,9 +1530,12 @@ def rerun_analysis(analysis_id: str):
     and redirects to the new dashboard without the cached notice banner.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -1552,10 +1564,13 @@ def rerun_analysis(analysis_id: str):
     company_name = (request.form.get("company") or analysis_record.get("company_name") or "General").strip()
     resume_filename = (request.form.get("resume_filename") or analysis_record.get("resume_filename") or "resume.pdf").strip()
 
+    safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
     if not resume_text:
         # 1. Check for stored text, pdf, or docx files
         for candidate_ext in ("_resume.txt", ".txt", ".pdf", ".docx"):
-            candidate_path = os.path.join(config.UPLOAD_FOLDER, f"{analysis_id}{candidate_ext}")
+            candidate_path = resolve_safe_path_in_directory(
+                config.UPLOAD_FOLDER, f"{safe_aid}{candidate_ext}"
+            )
             if os.path.exists(candidate_path):
                 try:
                     from utils.pdf_reader import extract_text_from_file
@@ -1566,10 +1581,10 @@ def rerun_analysis(analysis_id: str):
                     logger.warning(f"Could not read stored file {candidate_path}: {e}")
 
     if not resume_text and os.path.exists(config.UPLOAD_FOLDER):
-        # 2. Check for files starting with {analysis_id}_
+        # 2. Check for files starting with {safe_aid}_
         for fname in os.listdir(config.UPLOAD_FOLDER):
-            if fname.startswith(f"{analysis_id}_") or fname.startswith(f"{analysis_id}."):
-                candidate_path = os.path.join(config.UPLOAD_FOLDER, fname)
+            if fname.startswith(f"{safe_aid}_") or fname.startswith(f"{safe_aid}."):
+                candidate_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, fname)
                 try:
                     from utils.pdf_reader import extract_text_from_file
                     resume_text = extract_text_from_file(candidate_path)
@@ -1594,11 +1609,11 @@ def rerun_analysis(analysis_id: str):
     # Copy any associated resume files to the new analysis ID (strip PDF metadata on any copy #1996)
     if os.path.exists(config.UPLOAD_FOLDER):
         for fname in os.listdir(config.UPLOAD_FOLDER):
-            if fname.startswith(f"{analysis_id}"):
-                suffix = fname[len(analysis_id):]
+            if fname.startswith(f"{safe_aid}_") or fname.startswith(f"{safe_aid}."):
+                suffix = fname[len(safe_aid):]
                 new_fname = f"{new_analysis_id}{suffix}"
-                src_p = os.path.join(config.UPLOAD_FOLDER, fname)
-                dst_p = os.path.join(config.UPLOAD_FOLDER, new_fname)
+                src_p = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, fname)
+                dst_p = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, new_fname)
                 try:
                     if fname.lower().endswith(".pdf"):
                         from utils.pdf_metadata_service import store_cleaned_pdf_copy
@@ -1795,9 +1810,12 @@ def view_batch_compare(batch_id: str):
     Radar charts and hiring probability rankings.
     """
     record = get_batch_comparison(batch_id)
-    if not record or not _is_student_authorized(record):
+    if not record:
         flash("Batch comparison record not found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Batch comparison record not found."}), 404
+    if not _is_student_authorized(record):
+        flash("Unauthorized access to batch comparison record.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to batch comparison."}), 403
 
     batch_payload = record.get("results", {})
     return render_template(
@@ -1876,7 +1894,10 @@ def resume_review_view():
     # GET request
     file_uuid = request.args.get("file_uuid")
     if file_uuid:
-        review_data = get_resume_review_cache(file_uuid)
+        try:
+            review_data = get_resume_review_cache(file_uuid)
+        except UnsafeUploadPathError as path_err:
+            return jsonify({"success": False, "error": str(path_err)}), 400
         if review_data:
             return render_template(
                 "resume_review.html",
@@ -1894,7 +1915,10 @@ def resume_review_by_uuid(file_uuid: str):
     """
     Direct route to review and correct extracted details for a specific uploaded resume.
     """
-    review_data = get_resume_review_cache(file_uuid)
+    try:
+        review_data = get_resume_review_cache(file_uuid)
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
     if not review_data:
         flash("Resume review session expired or not found. Please re-upload.", "warning")
         return redirect(url_for("index"))
@@ -2057,9 +2081,12 @@ def dashboard(analysis_id: str) -> str:
     progress trends and multi-version delta analysis.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -3379,16 +3406,19 @@ def cover_letter_view(analysis_id: str = None):
 
     if analysis_id:
         analysis_record = get_analysis(analysis_id)
-        if analysis_record and _is_student_authorized(analysis_record):
-            results = analysis_record.get("results") or {}
-            resume_text = (
-                analysis_record.get("resume_text")
-                or results.get("extracted_resume_text")
-                or results.get("resume_text")
-                or ""
-            )
-            company_name = analysis_record.get("company_name", "") or ""
-            target_role = analysis_record.get("target_role", "Software Engineer") or "Software Engineer"
+        if not analysis_record:
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+        results = analysis_record.get("results") or {}
+        resume_text = (
+            analysis_record.get("resume_text")
+            or results.get("extracted_resume_text")
+            or results.get("resume_text")
+            or ""
+        )
+        company_name = analysis_record.get("company_name", "") or ""
+        target_role = analysis_record.get("target_role", "Software Engineer") or "Software Engineer"
 
     return render_template(
         "cover_letter.html",
@@ -4909,9 +4939,12 @@ def api_delete_snapshot(snapshot_id: str):
 def save_analysis_annotation_view(analysis_id: str):
     """Create or edit a private annotation attached to an owned analysis."""
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -4968,9 +5001,12 @@ def save_analysis_annotation_view(analysis_id: str):
 def delete_analysis_annotation_view(analysis_id: str, annotation_id: str):
     """Delete an owned private annotation without exposing another user's data."""
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -5233,13 +5269,11 @@ def compare_with_previous_analysis_view(analysis_id: str):
     analysis_record = get_analysis(analysis_id)
     if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"status": "error", "message": "Analysis not found."}), 404
 
     if not _is_student_authorized(analysis_record):
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
-            return jsonify({"status": "error", "message": "Unauthorized access to analysis."}), 403
         flash("You are not authorized to view this analysis comparison.", "danger")
-        return redirect(url_for("index"))
+        return jsonify({"status": "error", "message": "Unauthorized access to analysis."}), 403
 
     student_id = analysis_record.get("student_id") or "default_student"
     current_version = analysis_record.get("version_number", 1)
@@ -5571,6 +5605,12 @@ def api_analysis_section_feedback(aid: str):
     if not user_id:
         user_id = f"guest_{request.remote_addr or 'anon'}"
         flask_session["user_id"] = user_id
+
+    analysis_record = get_analysis(aid)
+    if not analysis_record:
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     if request.method == "GET":
         section = request.args.get("section")
@@ -6055,7 +6095,7 @@ def api_session_resume_compare():
             if name_v1.lower().endswith(".pdf"):
                 text_v1 = extract_text_from_file(io.BytesIO(file_v1.read()), filename=name_v1)
             else:
-                temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
+                temp_v1 = resolve_safe_upload_path(config.UPLOAD_FOLDER, file_v1.filename)
                 file_v1.save(temp_v1)
                 try:
                     text_v1 = extract_text_from_file(temp_v1)
@@ -6074,14 +6114,14 @@ def api_session_resume_compare():
             if name_v2.lower().endswith(".pdf"):
                 text_v2 = extract_text_from_file(io.BytesIO(file_v2.read()), filename=name_v2)
             else:
-                temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
+                temp_v2 = resolve_safe_upload_path(config.UPLOAD_FOLDER, file_v2.filename)
                 file_v2.save(temp_v2)
                 try:
                     text_v2 = extract_text_from_file(temp_v2)
                 finally:
                     if os.path.exists(temp_v2):
                         os.remove(temp_v2)
-    except (ValueError, ScannedPDFError) as ve:
+    except (ValueError, ScannedPDFError, UnsafeUploadPathError) as ve:
         return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
     if not text_v1 or not text_v2:
@@ -6150,7 +6190,10 @@ def resume_templates_gallery(file_uuid: Optional[str] = None):
     uuid_param = file_uuid or request.args.get("file_uuid")
     resume_data = None
     if uuid_param:
-        resume_data = get_resume_review_cache(uuid_param)
+        try:
+            resume_data = get_resume_review_cache(uuid_param)
+        except UnsafeUploadPathError as path_err:
+            return jsonify({"success": False, "error": str(path_err)}), 400
 
     if not resume_data:
         # Fallback to realistic demo candidate resume data
@@ -6213,7 +6256,10 @@ def api_resume_preview():
 
     resume_data = None
     if file_uuid:
-        resume_data = get_resume_review_cache(file_uuid)
+        try:
+            resume_data = get_resume_review_cache(file_uuid)
+        except UnsafeUploadPathError as path_err:
+            return jsonify({"success": False, "error": str(path_err)}), 400
     if not resume_data:
         resume_data = dict(DEFAULT_SAMPLE_RESUME)
 
@@ -6242,7 +6288,10 @@ def resume_template_download(file_uuid: Optional[str] = None):
 
     resume_data = None
     if uuid_param:
-        resume_data = get_resume_review_cache(uuid_param)
+        try:
+            resume_data = get_resume_review_cache(uuid_param)
+        except UnsafeUploadPathError as path_err:
+            return jsonify({"success": False, "error": str(path_err)}), 400
     if not resume_data:
         resume_data = dict(DEFAULT_SAMPLE_RESUME)
 
@@ -6274,13 +6323,22 @@ def api_download_clean_resume(analysis_id: str):
     Ensures author, title, creator, producer, and identifying metadata are stripped.
     Strictly restricted to the uploading student.
     """
-    analysis_record = get_analysis(analysis_id)
+    try:
+        safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
+
+    analysis_record = get_analysis(safe_aid)
     if not analysis_record or not _is_student_authorized(analysis_record):
         return jsonify({"success": False, "error": "Analysis not found or unauthorized."}), 404
 
     # Locate uploaded PDF or generate clean PDF from extracted content
-    fname = analysis_record.get("resume_filename") or "resume.pdf"
-    file_id = analysis_record.get("id") or analysis_id
+    fname = sanitize_download_filename(analysis_record.get("resume_filename") or "resume.pdf", default="resume.pdf")
+    raw_file_id = str(analysis_record.get("id") or safe_aid)
+    try:
+        file_id = validate_safe_identifier(raw_file_id, "analysis_id")
+    except UnsafeUploadPathError:
+        file_id = safe_aid
     results = analysis_record.get("results") or {}
     cand_info = results.get("candidate_info") or results.get("resume_analysis", {})
     candidate_name = None
@@ -6288,27 +6346,36 @@ def api_download_clean_resume(analysis_id: str):
         candidate_name = cand_info.get("name") or cand_info.get("candidate_name")
     target_role = analysis_record.get("target_role") or analysis_record.get("company_name")
 
-    suggested_filename = generate_suggested_filename(candidate_name, target_role)
+    suggested_filename = sanitize_download_filename(
+        generate_suggested_filename(candidate_name, target_role),
+        default="Resume.pdf",
+    )
 
-    # Check for stored PDF file in UPLOAD_FOLDER
+    # Check only server-generated ID-prefixed PDF files inside UPLOAD_FOLDER (#3406)
     target_pdf_path = None
     if os.path.exists(config.UPLOAD_FOLDER):
         for candidate in (
             f"{file_id}_{fname}",
             f"{file_id}.pdf",
             f"{file_id}_resume.pdf",
-            fname
         ):
-            cand_path = os.path.join(config.UPLOAD_FOLDER, secure_filename(candidate))
+            try:
+                cand_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, candidate)
+            except UnsafeUploadPathError:
+                continue
             if os.path.exists(cand_path) and cand_path.lower().endswith(".pdf"):
                 target_pdf_path = cand_path
                 break
 
         if not target_pdf_path:
             for item in os.listdir(config.UPLOAD_FOLDER):
-                if item.startswith(f"{file_id}") and item.lower().endswith(".pdf"):
-                    target_pdf_path = os.path.join(config.UPLOAD_FOLDER, item)
-                    break
+                if (item.startswith(f"{file_id}_") or item.startswith(f"{file_id}.")) and item.lower().endswith(".pdf"):
+                    try:
+                        cand_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, item)
+                        target_pdf_path = cand_path
+                        break
+                    except UnsafeUploadPathError:
+                        continue
 
     try:
         if target_pdf_path and os.path.exists(target_pdf_path):
@@ -6369,12 +6436,18 @@ def delete_analysis_action(analysis_id: str):
     Supports standard form submission redirects and JSON API responses.
     """
     try:
+        analysis_record = get_analysis(analysis_id)
+        if not analysis_record:
+            return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+
         deleted = delete_analysis(analysis_id)
         if not deleted:
             if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
             flash(f"Analysis with ID '{analysis_id}' was not found.", "error")
-            return redirect(url_for("history_view"))
+            return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
 
         if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return jsonify({"success": True, "message": "Analysis deleted successfully."}), 200
@@ -7191,6 +7264,12 @@ def edit_saved_job_description_view(saved_id):
         return auth_response
     saved = get_saved_job_description(saved_id, student_id)
     if not saved:
+        if (
+            request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        ):
+            return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
         flash("Saved job description not found or access denied.", "danger")
         return redirect(url_for("saved_job_descriptions_view"))
 
@@ -7221,6 +7300,12 @@ def delete_saved_job_description_view(saved_id):
     if delete_existing_saved_job_description(saved_id, student_id):
         flash("Saved job description deleted.", "success")
     else:
+        if (
+            request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        ):
+            return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
         flash("Saved job description not found or access denied.", "danger")
     return redirect(url_for("saved_job_descriptions_view"))
 
@@ -7594,6 +7679,12 @@ def api_get_analysis_feedback(analysis_id: str):
         return jsonify({"success": False, "error": "Authentication required"}), 401
 
     try:
+        analysis_record = get_analysis(analysis_id)
+        if not analysis_record:
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+
         from utils.analysis_feedback_service import get_analysis_feedback_reports
         reports = get_analysis_feedback_reports(analysis_id, student_id=str(user_id))
         return jsonify({

@@ -95,7 +95,7 @@
   </section>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   document.addEventListener("DOMContentLoaded", () => {
     const table = document.getElementById("disagreementTable");
     const alertEl = document.getElementById("modDiffAlert");

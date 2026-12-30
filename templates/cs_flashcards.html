@@ -183,7 +183,7 @@
         </section>
       <section class="container my-3 d-print-none">
     <div class="d-flex justify-content-end">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="window.print()">
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-csp-action="print">
         <i class="fa-solid fa-print me-1" aria-hidden="true"></i>Print Cheat Sheet
       </button>
     </div>
@@ -192,6 +192,7 @@
 
     <script id="initialFlashcardDeckData" type="application/json">{{ deck | tojson }}</script>
     <script src="{{ url_for('static', filename='js/cs_flashcards.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 
 </html>

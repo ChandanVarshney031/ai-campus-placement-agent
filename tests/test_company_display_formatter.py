@@ -29,7 +29,8 @@ def test_short_company_name_is_not_truncated():
 def test_overflow_css_contains_mobile_wrapping_rules():
     css_path = os.path.join(os.path.dirname(__file__), "..", "static", "css", "company_name_overflow.css")
     assert os.path.exists(css_path)
-    content = open(css_path, encoding="utf-8").read()
+    with open(css_path, encoding="utf-8") as fh:
+        content = fh.read()
     assert "overflow-wrap: anywhere" in content
     assert "text-overflow: ellipsis" in content
     assert "min-width: 0" in content

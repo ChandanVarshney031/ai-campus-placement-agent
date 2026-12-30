@@ -107,7 +107,7 @@
         </div>
       </div>
       <div class="col-sm-6 col-md-3">
-        <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+        <select name="category" class="form-select form-select-sm" data-csp-submit-on-change="true">
           <option value="">All Categories ({{ categories|length }})</option>
           {% for cat in categories %}
             <option value="{{ cat }}" {% if current_category == cat %}selected{% endif %}>{{ cat }}</option>
@@ -115,7 +115,7 @@
         </select>
       </div>
       <div class="col-sm-6 col-md-2">
-        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+        <select name="status" class="form-select form-select-sm" data-csp-submit-on-change="true">
           <option value="">All Statuses</option>
           <option value="answered" {% if current_status == 'answered' %}selected{% endif %}>Answered</option>
           <option value="unanswered" {% if current_status == 'unanswered' %}selected{% endif %}>Unanswered</option>
@@ -155,7 +155,7 @@
               <h5 class="fw-bold text-dark d-inline mb-0 align-middle">{{ loop.index }}. {{ item.question_text }}</h5>
               <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 ms-2 btn-listen-question"
                 data-question-text="{{ item.question_text|escape }}"
-                onclick="event.stopPropagation();"
+                data-csp-stop-propagation="true"
                 title="Listen to HR question" aria-label="Listen to HR question" aria-pressed="false">
                 <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
               </button>
@@ -194,7 +194,7 @@
             {% endif %}
 
             <!-- Answer Editor Form -->
-            <form id="form-{{ qid }}" onsubmit="saveAnswer(event, '{{ qid }}')">
+            <form id="form-{{ qid }}" class="js-hr-answer-form" data-qid="{{ qid }}">
               <div class="mb-2">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <label for="textarea-{{ qid }}" class="form-label fw-semibold small text-dark mb-0">
@@ -210,9 +210,9 @@
                   </div>
                 </div>
                 <textarea id="textarea-{{ qid }}" name="answer_text" rows="5"
-                          class="form-control rounded-3 p-3 bg-white"
+                          class="form-control rounded-3 p-3 bg-white js-hr-answer-input"
                           placeholder="Write your personal answer here. Focus on real engineering or academic examples, your problem solving approach, and why you are excited about this opportunity..."
-                          oninput="handleTextareaInput('{{ qid }}')">{{ item.answer_text }}</textarea>
+                          data-qid="{{ qid }}">{{ item.answer_text }}</textarea>
               </div>
 
               <!-- Action Bar -->
@@ -221,14 +221,14 @@
                   <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 shadow-sm" id="btn-save-{{ qid }}">
                     <i class="fa-solid fa-floppy-disk me-1"></i> Save Answer
                   </button>
-                  <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-3 shadow-sm" id="btn-review-{{ qid }}"
-                          onclick="requestAiReview('{{ qid }}')">
+                  <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-3 shadow-sm js-hr-ai-review" id="btn-review-{{ qid }}"
+                          data-qid="{{ qid }}">
                     <i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Review (Optional)
                   </button>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
                   {% if has_ans %}
-                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="deleteAnswer('{{ qid }}')">
+                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 js-hr-delete-answer" data-qid="{{ qid }}">
                       <i class="fa-regular fa-trash-can me-1"></i> Clear Answer
                     </button>
                   {% endif %}
@@ -338,7 +338,7 @@
 </div>
 
 <!-- Client-side script for Live Word Counting, Speaking Time, and Async API Calls -->
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   const WORDS_PER_MINUTE = 130;
 
   function countWords(str) {
@@ -526,6 +526,21 @@
       document.getElementById("kpiReviewed").innerText = `${summary.reviewed_count} / ${summary.total_questions}`;
     }
   }
+
+  document.addEventListener("submit", function (e) {
+    const form = e.target.closest(".js-hr-answer-form");
+    if (form) saveAnswer(e, form.dataset.qid);
+  });
+  document.addEventListener("input", function (e) {
+    const ta = e.target.closest(".js-hr-answer-input");
+    if (ta) handleTextareaInput(ta.dataset.qid);
+  });
+  document.addEventListener("click", function (e) {
+    const revBtn = e.target.closest(".js-hr-ai-review");
+    if (revBtn) return requestAiReview(revBtn.dataset.qid);
+    const delBtn = e.target.closest(".js-hr-delete-answer");
+    if (delBtn) return deleteAnswer(delBtn.dataset.qid);
+  });
 </script>
 <section class="container my-4" aria-labelledby="smartQuestionsHeading">
   <div class="card border-0 shadow-sm rounded-4 bg-body-tertiary">

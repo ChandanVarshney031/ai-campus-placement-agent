@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam Hall Logistics Planner</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #22c55e22; color: var(--success);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; color: var(--success); min-height: 20px; }
+    @media print {
+      body { background: #fff; color: #000; }
+      .no-print { display: none !important; }
+      .card { border: 1px solid #ccc; background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Exam Hall Logistics Planner</h1>
+        <div class="subtitle">Per-drive logistics cards, printable carry-checklist, route/time buffer calculator, offline PWA cache, and post-drive check-in.</div>
+      </div>
+      <div class="no-print" style="display:flex; gap:8px;">
+        <button class="secondary" onclick="window.print()">Print Checklist</button>
+        <span id="offline-badge" class="badge">Offline Ready</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card no-print">
+        <h2>Add Drive Logistics Card</h2>
+        <label>Company</label>
+        <input id="d-company" placeholder="e.g., TCS / Infosys / TechCorp" />
+        <label>Venue / Campus Building</label>
+        <input id="d-venue" placeholder="e.g., Main Auditorium, Block C" />
+        <label>Hall / Room Number</label>
+        <input id="d-hall" placeholder="e.g., Hall 204" />
+        <label>Reporting Date & Time</label>
+        <input id="d-report" type="datetime-local" />
+        <label>Commute Time (minutes)</label>
+        <input id="d-commute" type="number" min="0" max="300" value="30" />
+        <label>Safety Buffer (minutes)</label>
+        <input id="d-buffer" type="number" min="0" max="180" value="25" />
+        <button onclick="createDrive()">Save Logistics Card</button>
+        <div id="drive-msg" class="status-msg"></div>
+      </div>
+
+      {% for d in drives %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>{{ d.company }}</h2>
+          <span class="badge">{{ d.checkin_status | upper }}</span>
+        </div>
+        <div class="muted">Venue: {{ d.venue }} {% if d.hall_room %}({{ d.hall_room }}){% endif %}</div>
+        <div class="muted">Reporting: <strong>{{ d.reporting_iso }}</strong></div>
+        <div class="muted">Recommended Leave-By: <strong>{{ d.leave_by_iso }}</strong> ({{ d.commute_minutes }}m commute + {{ d.buffer_minutes }}m buffer)</div>
+
+        <div>
+          <strong style="font-size:0.9rem;">Printable Carry-Checklist</strong>
+          {% for item in d.checklist %}
+          <label style="display:flex; align-items:center; gap:8px; margin-top:4px; color:var(--text);">
+            <input type="checkbox" style="width:auto;" {% if item.checked %}checked{% endif %}
+                   onchange="toggleCarry('{{ d.drive_id }}', {{ loop.index0 }}, this.checked)" />
+            <span>{{ item.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="no-print" style="border-top:1px solid var(--border); padding-top:10px; margin-top:6px;">
+          <label>Post-Drive Check-In</label>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <select id="ci-status-{{ d.drive_id }}">
+              <option value="attended" {% if d.checkin_status == 'attended' %}selected{% endif %}>Attended</option>
+              <option value="cleared" {% if d.checkin_status == 'cleared' %}selected{% endif %}>Cleared Round</option>
+              <option value="missed" {% if d.checkin_status == 'missed' %}selected{% endif %}>Missed</option>
+              <option value="rescheduled" {% if d.checkin_status == 'rescheduled' %}selected{% endif %}>Rescheduled</option>
+            </select>
+            <button class="secondary" onclick="submitCheckin('{{ d.drive_id }}')">Save</button>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="card"><div class="muted">No drive logistics cards yet. Add your upcoming drive to generate a carry-checklist and leave-by time.</div></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    const DRIVES_DATA = {{ drives | tojson }};
+    try {
+      localStorage.setItem('exam_hall_drives_offline', JSON.stringify(DRIVES_DATA));
+    } catch (e) {}
+
+    async function createDrive() {
+      const res = await fetch('/api/exam-hall/drives', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          company: document.getElementById('d-company').value,
+          venue: document.getElementById('d-venue').value,
+          hall_room: document.getElementById('d-hall').value,
+          reporting_iso: document.getElementById('d-report').value,
+          commute_minutes: document.getElementById('d-commute').value,
+          buffer_minutes: document.getElementById('d-buffer').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        window.location.reload();
+      } else {
+        document.getElementById('drive-msg').textContent = data.message;
+      }
+    }
+
+    async function toggleCarry(driveId, idx, checked) {
+      const drive = DRIVES_DATA.find(d => d.drive_id === driveId);
+      if (!drive) return;
+      drive.checklist[idx].checked = checked;
+      try {
+        localStorage.setItem('exam_hall_drives_offline', JSON.stringify(DRIVES_DATA));
+      } catch (e) {}
+      await fetch(`/api/exam-hall/drives/${driveId}/checklist`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ checklist: drive.checklist })
+      });
+    }
+
+    async function submitCheckin(driveId) {
+      const status = document.getElementById(`ci-status-${driveId}`).value;
+      const res = await fetch(`/api/exam-hall/drives/${driveId}/checkin`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

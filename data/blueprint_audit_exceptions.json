@@ -1,0 +1,1266 @@
+{
+  "schema_version": "1.0",
+  "description": "Known exceptions for scripts/audit_blueprints.py (#3402). Each entry records allowed missing legacy checks with an explicit reason.",
+  "exceptions": {
+    "blueprints/adaptive_aptitude.py": {
+      "blueprint": "adaptive_aptitude",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/admin_audit_log.py": {
+      "blueprint": "admin_audit_log",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/admin_support_view.py": {
+      "blueprint": "admin_support_view",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/answer_blocks.py": {
+      "blueprint": "answer_blocks",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/answer_shortener.py": {
+      "blueprint": "answer_shortener",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/aptitude_drill.py": {
+      "blueprint": "aptitude_drill",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/aptitude_trainer.py": {
+      "blueprint": "aptitude_trainer",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/ats_percentile.py": {
+      "blueprint": "ats_percentile",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "API/middleware-only blueprint without standalone HTML templates; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/big_o_workbench.py": {
+      "blueprint": "big_o_workbench",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/boolean_search.py": {
+      "blueprint": "boolean_search",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/branding_consistency.py": {
+      "blueprint": "branding_consistency",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/bullet_quantifier.py": {
+      "blueprint": "bullet_quantifier",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/bullet_rewriter.py": {
+      "blueprint": "bullet_rewriter",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/bullet_scorer.py": {
+      "blueprint": "bullet_scorer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/burnout_risk.py": {
+      "blueprint": "burnout_risk",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/calendar_export.py": {
+      "blueprint": "calendar_export",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/capacity_estimator.py": {
+      "blueprint": "capacity_estimator",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/career_goals.py": {
+      "blueprint": "career_goals",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/careers_watcher.py": {
+      "blueprint": "careers_watcher",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/cidr_calculator.py": {
+      "blueprint": "cidr_calculator",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/city_savings.py": {
+      "blueprint": "city_savings",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/clash_detector.py": {
+      "blueprint": "clash_detector",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/clean_code.py": {
+      "blueprint": "clean_code",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/cloud_fundamentals.py": {
+      "blueprint": "cloud_fundamentals",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/code_review_practice.py": {
+      "blueprint": "code_review_practice",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/coding_debrief.py": {
+      "blueprint": "coding_debrief",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/company_culture_fit.py": {
+      "blueprint": "company_culture_fit",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/concurrency_lab.py": {
+      "blueprint": "concurrency_lab",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/core_branch_tracks.py": {
+      "blueprint": "core_branch_tracks",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/course_tracker.py": {
+      "blueprint": "course_tracker",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/cs_flashcards.py": {
+      "blueprint": "cs_flashcards",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/ctc_benchmarks.py": {
+      "blueprint": "ctc_benchmarks",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/ctc_calculator.py": {
+      "blueprint": "ctc_calculator",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/dashboard_layout.py": {
+      "blueprint": "dashboard_layout",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/dbms_quiz.py": {
+      "blueprint": "dbms_quiz",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/degree_tracks.py": {
+      "blueprint": "degree_tracks",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/design_patterns.py": {
+      "blueprint": "design_patterns",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/devtools_lab.py": {
+      "blueprint": "devtools_lab",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/digital_footprint.py": {
+      "blueprint": "digital_footprint",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/distraction_analyzer.py": {
+      "blueprint": "distraction_analyzer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/document_vault.py": {
+      "blueprint": "document_vault",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/drive_logistics.py": {
+      "blueprint": "drive_logistics",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/drive_notice.py": {
+      "blueprint": "drive_notice",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/drive_registration.py": {
+      "blueprint": "drive_registration",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/drive_student_export.py": {
+      "blueprint": "drive_student_export",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/dsa_pattern_mastery.py": {
+      "blueprint": "dsa_pattern_mastery",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/dsa_patterns.py": {
+      "blueprint": "dsa_patterns",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/dsa_tracker.py": {
+      "blueprint": "dsa_tracker",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/edge_case_lab.py": {
+      "blueprint": "edge_case_lab",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/elevator_pitch.py": {
+      "blueprint": "elevator_pitch",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/eligibility_checker.py": {
+      "blueprint": "eligibility_checker",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/exam_hall_logistics.py": {
+      "blueprint": "exam_hall",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/followup_composer.py": {
+      "blueprint": "followup_composer",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/founder_path.py": {
+      "blueprint": "founder_path",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/freelance_guide.py": {
+      "blueprint": "freelance_guide",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/funding_mentorship.py": {
+      "blueprint": "funding_mentorship",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/gd_prep.py": {
+      "blueprint": "gd_prep",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/git_simulator.py": {
+      "blueprint": "git_simulator",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/github_auditor.py": {
+      "blueprint": "github_auditor",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/group_study.py": {
+      "blueprint": "group_study",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/habit_stacking.py": {
+      "blueprint": "habit_stacking",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/hackathon_deck.py": {
+      "blueprint": "hackathon_deck",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/higher_studies.py": {
+      "blueprint": "higher_studies",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/http_api_drill.py": {
+      "blueprint": "http_api_drill",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/http_compression_middleware.py": {
+      "blueprint": "http_compression_middleware",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "API/middleware-only blueprint without standalone HTML templates; tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/international_resume.py": {
+      "blueprint": "international_resume",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/internship_stipend.py": {
+      "blueprint": "internship_stipend",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/interview_experiences.py": {
+      "blueprint": "interview_experiences",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/interview_optimizer.py": {
+      "blueprint": "interview_optimizer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/interview_puzzles.py": {
+      "blueprint": "interview_puzzles",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/intro_video.py": {
+      "blueprint": "intro_video",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/jd_gap_analyzer.py": {
+      "blueprint": "jd_gap_analyzer",
+      "allowed_missing": [
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/keyword_density.py": {
+      "blueprint": "keyword_density",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/language_checker.py": {
+      "blueprint": "language_checker",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/linkedin_visual_guide.py": {
+      "blueprint": "linkedin_visual_guide",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/linux_cli_drill.py": {
+      "blueprint": "linux_cli_drill",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/mastery_velocity.py": {
+      "blueprint": "mastery_velocity",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/mock_rubric.py": {
+      "blueprint": "mock_rubric",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/networking_flashcards.py": {
+      "blueprint": "networking_flashcards",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/non_verbal_aptitude.py": {
+      "blueprint": "non_verbal_aptitude",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/oa_test_series.py": {
+      "blueprint": "oa_test_series",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/offer_announcement.py": {
+      "blueprint": "offer_announcement",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/offer_auditor.py": {
+      "blueprint": "offer_auditor",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/offer_checklist.py": {
+      "blueprint": "offer_checklist",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/offer_extension.py": {
+      "blueprint": "offer_extension",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/offer_matrix.py": {
+      "blueprint": "offer_matrix",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/offer_safety.py": {
+      "blueprint": "offer_safety",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/onboarding_roadmap.py": {
+      "blueprint": "onboarding_roadmap",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/oop_drills.py": {
+      "blueprint": "oop_drills",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/open_source_starter.py": {
+      "blueprint": "open_source_starter",
+      "allowed_missing": [
+        "nav_or_registry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/os_simulator.py": {
+      "blueprint": "os_simulator",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/os_trainer.py": {
+      "blueprint": "os_trainer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/outreach_writer.py": {
+      "blueprint": "outreach_writer",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/parsing_drills.py": {
+      "blueprint": "parsing_drills",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/peer_rubric.py": {
+      "blueprint": "peer_rubric",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/perf_cache_monitor.py": {
+      "blueprint": "perf_cache_monitor",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/perf_telemetry.py": {
+      "blueprint": "perf_telemetry",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/perf_ui_sandbox.py": {
+      "blueprint": "perf_ui_sandbox",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/phone_screening.py": {
+      "blueprint": "phone_screening",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/placement_broadcast.py": {
+      "blueprint": "placement_broadcast",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/portfolio_audit.py": {
+      "blueprint": "portfolio_audit",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/post_drive_feedback.py": {
+      "blueprint": "post_drive_feedback",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/ppt_notes.py": {
+      "blueprint": "ppt_notes",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/project_pitch.py": {
+      "blueprint": "project_pitch",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/pronunciation_practice.py": {
+      "blueprint": "pronunciation_practice",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/public_sector_routes.py": {
+      "blueprint": "public_sector_routes",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/question_difficulty.py": {
+      "blueprint": "question_difficulty",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/rate_limit_guard.py": {
+      "blueprint": "rate_limit_guard",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "API/middleware-only blueprint without standalone HTML templates; tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/reasonable_adjustments.py": {
+      "blueprint": "reasonable_adjustments",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/recruiter_skim.py": {
+      "blueprint": "recruiter_skim",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/reference_check.py": {
+      "blueprint": "reference_check",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/reference_letter.py": {
+      "blueprint": "reference_letter",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/referral_crm.py": {
+      "blueprint": "referral_crm",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/regex_sandbox.py": {
+      "blueprint": "regex_sandbox",
+      "allowed_missing": [
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/regex_trainer.py": {
+      "blueprint": "regex_trainer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/rejection_feedback.py": {
+      "blueprint": "rejection_feedback",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/rest_api_trainer.py": {
+      "blueprint": "rest_api_trainer",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/resume_diff.py": {
+      "blueprint": "resume_diff",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/roadmap_checkpoints.py": {
+      "blueprint": "roadmap_checkpoints",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "API/middleware-only blueprint without standalone HTML templates; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/role_explainers.py": {
+      "blueprint": "role_explainers",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/senior_stories.py": {
+      "blueprint": "senior_stories",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/situational_judgement.py": {
+      "blueprint": "situational_judgement",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/skill_confidence.py": {
+      "blueprint": "skill_confidence",
+      "allowed_missing": [
+        "test_module",
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/skill_endorsements.py": {
+      "blueprint": "skill_endorsements",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/sms_reminders.py": {
+      "blueprint": "sms_reminders",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/sql_builder.py": {
+      "blueprint": "sql_builder",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/sql_index_lab.py": {
+      "blueprint": "sql_index_lab",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/sql_sandbox.py": {
+      "blueprint": "sql_sandbox",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/sqlite_perf_lab.py": {
+      "blueprint": "sqlite_perf_lab",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/star_bank.py": {
+      "blueprint": "star_bank",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/star_builder.py": {
+      "blueprint": "star_builder",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/startup_hiring.py": {
+      "blueprint": "startup_hiring",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/streak_tracker.py": {
+      "blueprint": "streak_tracker",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/streaming_exports.py": {
+      "blueprint": "streaming_exports",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "API/middleware-only blueprint without standalone HTML templates; tracked baseline missing dedicated test module, navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/study_planner.py": {
+      "blueprint": "study_planner",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry before #3402 enforcement."
+    },
+    "blueprints/study_ritual.py": {
+      "blueprint": "study_ritual",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/system_design.py": {
+      "blueprint": "system_design",
+      "allowed_missing": [
+        "base_template"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410)."
+    },
+    "blueprints/system_design_whiteboard.py": {
+      "blueprint": "system_design",
+      "allowed_missing": [
+        "test_module",
+        "base_template"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module before #3402 enforcement."
+    },
+    "blueprints/tech_glossary.py": {
+      "blueprint": "tech_glossary",
+      "allowed_missing": [
+        "base_template",
+        "nav_or_registry",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing navigation/TOOLS_REGISTRY entry, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/tools_directory.py": {
+      "blueprint": "tools_directory",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/tpo_analytics.py": {
+      "blueprint": "tpo_analytics",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/tracker_forwarding.py": {
+      "blueprint": "tracker_forwarding",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/typing_test.py": {
+      "blueprint": "typing_test",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/vark_quiz.py": {
+      "blueprint": "vark_quiz",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/vocabulary_practice.py": {
+      "blueprint": "vocabulary_practice",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/web_fundamentals.py": {
+      "blueprint": "web_fundamentals",
+      "allowed_missing": [
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/weekly_digest.py": {
+      "blueprint": "weekly_digest",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "blueprints/weekly_review.py": {
+      "blueprint": "weekly_review",
+      "allowed_missing": [
+        "test_module",
+        "base_template",
+        "docs_entry"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410); tracked baseline missing dedicated test module, docs/ entry before #3402 enforcement."
+    },
+    "blueprints/weekly_targets.py": {
+      "blueprint": "weekly_targets",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "routes/email_preview.py": {
+      "blueprint": "email_preview",
+      "allowed_missing": [
+        "base_template"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410)."
+    },
+    "routes/pwa.py": {
+      "blueprint": "pwa",
+      "allowed_missing": [
+        "docs_entry"
+      ],
+      "reason": "Legacy pre-#3402 blueprint; tracked baseline missing docs/ entry before #3402 enforcement."
+    },
+    "routes/resume.py": {
+      "blueprint": "resume",
+      "allowed_missing": [
+        "base_template"
+      ],
+      "reason": "Legacy standalone template predating base.html migration (#3410)."
+    }
+  }
+}

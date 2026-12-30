@@ -111,8 +111,11 @@ class TestSecurityTxtAndPolicy(unittest.TestCase):
             "templates/privacy.html",
             "templates/terms.html",
         ]
+        base_text = (PROJECT_ROOT / "templates" / "base.html").read_text(encoding="utf-8")
         for rel in footer_templates:
             text = (PROJECT_ROOT / rel).read_text(encoding="utf-8")
+            if '{% extends "base.html" %}' in text:
+                text = text + "\n" + base_text
             has_link = "url_for('security_policy')" in text or 'href="/security"' in text
             self.assertTrue(has_link, f"Footer in {rel} missing Vulnerability Disclosure link")
 

@@ -15,13 +15,13 @@
   <!-- Controls -->
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div class="d-flex gap-2">
-      <button type="button" class="btn btn-outline-danger btn-sm" id="btnStartVoiceRecord" onclick="startVoiceRecording()">
+      <button type="button" class="btn btn-outline-danger btn-sm" id="btnStartVoiceRecord">
         <i class="bi bi-record-circle me-1"></i> Start Recording
       </button>
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnStopVoiceRecord" onclick="stopVoiceRecording()" disabled>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnStopVoiceRecord" disabled>
         <i class="bi bi-stop-circle me-1"></i> Stop Recording
       </button>
-      <button type="button" class="btn btn-outline-primary btn-sm" id="btnClearVoiceRecord" onclick="clearVoiceRecording()">
+      <button type="button" class="btn btn-outline-primary btn-sm" id="btnClearVoiceRecord">
         <i class="bi bi-arrow-counterclockwise me-1"></i> Clear
       </button>
     </div>
@@ -45,14 +45,14 @@
 
   <div class="d-flex justify-content-between align-items-center">
     <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Browser speech recognition fallback active.</small>
-    <button type="button" class="btn btn-primary btn-sm" id="btnApplyVoiceAnswer" onclick="applyVoiceToAnswerBox()">
+    <button type="button" class="btn btn-primary btn-sm" id="btnApplyVoiceAnswer">
       <i class="bi bi-check-circle me-1"></i> Use Transcript as Answer
     </button>
   </div>
 </div>
 
 <script src="{{ url_for('static', filename='js/voice_recognition_language.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let voiceRecognition = null;
 let recordingTimerInterval = null;
 let recordingSeconds = 0;
@@ -177,4 +177,9 @@ function applyVoiceToAnswerBox() {
   // Store duration
   window.lastRecordedVoiceDuration = recordingSeconds;
 }
+
+document.getElementById('btnStartVoiceRecord')?.addEventListener('click', startVoiceRecording);
+document.getElementById('btnStopVoiceRecord')?.addEventListener('click', stopVoiceRecording);
+document.getElementById('btnClearVoiceRecord')?.addEventListener('click', clearVoiceRecording);
+document.getElementById('btnApplyVoiceAnswer')?.addEventListener('click', applyVoiceToAnswerBox);
 </script>

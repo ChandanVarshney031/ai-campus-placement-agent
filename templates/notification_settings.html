@@ -256,6 +256,65 @@
             </div>
           </form>
         </div>
+
+        <!-- Quiet Hours & Delivery Rules (#2947) -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="quietHoursPolicyCard">
+          <h5 class="fw-bold mb-2"><i class="fa-solid fa-moon text-primary me-2"></i>Quiet Hours &amp; Delivery Rules</h5>
+          <p class="text-muted small mb-3">Suppress notifications during sleep hours in your local timezone and choose whether deferred items wait or drop.</p>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="quietHoursToggle" {% if quiet_hours is defined and quiet_hours.quiet_hours_enabled %}checked{% endif %}>
+                <label class="form-check-label fw-semibold" for="quietHoursToggle">Quiet Hours</label>
+              </div>
+              <div class="small text-muted">Suppress alerts during sleep hours.</div>
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="quietStartInput" class="form-label small fw-semibold mb-1">Quiet Start</label>
+              <input type="time" class="form-control form-control-sm" id="quietStartInput" value="{{ quiet_hours.quiet_start if quiet_hours is defined and quiet_hours.quiet_start else '22:00' }}">
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="quietEndInput" class="form-label small fw-semibold mb-1">Quiet End</label>
+              <input type="time" class="form-control form-control-sm" id="quietEndInput" value="{{ quiet_hours.quiet_end if quiet_hours is defined and quiet_hours.quiet_end else '07:00' }}">
+            </div>
+            <div class="col-md-3">
+              <label for="quietTimezoneSelect" class="form-label small fw-semibold mb-1">Quiet Hours Timezone</label>
+              <select class="form-select form-select-sm" id="quietTimezoneSelect">
+                {% set active_qtz = quiet_hours.timezone_id if quiet_hours is defined and quiet_hours.timezone_id else 'UTC' %}
+                {% for tz in (available_timezones if available_timezones is defined else [{'tz_id': 'UTC', 'label': 'UTC'}, {'tz_id': 'Asia/Kolkata', 'label': 'Asia/Kolkata'}]) %}
+                <option value="{{ tz.tz_id }}" {% if tz.tz_id == active_qtz %}selected{% endif %}>{{ tz.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <button type="button" class="btn btn-outline-primary btn-sm w-100" id="saveQuietHoursBtn">Save Quiet Hours</button>
+            </div>
+          </div>
+          <div class="row g-2 mt-2 pt-2 border-top small text-muted">
+            <div class="col-md-4">
+              <label for="deadlinesQuietAction" class="form-label mb-1 fw-semibold">Deadlines during quiet hours</label>
+              <select class="form-select form-select-sm" id="deadlinesQuietAction">
+                <option value="defer" {% if not quiet_hours is defined or quiet_hours.deadlines_quiet_action != 'drop' %}selected{% endif %}>Defer until quiet hours end (Default)</option>
+                <option value="drop" {% if quiet_hours is defined and quiet_hours.deadlines_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="streakQuietAction" class="form-label mb-1 fw-semibold">Streak reminders during quiet hours</label>
+              <select class="form-select form-select-sm" id="streakQuietAction">
+                <option value="defer" {% if not quiet_hours is defined or quiet_hours.streak_quiet_action != 'drop' %}selected{% endif %}>Defer unless past midnight (Default)</option>
+                <option value="drop" {% if quiet_hours is defined and quiet_hours.streak_quiet_action == 'drop' %}selected{% endif %}>Drop during quiet hours</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="systemQuietAction" class="form-label mb-1 fw-semibold">System messages during quiet hours</label>
+              <select class="form-select form-select-sm" id="systemQuietAction">
+                <option value="drop" {% if not quiet_hours is defined or quiet_hours.system_quiet_action != 'defer' %}selected{% endif %}>Drop routine notices (Default)</option>
+                <option value="defer" {% if quiet_hours is defined and quiet_hours.system_quiet_action == 'defer' %}selected{% endif %}>Defer until quiet hours end</option>
+              </select>
+            </div>
+          </div>
+          <div id="quietHoursStatusAlert" class="small mt-2 d-none" role="status"></div>
+        </div>
       </div>
 
       {% if session.get('user_id') %}
@@ -312,7 +371,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/walkthrough_preferences.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.getElementById("btnSendTestReminder").addEventListener("click", async () => {
       const company = document.getElementById("test_company").value;
       const round = document.getElementById("test_round").value;

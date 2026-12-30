@@ -1466,11 +1466,20 @@ OPENAPI_SPEC: Dict[str, Any] = {
         "schemas": {
             "ErrorResponse": {
                 "type": "object",
+                "required": ["success", "code", "message"],
                 "properties": {
                     "success": {"type": "boolean", "example": False},
+                    "code": {"type": "string", "example": "validation_error"},
+                    "message": {"type": "string", "example": "Invalid request parameter or missing field."},
+                    "field_errors": {
+                        "type": "object",
+                        "additionalProperties": {"type": "string"},
+                        "example": {"email": "Please provide a valid email address."},
+                    },
                     "error": {"type": "string", "example": "Invalid request parameter or missing field."},
-                    "code": {"type": "string", "example": "VALIDATION_ERROR"}
-                }
+                    "request_id": {"type": "string", "example": "9b8a7c6d-5e4f-3a2b-1c0d-e1f2a3b4c5d6"},
+                    "reference_id": {"type": "string", "example": "ERR-20261229-A1B2C3"},
+                },
             },
             "PayloadTooLargeResponse": {
                 "type": "object",

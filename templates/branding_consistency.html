@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal-Branding Consistency Checker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.85rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+      border: 1px solid #38bdf844;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      background: #0f172a88; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; color: var(--success); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Personal-Branding Consistency Checker</h1>
+        <div class="subtitle">Cross-check Resume, LinkedIn, GitHub, and Portfolio alignment. Extends your <a href="/digital-footprint-audit" style="color:var(--accent);">Digital Footprint Audit</a>.</div>
+      </div>
+      <div>
+        <span class="badge">Scorecard: {{ report.overall_score }}/100 (Grade {{ report.grade }})</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      {% for src in sources %}
+      <div class="card">
+        <h2>{{ src | capitalize }}</h2>
+        <label>Target Role</label>
+        <input id="{{ src }}-role" placeholder="e.g., Backend Engineer" />
+        <label>Skills (comma-separated)</label>
+        <input id="{{ src }}-skills" placeholder="e.g., Python, Flask, SQL, Docker" />
+        <label>Experience / Project Summary</label>
+        <input id="{{ src }}-exp" placeholder="e.g., Built placement agent with Flask" />
+        <label>Profile URL (optional)</label>
+        <input id="{{ src }}-url" placeholder="https://..." />
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <button onclick="runAudit()">Run Consistency Audit</button>
+      <span id="audit-msg" class="status-msg" style="margin-left:12px;"></span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Prioritized Fix List</h2>
+        {% for fix in report.fixes %}
+        <div class="item">
+          <div>
+            <strong>[{{ fix.priority | upper }}] {{ fix.title }}</strong>
+            <div class="muted">{{ fix.recommendation }}</div>
+          </div>
+          <input type="checkbox" style="width:auto;" {% if fix.completed %}checked{% endif %}
+                 onchange="toggleFix('{{ fix.fix_id }}', this.checked)" />
+        </div>
+        {% else %}
+        <div class="muted">No fixes yet. Run an audit above to generate your scorecard and fix list.</div>
+        {% endfor %}
+      </div>
+
+      <div class="card">
+        <h2>Re-Check Cadence</h2>
+        <label for="cadence-days">Cadence (Days)</label>
+        <select id="cadence-days">
+          <option value="30" {% if cadence and cadence.cadence_days == 30 %}selected{% endif %}>Every 30 days</option>
+          <option value="60" {% if not cadence or cadence.cadence_days == 60 %}selected{% endif %}>Every 60 days</option>
+          <option value="90" {% if cadence and cadence.cadence_days == 90 %}selected{% endif %}>Every 90 days</option>
+        </select>
+        <button onclick="saveCadence()">Save Re-Check Cadence</button>
+        {% if cadence %}
+        <div class="muted">Next scheduled check: <strong>{{ cadence.next_check_date }}</strong></div>
+        {% endif %}
+        <div id="cadence-msg" class="status-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SOURCES = ['resume', 'linkedin', 'github', 'portfolio'];
+
+    async function runAudit() {
+      const sources = {};
+      SOURCES.forEach(s => {
+        sources[s] = {
+          target_role: document.getElementById(`${s}-role`).value,
+          skills: document.getElementById(`${s}-skills`).value,
+          experience_summary: document.getElementById(`${s}-exp`).value,
+          profile_url: document.getElementById(`${s}-url`).value
+        };
+      });
+      const res = await fetch('/api/branding-consistency/audit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ sources })
+      });
+      const data = await res.json();
+      if (data.success) {
+        window.location.reload();
+      } else {
+        document.getElementById('audit-msg').textContent = data.message;
+      }
+    }
+
+    async function toggleFix(fixId, completed) {
+      await fetch(`/api/branding-consistency/fixes/${fixId}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ completed })
+      });
+    }
+
+    async function saveCadence() {
+      const cadence_days = parseInt(document.getElementById('cadence-days').value, 10);
+      const res = await fetch('/api/branding-consistency/cadence', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ cadence_days })
+      });
+      const data = await res.json();
+      document.getElementById('cadence-msg').textContent = data.success
+        ? `Next check set for ${data.cadence.next_check_date}`
+        : data.message;
+    }
+  </script>
+</body>
+</html>

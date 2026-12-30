@@ -1,0 +1,5 @@
+{% from "components/skeletons/_macros.html" import sr_status, stat_cards %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="stat-card" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading summary metrics...")) }}
+  {{ stat_cards(skeleton_count|default(4)) }}
+</div>

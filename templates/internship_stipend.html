@@ -1,38 +1,16 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{{ guide.title }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
-  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-  {% include "_brand_head.html" %}
-</head>
-<body class="bg-light">
-  <a href="#main-content" class="skip-link">Skip to main content</a>
+{% extends "base.html" %}
+{% block title %}{{ guide.title }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
-  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Main navigation">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+{% block content %}
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+      <a href="/internships" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Find Internships
       </a>
-      <div class="d-flex align-items-center flex-wrap gap-2">
-        <a href="/internships" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Find Internships
-        </a>
-        <a href="/city-savings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-city me-1" aria-hidden="true"></i> City Living Costs
-        </a>
-        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-house me-1" aria-hidden="true"></i> Home
-        </a>
-      </div>
+      <a href="/city-savings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-city me-1" aria-hidden="true"></i> City Living Costs
+      </a>
     </div>
-  </nav>
-
-  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
     <!-- Hero Banner -->
     <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mb-4 bg-white">
       <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -201,9 +179,9 @@
     </div>
 
     <script id="stipendTemplatesData" type="application/json">{{ guide.message_templates|tojson }}</script>
-  </main>
+  </div>
+{% endblock %}
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+{% block scripts %}
   <script type="module" src="{{ url_for('static', filename='js/modules/internship_stipend.js') }}"></script>
-</body>
-</html>
+{% endblock %}

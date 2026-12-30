@@ -158,7 +158,7 @@
   </section>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const form = document.getElementById("offerSafetyDateForm");
     const dateInput = document.getElementById("joiningDateInput");

@@ -5,12 +5,11 @@
     <span id="labelText-{{ resume_id }}">{{ label_info.custom_label }}</span>
   </span>
 
-  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none text-muted"
+  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none text-muted js-open-resume-label-modal"
     data-resume-id="{{ resume_id }}"
     data-custom-label="{{ label_info.custom_label|e }}"
     data-color-tag="{{ label_info.color_tag or 'primary' }}"
     data-change-notes="{{ label_info.change_notes|e }}"
-    onclick="openLabelModalFromButton(this)"
     title="Edit resume version nickname">
     <i class="bi bi-pencil-square"></i>
   </button>
@@ -47,15 +46,15 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-danger me-auto" onclick="deleteResumeLabel()">Reset</button>
+        <button type="button" class="btn btn-outline-danger me-auto" id="btnDeleteResumeLabel">Reset</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" onclick="saveResumeLabel()">Save Nickname</button>
+        <button type="button" class="btn btn-primary" id="btnSaveResumeLabel">Save Nickname</button>
       </div>
     </div>
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 let activeEditResumeId = null;
 
 function openLabelModalFromButton(btn) {
@@ -114,4 +113,11 @@ async function deleteResumeLabel() {
     alert('Failed to reset nickname.');
   }
 }
+
+document.getElementById('btnDeleteResumeLabel')?.addEventListener('click', deleteResumeLabel);
+document.getElementById('btnSaveResumeLabel')?.addEventListener('click', saveResumeLabel);
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('.js-open-resume-label-modal');
+  if (btn) openLabelModalFromButton(btn);
+});
 </script>

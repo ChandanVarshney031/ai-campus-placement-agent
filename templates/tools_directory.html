@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}All Tools Directory — AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <header class="mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div>
+        <h1 id="tools-directory-heading" class="h3 fw-bold mb-1">
+          <i class="fa-solid fa-grip text-primary me-2" aria-hidden="true"></i>All Tools Directory
+        </h1>
+        <p class="text-muted mb-0">
+          Browse every platform tool in one searchable catalog built directly from the application registry.
+        </p>
+      </div>
+      <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2" id="toolsTotalBadge">
+        {{ total_tools }} registered tools
+      </span>
+    </div>
+  </header>
+
+  <section aria-label="Search and filter tools" class="card shadow-sm border-0 rounded-4 mb-4">
+    <div class="card-body p-3 p-md-4">
+      <form id="toolsFilterForm" action="/tools" method="get" role="search" class="row g-3 align-items-end">
+        <div class="col-12 col-md-8">
+          <label for="toolsSearchInput" class="form-label fw-semibold small mb-1">
+            Search tools by name, description, or keyword
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-transparent" aria-hidden="true">
+              <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            </span>
+            <input
+              type="search"
+              id="toolsSearchInput"
+              name="q"
+              value="{{ query }}"
+              class="form-control"
+              placeholder="Try: ats, resume, coding, salary, stories, roadmap..."
+              aria-describedby="toolsSearchHint"
+              autocomplete="off"
+            >
+          </div>
+          <div id="toolsSearchHint" class="form-text small">
+            Press Esc to clear the search box, or use arrow keys across category filters.
+          </div>
+        </div>
+        <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end">
+          <button type="submit" class="btn btn-primary">
+            Filter
+          </button>
+          <button type="button" id="toolsResetFiltersBtn" class="btn btn-outline-secondary">
+            Reset
+          </button>
+        </div>
+        <input type="hidden" id="toolsActiveCategoryInput" name="category" value="{{ active_category }}">
+      </form>
+
+      <div class="mt-3 pt-3 border-top">
+        <div class="small fw-semibold text-muted mb-2" id="toolsCategoryLabel">Filter by category</div>
+        <div
+          id="toolsCategoryFilterGroup"
+          class="d-flex flex-wrap gap-2"
+          role="group"
+          aria-labelledby="toolsCategoryLabel"
+        >
+          <button
+            type="button"
+            class="btn btn-sm {% if active_category == 'All' or not active_category %}btn-primary{% else %}btn-outline-secondary{% endif %} rounded-pill tools-category-btn"
+            data-category="All"
+            aria-pressed="{{ 'true' if (active_category == 'All' or not active_category) else 'false' }}"
+          >
+            All ({{ total_tools }})
+          </button>
+          {% for cat in categories %}
+          <button
+            type="button"
+            class="btn btn-sm {% if active_category|lower == cat.name|lower %}btn-primary{% else %}btn-outline-secondary{% endif %} rounded-pill tools-category-btn"
+            data-category="{{ cat.name }}"
+            aria-pressed="{{ 'true' if active_category|lower == cat.name|lower else 'false' }}"
+          >
+            {{ cat.name }} ({{ cat.count }})
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div id="toolsResultStatus" class="small text-muted fw-medium" role="status" aria-live="polite">
+          Showing {{ filtered_count }} of {{ total_tools }} tools{% if active_category and active_category != 'All' %} in {{ active_category }}{% endif %}.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="tools-grid-heading">
+    <h2 id="tools-grid-heading" class="visually-hidden">Tool Directory Results</h2>
+
+    <div id="toolsEmptyState" class="card border-0 shadow-sm rounded-4 text-center p-5 {% if filtered_count > 0 %}d-none{% endif %}">
+      <p class="h5 fw-semibold mb-2">No matching tools found</p>
+      <p class="text-muted small mb-3">
+        Try a broader keyword or switch back to the All category.
+      </p>
+      <div>
+        <button type="button" id="toolsEmptyResetBtn" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+          Show all tools
+        </button>
+      </div>
+    </div>
+
+    <div id="toolsDirectoryGrid" class="row g-3" data-total-tools="{{ total_tools }}">
+      {% for tool in tools %}
+      <div
+        class="col-12 col-md-6 col-lg-4 tools-card-col"
+        data-tool-card="true"
+        data-tool-id="{{ tool.id }}"
+        data-blueprint="{{ tool.blueprint }}"
+        data-category="{{ tool.category }}"
+        data-search-text="{{ (tool.title ~ ' ' ~ tool.category ~ ' ' ~ tool.description ~ ' ' ~ tool.blueprint ~ ' ' ~ (tool.keywords|join(' ')))|lower }}"
+      >
+        <article class="card shadow-sm border-0 rounded-4 h-100">
+          <div class="card-body d-flex flex-column justify-content-between p-3">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h3 class="h6 fw-bold mb-0">
+                  <i class="fa-solid {{ tool.icon }} text-primary me-1" aria-hidden="true"></i>
+                  <a href="{{ tool.url }}" class="text-decoration-none stretched-link">{{ tool.title }}</a>
+                </h3>
+                <span class="badge bg-light text-secondary border rounded-pill text-nowrap">{{ tool.category }}</span>
+              </div>
+              <p class="small text-muted mb-3">{{ tool.description }}</p>
+            </div>
+            <div>
+              <div class="d-flex flex-wrap gap-1 mb-2" aria-label="Keywords for {{ tool.title }}">
+                {% for kw in tool.keywords %}
+                <span class="badge bg-secondary-subtle text-secondary fw-normal">{{ kw }}</span>
+                {% endfor %}
+              </div>
+              <div class="small text-primary fw-medium pt-2 border-top d-flex justify-content-between align-items-center">
+                <span>Open tool</span>
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/tools_directory.js') }}" defer></script>
+{% endblock %}

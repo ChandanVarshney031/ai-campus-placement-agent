@@ -538,7 +538,7 @@
   <!-- Chart.js Palette & Initialization -->
   <script type="module" src="{{ url_for('static', filename='js/modules/chart_palette.js') }}"></script>
   {% if summary.daily_metrics and summary.daily_metrics|length > 0 %}
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", function() {
       const dailyData = {{ summary.daily_metrics|reverse|list|tojson }};
       const dates = dailyData.map(d => d.date);

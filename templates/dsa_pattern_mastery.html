@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSA Pattern Mastery Path</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      background: #0f172a88; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    button {
+      padding: 6px 10px; border-radius: 6px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.82rem; background: var(--accent); color: #0f172a;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>DSA Pattern Mastery Path</h1>
+      <div class="subtitle">Curated problem sequences, SM-2 spaced repetition review queue, next-problem recommender, and pattern completion certificates.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Problems You Should Solve Next</h2>
+        {% for rec in dashboard.recommended_next %}
+        <div class="item">
+          <div>
+            <strong>{{ rec.title }}</strong>
+            <div class="muted">{{ rec.pattern_name }} · {{ rec.reason }}</div>
+          </div>
+          <button onclick="markSolved('{{ rec.problem_id }}', 'good')">Mark Solved</button>
+        </div>
+        {% else %}
+        <div class="muted">All curated problems completed!</div>
+        {% endfor %}
+      </div>
+
+      <div class="card">
+        <h2>Completion Certificates</h2>
+        {% for cert in dashboard.certificates %}
+        <div class="item">
+          <div>
+            <strong>{{ cert.pattern_name }}</strong>
+            <div class="muted">Certificate ID: {{ cert.certificate_id }} · Issued {{ cert.issued_date }}</div>
+          </div>
+          <span class="badge">Mastered</span>
+        </div>
+        {% else %}
+        <div class="muted">Complete 100% of any pattern to unlock its completion certificate.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="grid">
+      {% for pat in dashboard.patterns %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>{{ pat.name }}</h2>
+          <span class="badge">{{ pat.mastery_pct }}% ({{ pat.solved_count }}/{{ pat.total_count }})</span>
+        </div>
+        {% for p in pat.problems %}
+        <div class="item">
+          <div>
+            <strong>{{ p.title }}</strong>
+            <div class="muted">{{ p.difficulty }} {% if p.next_review_date %}· Next SRS: {{ p.next_review_date }}{% endif %}</div>
+          </div>
+          <button onclick="markSolved('{{ p.id }}', 'good')">
+            {% if p.solved %}Review{% else %}Solve{% endif %}
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function markSolved(problemId, quality) {
+      const res = await fetch('/api/dsa-patterns/review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ problem_id: problemId, quality })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

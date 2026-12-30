@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coding-Interview Debrief Journal</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Coding-Interview Debrief Journal</h1>
+        <div class="subtitle">Structured reflection prompts per interview type, pattern analytics, and 24h thank-you email reminders.</div>
+      </div>
+      <div>
+        <span class="badge">Total Debriefs: {{ dashboard.analytics.total_debriefs }}</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>New Interview Debrief</h2>
+        <label>Company</label>
+        <input id="c-company" placeholder="e.g., Google / Atlassian" />
+        <label>Interview Type</label>
+        <select id="c-type" onchange="renderPrompts()">
+          {% for key, tpl in templates.items() %}
+          <option value="{{ key }}">{{ tpl.label }}</option>
+          {% endfor %}
+        </select>
+        <div id="prompts-box" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <label>Primary Bottleneck Tag</label>
+        <input id="c-tag" placeholder="e.g., edge-cases, dp-state, time-management" />
+        <label>Performance Score (1-5)</label>
+        <input id="c-perf" type="number" min="1" max="5" value="4" />
+        <label>Confidence Score (1-5)</label>
+        <input id="c-conf" type="number" min="1" max="5" value="4" />
+        <button onclick="saveDebrief()">Save Debrief</button>
+      </div>
+
+      <div class="card">
+        <h2>Pattern Analytics & Thank-You Reminders</h2>
+        <div class="item">
+          <strong>Top Bottlenecks</strong>
+          {% for b in dashboard.analytics.top_bottlenecks %}
+          <div class="muted">• {{ b.tag }} ({{ b.count }}x)</div>
+          {% else %}
+          <div class="muted">No bottlenecks tagged yet.</div>
+          {% endfor %}
+        </div>
+
+        <div class="item">
+          <strong>Pending Thank-You Emails (24h Reminder)</strong>
+          {% for ty in dashboard.pending_thank_yous %}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+            <span class="muted">{{ ty.company }}</span>
+            <button class="secondary" onclick="markThankYou('{{ ty.debrief_id }}')">Mark Sent</button>
+          </div>
+          {% else %}
+          <div class="muted">All thank-you emails sent!</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEMPLATES = {{ templates | tojson }};
+    function renderPrompts() {
+      const key = document.getElementById('c-type').value;
+      const prompts = (TEMPLATES[key] && TEMPLATES[key].prompts) || [];
+      document.getElementById('prompts-box').innerHTML = prompts.map((p, idx) => `
+        <div>
+          <label>${p}</label>
+          <textarea class="prompt-ans" data-idx="${idx}" rows="2"></textarea>
+        </div>
+      `).join('');
+    }
+    renderPrompts();
+
+    async function saveDebrief() {
+      const responses = {};
+      document.querySelectorAll('.prompt-ans').forEach(el => {
+        responses[`prompt_${el.getAttribute('data-idx')}`] = el.value;
+      });
+      const res = await fetch('/api/coding-debrief', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          company: document.getElementById('c-company').value,
+          interview_type: document.getElementById('c-type').value,
+          bottleneck_tag: document.getElementById('c-tag').value,
+          performance_score: parseInt(document.getElementById('c-perf').value, 10),
+          confidence_score: parseInt(document.getElementById('c-conf').value, 10),
+          responses
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+
+    async function markThankYou(id) {
+      await fetch(`/api/coding-debrief/${id}/thank-you`, { method: 'POST' });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

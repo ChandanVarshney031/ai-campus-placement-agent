@@ -503,7 +503,7 @@
       </div>
     </div>
   </section>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var cb = document.getElementById("semesterExamModeToggle");
       var lbl = document.getElementById("semesterExamModeLabel");

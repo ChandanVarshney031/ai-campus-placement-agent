@@ -42,11 +42,15 @@ class ValidationError(ValueError):
         self.field_errors = field_errors or {}
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        payload: Dict[str, Any] = {
             "success": False,
+            "code": "validation_error",
+            "message": self.message,
             "error": self.message,
-            "field_errors": self.field_errors
         }
+        if self.field_errors:
+            payload["field_errors"] = dict(self.field_errors)
+        return payload
 
 
 def sanitize_text(text: Any, strip_html: bool = True, max_len: Optional[int] = None) -> str:

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TPO Placement Analytics Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+      border: 1px solid #38bdf844;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status-msg { font-size: 0.85rem; color: var(--success); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>TPO Placement Analytics</h1>
+        <div class="subtitle">Privacy-preserving institutional insights with k-anonymity floors (k = {{ analytics.k_anonymity_floor }}).</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span class="badge">Opted-In: {{ analytics.total_opted_in }}</span>
+        <a href="/api/institution/analytics/export"><button type="button">Export CSV Report</button></a>
+      </div>
+    </header>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2>Cohort Readiness & Placement Aggregates</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Branch</th>
+            <th>Grad Year</th>
+            <th>Opted-In Students</th>
+            <th>Avg Readiness</th>
+            <th>Placement Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in analytics.cohorts %}
+          <tr>
+            <td>{{ c.branch }}</td>
+            <td>{{ c.graduation_year }}</td>
+            <td>{{ c.student_count }}</td>
+            <td>{{ c.avg_readiness }}</td>
+            <td>{{ c.placement_rate }}{% if not c.suppressed %}%{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="muted">No opted-in cohort data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Student Opt-In Participation</h2>
+        <p class="muted">Students must explicitly opt in to contribute anonymized metrics to TPO reviews.</p>
+        <label style="font-size:0.82rem; color:var(--muted);">Branch</label>
+        <input id="opt-branch" value="{{ opt_in.branch }}" />
+        <label style="font-size:0.82rem; color:var(--muted);">Graduation Year</label>
+        <input id="opt-year" type="number" value="{{ opt_in.graduation_year }}" />
+        <label style="display:flex; align-items:center; gap:8px; margin-top:6px;">
+          <input id="opt-flag" type="checkbox" style="width:auto;" {% if opt_in.opted_in %}checked{% endif %} />
+          <span>Opt in to anonymized institutional analytics</span>
+        </label>
+        <button onclick="saveOptIn()">Save Participation Preference</button>
+        <div id="opt-msg" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Documented Privacy Model</h2>
+        <ul class="muted" style="margin:0; padding-left:18px;">
+          <li><strong>Opt-In Only:</strong> Only students who explicitly opt in are included in aggregates.</li>
+          <li><strong>k-Anonymity Floor (k = {{ analytics.k_anonymity_floor }}):</strong> Cohorts with fewer than {{ analytics.k_anonymity_floor }} students are suppressed.</li>
+          <li><strong>Zero Individual PII:</strong> Reports and exports contain only cohort-level averages and counts.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function saveOptIn() {
+      const res = await fetch('/api/institution/analytics/opt-in', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          branch: document.getElementById('opt-branch').value,
+          graduation_year: parseInt(document.getElementById('opt-year').value, 10),
+          opted_in: document.getElementById('opt-flag').checked
+        })
+      });
+      const data = await res.json();
+      document.getElementById('opt-msg').textContent = data.success
+        ? 'Participation preference saved.'
+        : 'Failed to update preference.';
+    }
+  </script>
+</body>
+</html>

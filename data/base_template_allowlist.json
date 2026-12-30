@@ -1,0 +1,799 @@
+{
+  "issue": "#3410",
+  "base_template": "base.html",
+  "summary": {
+    "total_templates": 325,
+    "extending_base_template": 130,
+    "non_extending_tracked": 195,
+    "by_category": {
+      "base_template": 1,
+      "email_template": 2,
+      "legacy_standalone_exception": 150,
+      "minimal_error_or_offline": 6,
+      "partial_or_component": 28,
+      "standalone_embed_or_print": 8
+    }
+  },
+  "exceptions": {
+    "403.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "404.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "429.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "500.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "_ai_advisory_notice.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_analysis_section_nav.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_brand_head.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_brand_logo.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_footer_app_icon.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_grade_converter_widget.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_inactivity_banner.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_persistence_notice_banner.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_reading_comfort_panel.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_schedule_conflicts_banner.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_seo_meta.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_speech_controls_bar.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_staged_progress.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_support_view_banner.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_table_density_toggle.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_theme_head.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_whats_new_footer_link.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "_whats_new_modal.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "account_recovery_codes_dashboard.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "account_recovery_codes_generated.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "account_sessions.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_ai_metrics.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_analysis_feedback.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_announcements.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_company_import.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_company_suggestions.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_feature_flags.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_feature_usage.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_invite_students.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_performance.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_question_import.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_readiness_analytics.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_season_rollover.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_users.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "admin_vocabulary_moderation.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "announcement_banner.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "api_usage_dashboard.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "application_import.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "application_import_result.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "applications.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "aptitude_drill.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "aptitude_trainer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "base.html": {
+      "category": "base_template",
+      "reason": "Canonical base layout template inherited by standard application pages."
+    },
+    "batch_compare.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "big_o_workbench.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "bulk_application_actions_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "bullet_rewriter.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "bullet_scorer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "calendar.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "calendar_export.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "capacity_estimator.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "captcha_widget.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "career_preferences.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "certificate.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "cidr_calculator.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "city_savings.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "clash_detector.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "coding_practice.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "coding_submissions.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "communication_feedback_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "companies.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "company_checklist.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "company_suggest.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "compare_previous.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "concurrency_lab.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "core_branch_tracks.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "cover_letter.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "cs_flashcards.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "csrf_error.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "ctc_calculator.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "dashboard.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "delete_account.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "deployment_recovery.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "design_patterns.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "document_checklist.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "document_vault.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "drive_day_checklist.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "drive_logistics.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "drive_notice.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "dsa_patterns.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "dsa_tracker.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "edge_case_lab.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "eligibility_checker.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "email/base_email.html": {
+      "category": "email_template",
+      "reason": "Transactional HTML email template/preview shell using email-client inline table layout."
+    },
+    "email/preview_dashboard.html": {
+      "category": "email_template",
+      "reason": "Transactional HTML email template/preview shell using email-client inline table layout."
+    },
+    "faculty_intervention_queue.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "followup_composer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "forgot_password.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "gd_prep.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "git_simulator.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "github_analyzer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "github_auditor.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "group_discussion.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "hackathon_deck.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "history.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "hr_answer_bank_print.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "http_api_drill.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "index.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "internships.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_bookmarks.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_experiences.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_flashcards.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_history.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_puzzles.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_question_bank.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "interview_saved_practice.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "intro_builder.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "keyword_density.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "leaderboard.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "linkedin_analyzer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "linux_cli_drill.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "login.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "login_two_factor.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "mock_rubric.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "my_reports.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "notes.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "notification_settings.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "oa_coding_sandbox.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "offer_auditor.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "offer_checklist.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "offer_matrix.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "offline.html": {
+      "category": "minimal_error_or_offline",
+      "reason": "Self-contained error or offline fallback page designed to render reliably without app navigation dependencies."
+    },
+    "onboarding_roadmap.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "os_simulator.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "outreach.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "outreach_writer.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "pagination.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "peer_groups.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "peer_rubric.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "perf_cache_monitor.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "perf_telemetry.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "perf_ui_sandbox.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "placement_checklist_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "placement_report.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "portfolio_audit.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "ppt_notes.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "profile.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "profile_defaults_settings.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "project_deep_dive.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "project_pitch.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "pronunciation_practice.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "public_portfolio.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "public_portfolio_not_found.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "public_sector_routes.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "question_explanation_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "redoc.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "reference_letter.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "referral_crm.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "referral_tracker.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "register.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "rejection_checkin.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resend_verification.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "reset_password.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resume_builder.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resume_compare.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resume_comparison_labels_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "resume_diff.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resume_review.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "resume_templates.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "role_preparation.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "saved_job_descriptions.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "session_backup.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "session_resume_compare.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "setup_two_factor.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "shared_preparation_plan.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "shortcuts_help_modal.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "situational_judgement.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "skill_verification_quiz.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "skills_assessment.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "sql_index_lab.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "sql_sandbox.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "sqlite_perf_lab.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "star_bank.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "star_builder.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "star_story_builder.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "status.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "streak.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "streak_tracker.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "study_focus.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "study_planner.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "swagger_ui.html": {
+      "category": "standalone_embed_or_print",
+      "reason": "Intentional standalone print, public share, portfolio showcase, or API docs shell without logged-in workspace navbar."
+    },
+    "system_design.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "tech_glossary.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "terms_accept.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "timeline.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "two_factor_recovery_codes.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "two_factor_settings.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "video_readiness.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    },
+    "voice_recording_component.html": {
+      "category": "partial_or_component",
+      "reason": "Reusable HTML fragment or UI component intended for {% include %} embedding inside full pages."
+    },
+    "weak_topics.html": {
+      "category": "legacy_standalone_exception",
+      "reason": "Legacy standalone page tracked for incremental migration to base.html; currently keeps self-contained markup and scripts."
+    }
+  }
+}

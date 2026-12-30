@@ -60,7 +60,7 @@
     <div id="standaloneJdWarning" class="alert alert-warning alert-dismissible fade show d-none rounded-4 mb-4" role="alert">
       <i class="fa-solid fa-triangle-exclamation me-2"></i>
       <strong>Job description required:</strong> Please paste the target job description to generate a tailored cover letter.
-      <button type="button" class="btn-close" aria-label="Close" onclick="this.parentElement.classList.add('d-none')"></button>
+      <button type="button" class="btn-close" aria-label="Close" data-csp-action="hide-parent"></button>
     </div>
 
     <!-- Main Workspace Grid -->
@@ -170,6 +170,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/cover_letter.js') }}"></script>
 </main>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 
 </html>

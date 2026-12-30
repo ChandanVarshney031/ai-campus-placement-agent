@@ -31,7 +31,8 @@ def test_js_form_preserver_module_exists():
         os.path.dirname(__file__), "..", "static", "js", "modules", "form_validation_preserver.js"
     )
     assert os.path.exists(js_path)
-    content = open(js_path, encoding="utf-8").read()
+    with open(js_path, encoding="utf-8") as fh:
+        content = fh.read()
     assert "captureFormSnapshot" in content
     assert "restoreFormSnapshot" in content
     assert "preventDefault" in content

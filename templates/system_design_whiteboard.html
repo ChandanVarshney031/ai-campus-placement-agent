@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System-Design Whiteboard & AI Review</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px; }
+    header {
+      margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    canvas {
+      width: 100%; height: 320px; background: #0b1120;
+      border: 1px solid var(--border); border-radius: 10px; display: block; margin-bottom: 14px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>System-Design Whiteboard & AI Review</h1>
+      <div class="subtitle">Draw architecture components, load common-pattern templates, record your narration, and get AI rubric scoring.</div>
+    </header>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="toolbar">
+        <select id="tpl-select" style="width:auto;" onchange="loadTemplate()">
+          <option value="">Load Pattern Template...</option>
+          {% for t in templates %}
+          <option value="{{ t.id }}">{{ t.name }}</option>
+          {% endfor %}
+        </select>
+        <button class="secondary" onclick="addNode('Client')">+ Client</button>
+        <button class="secondary" onclick="addNode('LoadBalancer')">+ Load Balancer</button>
+        <button class="secondary" onclick="addNode('Service')">+ Service</button>
+        <button class="secondary" onclick="addNode('Cache')">+ Cache</button>
+        <button class="secondary" onclick="addNode('Queue')">+ Queue</button>
+        <button class="secondary" onclick="addNode('Database')">+ Database</button>
+        <button class="secondary" onclick="clearCanvas()">Clear</button>
+        <span id="rec-status" class="badge">Recorder: Ready</span>
+      </div>
+      <canvas id="wb-canvas" width="900" height="320"></canvas>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Narration Transcript & AI Review</h2>
+        <input id="sd-title" placeholder="Session Title (e.g., Design URL Shortener)" />
+        <textarea id="sd-transcript" rows="4" placeholder="Explain your architecture, scaling strategy, bottlenecks, and trade-offs..."></textarea>
+        <button onclick="submitReview()">Submit for AI Rubric Review</button>
+      </div>
+
+      <div class="card">
+        <h2>Score History</h2>
+        {% for h in history %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>{{ h.title }}</strong>
+            <span class="badge">{{ h.overall_score }}/100</span>
+          </div>
+          <div class="muted">
+            Scalability: {{ h.rubric.scalability }}/25 · Reliability: {{ h.rubric.reliability }}/25 ·
+            Data: {{ h.rubric.data_modeling }}/25 · Clarity: {{ h.rubric.communication_clarity }}/25
+          </div>
+          <div class="muted" style="margin-top:4px;">{{ h.feedback[0] }}</div>
+        </div>
+        {% else %}
+        <div class="muted">No system-design reviews yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEMPLATES = {{ templates | tojson }};
+    let nodes = [];
+    const canvas = document.getElementById('wb-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // Draw connectors between consecutive nodes
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < nodes.length - 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(nodes[i].x + 55, nodes[i].y + 22);
+        ctx.lineTo(nodes[i + 1].x + 55, nodes[i + 1].y + 22);
+        ctx.stroke();
+      }
+      // Draw component boxes
+      nodes.forEach(n => {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.fillRect(n.x, n.y, 110, 44);
+        ctx.strokeRect(n.x, n.y, 110, 44);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '12px system-ui';
+        ctx.fillText(n.label, n.x + 8, n.y + 26);
+      });
+    }
+
+    function addNode(type) {
+      const x = 40 + (nodes.length * 130) % 720;
+      const y = 60 + Math.floor((nodes.length * 130) / 720) * 90;
+      nodes.push({ type, x, y, label: type });
+      document.getElementById('rec-status').textContent = `Recorded ${nodes.length} components`;
+      draw();
+    }
+
+    function loadTemplate() {
+      const id = document.getElementById('tpl-select').value;
+      const tpl = TEMPLATES.find(t => t.id === id);
+      if (!tpl) return;
+      nodes = JSON.parse(JSON.stringify(tpl.nodes));
+      document.getElementById('sd-title').value = tpl.name;
+      draw();
+    }
+
+    function clearCanvas() {
+      nodes = [];
+      draw();
+    }
+
+    async function submitReview() {
+      const res = await fetch('/api/system-design/review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: document.getElementById('sd-title').value,
+          nodes,
+          transcript: document.getElementById('sd-transcript').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+  </script>
+</body>
+</html>

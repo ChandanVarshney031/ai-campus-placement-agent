@@ -59,11 +59,39 @@ class InAppNotificationCenterService:
         message: str,
         category: str = "system_alert",
         priority: str = "normal",
-        action_url: Optional[str] = None
+        action_url: Optional[str] = None,
+        *,
+        now_dt: Optional[datetime] = None,
+        ignore_preferences: bool = False,
     ) -> int:
         """
-        Creates a new in-app notification for a student.
+        Creates a new in-app notification for a student, honoring per-user category
+        toggles and timezone-aware quiet-hours suppression/deferral (#2947).
+        Returns the notification ID (>0) when delivered immediately, or ``0`` when
+        suppressed/deferred.
         """
+        if not ignore_preferences:
+            try:
+                from utils.notification_policy_service import evaluate_notification_delivery
+
+                decision = evaluate_notification_delivery(
+                    student_id,
+                    category=category,
+                    channel="in_app",
+                    priority=priority,
+                    now_dt=now_dt,
+                    defer_payload={
+                        "title": title,
+                        "message": message,
+                        "priority": priority,
+                        "action_url": action_url,
+                    },
+                )
+                if not decision["allowed"]:
+                    return 0
+            except Exception:
+                pass
+
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute(

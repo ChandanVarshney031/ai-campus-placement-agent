@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OOP Design-Pattern Recognition Drills</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    pre {
+      background: #0b1120; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; overflow-x: auto; font-size: 0.82rem; margin: 0;
+    }
+    select {
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>OOP Design-Pattern Recognition Drills</h1>
+        <div class="subtitle">Identify design patterns across Python, Java, and C# snippets with instant feedback and "when to use" guidance.</div>
+      </div>
+      <div>
+        <span class="badge">Accuracy: {{ stats.accuracy_pct }}% ({{ stats.correct_attempts }}/{{ stats.total_attempts }})</span>
+      </div>
+    </header>
+
+    <div style="margin-bottom: 16px;">
+      <label class="muted">Code Language: </label>
+      <select id="lang-select" onchange="switchLang()" style="width:auto;">
+        <option value="python">Python</option>
+        <option value="java">Java</option>
+        <option value="csharp">C#</option>
+      </select>
+    </div>
+
+    <div class="grid">
+      {% for d in drills %}
+      <div class="card">
+        <pre class="code-box" data-drill="{{ d.drill_id }}">{{ d.snippets.python }}</pre>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          {% for opt in d.options %}
+          <button onclick="checkAnswer('{{ d.drill_id }}', '{{ opt }}')">{{ opt }}</button>
+          {% endfor %}
+        </div>
+        <div id="fb-{{ d.drill_id }}" class="muted"></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    const DRILLS = {{ drills | tojson }};
+    function switchLang() {
+      const lang = document.getElementById('lang-select').value;
+      document.querySelectorAll('.code-box').forEach(el => {
+        const id = el.getAttribute('data-drill');
+        const drill = DRILLS.find(d => d.drill_id === id);
+        if (drill && drill.snippets[lang]) el.textContent = drill.snippets[lang];
+      });
+    }
+
+    async function checkAnswer(drillId, selectedPattern) {
+      const res = await fetch('/api/oop-drills/submit', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ drill_id: drillId, selected_pattern: selectedPattern })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const r = data.result;
+        document.getElementById(`fb-${drillId}`).innerHTML =
+          `<strong>${r.is_correct ? 'Correct!' : 'Not quite (' + r.correct_pattern + ')'}</strong> ${r.explanation}<br/><em>When to use:</em> ${r.when_to_use}`;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -182,7 +182,7 @@
   </section>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const startForm = document.getElementById("adaptiveStartForm");
     const setupCard = document.getElementById("adaptiveSetupCard");

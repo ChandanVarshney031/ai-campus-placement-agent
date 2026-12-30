@@ -1,0 +1,214 @@
+/* Placement Preparation Progress Tracker Styles */
+
+.pp-page {
+  --pp-surface: var(--app-surface, #ffffff);
+  --pp-surface-muted: var(--app-surface-muted, #f8fafc);
+  --pp-border: var(--app-border, #e2e8f0);
+  --pp-ink: var(--app-ink, #0f172a);
+  --pp-ink-muted: var(--app-ink-muted, #475569);
+  --pp-accent: var(--primary-blue, #2563eb);
+  --pp-success: var(--success-green, #15803d);
+  --pp-warning: var(--warning-yellow, #a16207);
+  --pp-danger: var(--danger-red, #b91c1c);
+}
+
+[data-bs-theme="dark"] .pp-page {
+  --pp-surface: #1e293b;
+  --pp-surface-muted: #0f172a;
+  --pp-border: #334155;
+  --pp-ink: #f1f5f9;
+  --pp-ink-muted: #94a3b8;
+  --pp-accent: #60a5fa;
+  --pp-success: #4ade80;
+  --pp-warning: #fbbf24;
+  --pp-danger: #f87171;
+}
+
+.pp-card {
+  background-color: var(--pp-surface);
+  border: 1px solid var(--pp-border);
+  border-radius: 12px;
+  color: var(--pp-ink);
+}
+
+.pp-card-header {
+  background-color: var(--pp-surface);
+  border-bottom: 1px solid var(--pp-border);
+  padding: 1rem 1.25rem;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.pp-stat-card {
+  background-color: var(--pp-surface);
+  border: 1px solid var(--pp-border);
+  border-radius: 12px;
+  padding: 1rem 1.125rem;
+  height: 100%;
+}
+
+.pp-stat-label {
+  color: var(--pp-ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pp-stat-value {
+  color: var(--pp-ink);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pp-stat-sub {
+  color: var(--pp-ink-muted);
+  font-size: 0.8rem;
+}
+
+.pp-chart-wrap {
+  position: relative;
+  height: 250px;
+  width: 100%;
+}
+
+.pp-chart-wrap-compact {
+  position: relative;
+  height: 220px;
+  width: 100%;
+}
+
+.pp-dimension-row {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--pp-border);
+}
+
+.pp-dimension-row:last-child {
+  border-bottom: 0;
+}
+
+.pp-progress-track {
+  background-color: var(--pp-surface-muted);
+  border: 1px solid var(--pp-border);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.pp-progress-fill {
+  background-color: var(--pp-accent);
+  height: 100%;
+  border-radius: 999px;
+}
+
+.pp-insight-item {
+  border: 1px solid var(--pp-border);
+  border-left-width: 4px;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  background-color: var(--pp-surface-muted);
+}
+
+.pp-insight-positive {
+  border-left-color: var(--pp-success);
+}
+
+.pp-insight-attention {
+  border-left-color: var(--pp-danger);
+}
+
+.pp-insight-warning {
+  border-left-color: var(--pp-warning);
+}
+
+.pp-insight-info {
+  border-left-color: var(--pp-accent);
+}
+
+.pp-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pp-timeline-row {
+  border: 1px solid var(--pp-border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  background-color: var(--pp-surface-muted);
+}
+
+.pp-empty-box {
+  border: 1px dashed var(--pp-border);
+  border-radius: 10px;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--pp-ink-muted);
+  background-color: var(--pp-surface-muted);
+}
+
+.pp-filter-pill {
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.pp-table {
+  color: var(--pp-ink);
+  margin-bottom: 0;
+}
+
+.pp-table th {
+  color: var(--pp-ink-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-color: var(--pp-border);
+  white-space: nowrap;
+}
+
+.pp-table td {
+  border-color: var(--pp-border);
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+
+.pp-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pp-loading-overlay {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pp-note {
+  font-size: 0.8rem;
+  color: var(--pp-ink-muted);
+}
+
+.pp-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 575.98px) {
+  .pp-stat-value {
+    font-size: 1.35rem;
+  }
+
+  .pp-chart-wrap {
+    height: 210px;
+  }
+
+  .pp-card-header {
+    padding: 0.85rem 1rem;
+  }
+}

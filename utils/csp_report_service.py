@@ -23,9 +23,18 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import config
-from db.connection import get_connection, transaction
 
 logger = logging.getLogger(__name__)
+
+
+def _get_connection(*args, **kwargs):
+    from db.connection import get_connection
+    return get_connection(*args, **kwargs)
+
+
+def _transaction(*args, **kwargs):
+    from db.connection import transaction
+    return transaction(*args, **kwargs)
 
 DEFAULT_MAX_REPORT_BYTES = 16384
 MAX_DIRECTIVE_LENGTH = 64
@@ -93,6 +102,7 @@ def build_csp_report_only_header(
     report_uri: str = "/api/csp-report",
     captcha_provider: Optional[str] = None,
     captcha_enabled: Optional[bool] = None,
+    nonce: Optional[str] = None,
 ) -> str:
     """
     Constructs a stricter candidate `Content-Security-Policy-Report-Only` header value.
@@ -108,7 +118,10 @@ def build_csp_report_only_header(
             captcha_enabled = False
             captcha_provider = ""
 
-    script_sources = ["'self'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"]
+    script_sources = ["'self'"]
+    if nonce:
+        script_sources.append(f"'nonce-{nonce}'")
+    script_sources.extend(["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"])
     style_sources = ["'self'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"]
     connect_sources = ["'self'"]
     frame_sources = ["'self'"]
@@ -314,7 +327,7 @@ def record_csp_violations(items: List[Tuple[str, str]]) -> List[Dict[str, Any]]:
         return []
 
     recorded: List[Dict[str, Any]] = []
-    with transaction() as cursor:
+    with _transaction() as cursor:
         _ensure_csp_table(cursor)
         for directive, blocked_host in items:
             safe_dir = normalize_directive(directive)
@@ -347,7 +360,7 @@ def get_csp_violation_summaries(
     safe_limit = max(1, min(1000, int(limit or 200)))
     norm_filter = normalize_directive(directive_filter) if directive_filter else None
 
-    with get_connection() as conn:
+    with _get_connection() as conn:
         cursor = conn.cursor()
         _ensure_csp_table(cursor)
 
@@ -401,9 +414,15 @@ def get_csp_violation_summaries(
     }
 
 
+def get_top_csp_violations(limit: int = 10) -> List[Dict[str, Any]]:
+    """Return top recorded CSP violations ordered by descending hit count."""
+    summary = get_csp_violation_summaries(limit=limit)
+    return list(summary.get("summaries") or [])
+
+
 def clear_csp_violation_summaries() -> int:
     """Clears all stored CSP violation summary rows and returns removed row count."""
-    with transaction() as cursor:
+    with _transaction() as cursor:
         _ensure_csp_table(cursor)
         cursor.execute("DELETE FROM csp_violation_summaries")
         return cursor.rowcount

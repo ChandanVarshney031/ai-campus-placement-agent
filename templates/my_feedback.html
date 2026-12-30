@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}My Feedback – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<main id="main-content" class="container py-3" tabindex="-1">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">My Feedback &amp; Reports</h1>
+      <p class="text-body-secondary small mb-0">
+        Review, update, or remove your submitted helpfulness ratings and track your confusing-recommendation reports.
+      </p>
+    </div>
+    <a href="/" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Back to Home</a>
+  </header>
+
+  {% if is_demo %}
+  <div class="alert alert-warning" role="status">
+    <strong>Demo Mode:</strong> Sign in with a student account to view, submit, or manage personal feedback records.
+  </div>
+  {% else %}
+  <p class="svf-privacy-note mb-4">
+    {{ taxonomy.privacy_notice }} Deleted feedback is scrubbed and excluded from maintainer analytics.
+  </p>
+
+  <section class="svf-panel mb-4" aria-labelledby="svfMyFeedbackHeading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+      <h2 id="svfMyFeedbackHeading" class="h5 fw-bold mb-0">Submitted Helpfulness Feedback</h2>
+      <span class="badge bg-secondary-subtle text-secondary-emphasis border" id="svfMyFeedbackCount">0</span>
+    </div>
+    <div id="svfMyFeedbackAlert" class="d-none mb-3" role="status" aria-live="polite"></div>
+    <div id="svfMyFeedbackList"></div>
+  </section>
+
+  <section class="svf-panel" aria-labelledby="svfMyReportsHeading">
+    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+      <h2 id="svfMyReportsHeading" class="h5 fw-bold mb-0">Reported Confusing Recommendations</h2>
+      <span class="badge bg-secondary-subtle text-secondary-emphasis border" id="svfMyReportsCount">0</span>
+    </div>
+    <div id="svfMyReportsAlert" class="d-none mb-3" role="status" aria-live="polite"></div>
+    <div id="svfMyReportsList"></div>
+  </section>
+
+  <!-- Edit Feedback Modal -->
+  <div class="modal fade" id="svfEditModal" tabindex="-1" aria-labelledby="svfEditModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="svfEditForm">
+          <div class="modal-header">
+            <h2 class="modal-title h6 fw-bold mb-0" id="svfEditModalLabel">Edit Feedback</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close edit dialog"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="svfEditId" value="">
+            <div class="mb-3">
+              <span class="form-label small fw-semibold d-block">Rating</span>
+              <div class="d-flex gap-2" role="group" aria-label="Update rating">
+                <button type="button" class="svf-rating-btn" id="svfEditUpBtn" data-rating="up" aria-pressed="false">
+                  <span aria-hidden="true">&#128077;</span> Yes
+                </button>
+                <button type="button" class="svf-rating-btn" id="svfEditDownBtn" data-rating="down" aria-pressed="false">
+                  <span aria-hidden="true">&#128078;</span> No
+                </button>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="svfEditCategory" class="form-label small fw-semibold">Optional Reason</label>
+              <select id="svfEditCategory" class="form-select form-select-sm"></select>
+            </div>
+            <div class="mb-2">
+              <label for="svfEditComment" class="form-label small fw-semibold">Optional Explanation</label>
+              <textarea id="svfEditComment" class="form-control form-control-sm" rows="3" maxlength="500"></textarea>
+            </div>
+            <div id="svfEditStatus" class="d-none small" role="alert"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3" id="svfEditSaveBtn">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block extra_js %}
+{% if not is_demo %}
+<script type="module" src="{{ url_for('static', filename='js/modules/my_feedback.js') }}"></script>
+{% endif %}
+{% endblock %}

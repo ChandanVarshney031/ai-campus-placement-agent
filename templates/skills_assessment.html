@@ -164,8 +164,8 @@
                     <td>{{ item.years_experience }} yrs</td>
                     <td class="small text-muted">{{ item.updated_at }}</td>
                     <td class="text-end">
-                      <button class="btn btn-outline-danger btn-sm py-0 px-2"
-                              onclick="deleteSkill('{{ item.skill_name }}')"
+                      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 js-delete-skill"
+                              data-skill-name="{{ item.skill_name }}"
                               title="Delete skill assessment"
                               aria-label="Delete assessment for {{ item.skill_name }}">
                         <i class="fa-solid fa-trash"></i>
@@ -210,8 +210,8 @@
                   <div class="accordion-body px-1 py-2">
                     <div class="d-flex flex-wrap gap-1">
                       {% for s in skills %}
-                      <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2"
-                              onclick="selectQuickSkill('{{ s }}', '{{ cat }}')">
+                      <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 js-quick-skill"
+                              data-skill-name="{{ s }}" data-skill-cat="{{ cat }}">
                         + {{ s }}
                       </button>
                       {% endfor %}
@@ -280,7 +280,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   function selectQuickSkill(skillName, category) {
       document.getElementById('modalSkillName').value = skillName;
       const catSelect = document.getElementById('modalCategory');
@@ -316,6 +316,13 @@
           alert('Network error while deleting skill.');
       });
   }
+
+  document.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('.js-delete-skill');
+      if (delBtn) return deleteSkill(delBtn.dataset.skillName);
+      const quickBtn = e.target.closest('.js-quick-skill');
+      if (quickBtn) return selectQuickSkill(quickBtn.dataset.skillName, quickBtn.dataset.skillCat);
+  });
   </script>
 </body>
 </html>

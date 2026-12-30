@@ -102,7 +102,7 @@
   </main>
 
   <script src="{{ url_for('static', filename='js/oa_sandbox_runner.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const problems = {{ oa_data.problems|tojson }};
       const defaultLimit = {{ oa_data.default_time_limit_ms|int }};
