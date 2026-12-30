@@ -1872,20 +1872,35 @@ def download_interview_transcript(analysis_id: str):
     Works after at least one question has been answered.
     """
     try:
-        analysis_record = get_analysis(analysis_id)
+        from utils.safe_temp_upload import (
+            UnsafeUploadPathError,
+            resolve_safe_path_in_directory,
+            safe_send_file_in_directory,
+            validate_safe_identifier,
+        )
+
+        safe_aid = validate_safe_identifier(analysis_id, "analysis_id")
+        raw_session_arg = request.args.get("session_id")
+        raw_round_arg = request.args.get("round")
+        if raw_session_arg:
+            validate_safe_identifier(raw_session_arg, "session_id")
+        if raw_round_arg:
+            validate_safe_identifier(raw_round_arg, "round")
+
+        analysis_record = get_analysis(safe_aid)
         if not analysis_record:
             return jsonify({"error": "Analysis not found."}), 404
         if not _is_student_authorized(analysis_record):
             return jsonify({"error": "Unauthorized access to interview transcript."}), 403
 
         session_id = (
-            request.args.get("session_id")
-            or (f"{analysis_id}_{request.args.get('round', '').lower()}" if request.args.get('round') else None)
-            or analysis_id
+            raw_session_arg
+            or (f"{safe_aid}_{raw_round_arg.lower()}" if raw_round_arg else None)
+            or safe_aid
         )
         session = get_interview_session(session_id)
-        if not session and session_id != analysis_id:
-            session_id = analysis_id
+        if not session and session_id != safe_aid:
+            session_id = safe_aid
             session = get_interview_session(session_id)
 
         if not session:
@@ -1897,13 +1912,13 @@ def download_interview_transcript(analysis_id: str):
             if request.headers.get("Accept") == "application/json":
                 return jsonify({"error": "No answers recorded yet. Submit at least one answer to download the transcript."}), 400
             flash("No interview answers recorded yet. Please submit at least one answer before downloading the transcript.", "warning")
-            return redirect(url_for("interview", analysis_id=analysis_id))
+            return redirect(url_for("interview", analysis_id=safe_aid))
 
         company_name = analysis_record.get("company_name", "General") if analysis_record else "General"
         session_summary = live_interview_agent.calculate_session_summary(answers_recorded)
 
         safe_company = "".join(c for c in company_name if c.isalnum() or c in ("-", "_")) or "Placement"
-        filename_base = f"Interview_Transcript_{safe_company}_{analysis_id[:8]}"
+        filename_base = f"Interview_Transcript_{safe_company}_{safe_aid[:8]}"
         export_format = request.args.get("format", "pdf").strip().lower()
 
         if export_format in ("md", "markdown"):
@@ -1929,12 +1944,13 @@ def download_interview_transcript(analysis_id: str):
                 headers={"Content-Disposition": f"attachment; filename={filename_base}.txt"},
             )
         elif export_format == "json":
-            return redirect(url_for("export_interview_json", analysis_id=analysis_id, session_id=session_id))
+            return redirect(url_for("export_interview_json", analysis_id=safe_aid, session_id=session_id))
         else:
-            # Default PDF
+            # Default PDF with safe containment verification (#3406)
+            safe_sid = validate_safe_identifier(session_id, "session_id")
             os.makedirs(config.REPORT_FOLDER, exist_ok=True)
-            pdf_filename = f"{filename_base}_{session_id}.pdf"
-            pdf_full_path = os.path.join(config.REPORT_FOLDER, pdf_filename)
+            pdf_filename = f"{filename_base}_{safe_sid}.pdf"
+            pdf_full_path = resolve_safe_path_in_directory(config.REPORT_FOLDER, pdf_filename)
 
             generate_interview_transcript_pdf(
                 session_data=session,
@@ -1942,12 +1958,15 @@ def download_interview_transcript(analysis_id: str):
                 company_name=company_name,
                 summary_data=session_summary,
             )
-            return send_file(
-                pdf_full_path,
+            return safe_send_file_in_directory(
+                config.REPORT_FOLDER,
+                pdf_filename,
                 as_attachment=True,
                 download_name=f"{filename_base}.pdf",
                 mimetype="application/pdf",
             )
+    except UnsafeUploadPathError as path_err:
+        return jsonify({"success": False, "error": str(path_err)}), 400
     except Exception as e:
         logger.error(f"Failed to generate and serve interview transcript: {str(e)}")
         flash(f"Error compiling interview transcript: {str(e)}", "error")

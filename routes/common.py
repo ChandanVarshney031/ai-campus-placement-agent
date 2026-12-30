@@ -17,6 +17,13 @@ from typing import Dict, Any, Optional, List, Tuple
 from flask import request, session as flask_session, current_app, flash, redirect, url_for, jsonify
 from werkzeug.utils import secure_filename
 import config
+from utils.safe_temp_upload import (
+    UnsafeUploadPathError,
+    resolve_safe_path_in_directory,
+    resolve_safe_upload_path,
+    sanitize_download_filename,
+    validate_safe_identifier,
+)
 from utils.database import (
     get_student_profile,
     get_job_applications,
@@ -442,8 +449,11 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
 
             # Persist copy in upload folder so subsequent file operations can read it
             try:
+                validate_safe_identifier(file_uuid, "file_uuid")
                 os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-                text_path = os.path.join(config.UPLOAD_FOLDER, f"{file_uuid}_resume.txt")
+                text_path = resolve_safe_path_in_directory(
+                    config.UPLOAD_FOLDER, f"{file_uuid}_resume.txt"
+                )
                 with open(text_path, "w", encoding="utf-8") as f:
                     f.write(extracted_text)
             except Exception as e:
@@ -468,8 +478,11 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
         clean_text = pasted_text[:MAX_RESUME_TEXT_CHARS]
         register_sensitive_text(clean_text)
         try:
+            validate_safe_identifier(file_uuid, "file_uuid")
             os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-            text_path = os.path.join(config.UPLOAD_FOLDER, f"{file_uuid}_resume.txt")
+            text_path = resolve_safe_path_in_directory(
+                config.UPLOAD_FOLDER, f"{file_uuid}_resume.txt"
+            )
             with open(text_path, "w", encoding="utf-8") as f:
                 f.write(clean_text)
         except Exception as e:
@@ -550,9 +563,10 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                 return None, None, None, docx_err
 
         resume_filename = uploaded_file.filename
-        safe_name = secure_filename(f"{file_uuid}_{uploaded_file.filename}")
+        safe_name = f"{file_uuid}_{sanitize_download_filename(uploaded_file.filename, default='resume' + ext)}"
         target_dir = upload_folder or config.UPLOAD_FOLDER
-        saved_file_path = os.path.join(target_dir, safe_name)
+        os.makedirs(target_dir, exist_ok=True)
+        saved_file_path = resolve_safe_path_in_directory(target_dir, safe_name)
 
         # Check whether uploaded files should be kept for debugging in development (#922)
         app_env = getattr(config, "APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
@@ -715,8 +729,10 @@ def extract_validated_temp_resume_text(
     if raw_bytes is not None and safe_name.lower().endswith(".pdf"):
         return extract_text_from_file(io.BytesIO(raw_bytes), filename=safe_name), safe_name
 
-    os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-    temp_path = os.path.join(config.UPLOAD_FOLDER, f"{temp_prefix}{uuid.uuid4().hex}_{safe_name}")
+    temp_path = resolve_safe_upload_path(
+        config.UPLOAD_FOLDER,
+        uploaded_file.filename or safe_name,
+    )
     if raw_bytes is not None:
         with open(temp_path, "wb") as tmp_fh:
             tmp_fh.write(raw_bytes)
@@ -733,41 +749,44 @@ def extract_validated_temp_resume_text(
 
 
 def save_resume_review_cache(file_uuid: str, review_data: Dict[str, Any]) -> None:
-    """Stores candidate resume review data in-memory and persists JSON cache to disk."""
-    _RESUME_REVIEW_CACHE[file_uuid] = review_data
+    """Stores candidate resume review data in-memory and persists JSON cache safely inside UPLOAD_FOLDER."""
+    safe_uuid = validate_safe_identifier(file_uuid, "file_uuid")
+    _RESUME_REVIEW_CACHE[safe_uuid] = review_data
     try:
-        cache_path = os.path.join(config.UPLOAD_FOLDER, f"review_{file_uuid}.json")
+        os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
+        cache_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, f"review_{safe_uuid}.json")
         with open(cache_path, "w", encoding="utf-8") as f:
             json.dump(review_data, f, ensure_ascii=False, indent=2)
     except Exception as e:
-        logger.warning(f"Could not persist review cache file for {file_uuid}: {e}")
+        logger.warning(f"Could not persist review cache file for {safe_uuid}: {e}")
 
 
 def get_resume_review_cache(file_uuid: str) -> Optional[Dict[str, Any]]:
-    """Retrieves resume review data from memory, disk cache, or re-extracts from saved upload."""
-    if file_uuid in _RESUME_REVIEW_CACHE:
-        return _RESUME_REVIEW_CACHE[file_uuid]
+    """Retrieves resume review data after strict UUID allowlist & containment validation."""
+    safe_uuid = validate_safe_identifier(file_uuid, "file_uuid")
+    if safe_uuid in _RESUME_REVIEW_CACHE:
+        return _RESUME_REVIEW_CACHE[safe_uuid]
 
-    cache_path = os.path.join(config.UPLOAD_FOLDER, f"review_{file_uuid}.json")
+    cache_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, f"review_{safe_uuid}.json")
     if os.path.exists(cache_path):
         try:
             with open(cache_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                _RESUME_REVIEW_CACHE[file_uuid] = data
+                _RESUME_REVIEW_CACHE[safe_uuid] = data
                 return data
         except Exception as e:
-            logger.warning(f"Failed to read review cache file for {file_uuid}: {e}")
+            logger.warning(f"Failed to read review cache file for {safe_uuid}: {e}")
 
-    # Check for original uploaded file starting with file_uuid
+    # Check for original uploaded file starting with safe_uuid
     try:
         if os.path.exists(config.UPLOAD_FOLDER):
             for fname in os.listdir(config.UPLOAD_FOLDER):
-                if fname.startswith(f"{file_uuid}_"):
-                    full_path = os.path.join(config.UPLOAD_FOLDER, fname)
-                    original_name = fname[len(file_uuid) + 1:]
+                if fname.startswith(f"{safe_uuid}_"):
+                    full_path = resolve_safe_path_in_directory(config.UPLOAD_FOLDER, fname)
+                    original_name = fname[len(safe_uuid) + 1:]
                     txt = extract_text_from_file(full_path)
-                    data = extract_resume_information(txt, filename=original_name, file_uuid=file_uuid)
-                    save_resume_review_cache(file_uuid, data)
+                    data = extract_resume_information(txt, filename=original_name, file_uuid=safe_uuid)
+                    save_resume_review_cache(safe_uuid, data)
                     return data
     except Exception as e:
         logger.warning(f"Failed to rebuild review cache from uploaded file for {file_uuid}: {e}")
