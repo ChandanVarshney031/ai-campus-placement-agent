@@ -1587,8 +1587,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
-    from blueprints.sleep_tracker import sleep_tracker_bp
-    app.register_blueprint(sleep_tracker_bp)
+    from blueprints.caffeine_optimizer import caffeine_optimizer_bp
+    app.register_blueprint(caffeine_optimizer_bp)
     from blueprints.mastery_velocity import mastery_velocity_bp
     app.register_blueprint(mastery_velocity_bp)
     from blueprints.burnout_risk import burnout_risk_bp
