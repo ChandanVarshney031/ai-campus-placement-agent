@@ -55,11 +55,11 @@ jobs:
         run: |
           python utils/lockfile_validator.py
 
-      - name: Run Linting & Deprecation Policy Checks
+      - name: Run Linting & Deprecation / ResourceWarning Policy Checks
         run: |
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
           python scripts/check_sql_safety.py
-          pytest tests/test_deprecation_policy_2313.py -v --no-cov
+          pytest tests/test_deprecation_policy_2313.py tests/test_resource_warning_policy_3394.py -v --no-cov
 
       - name: Run Automated Accessibility Regression Tests
         env:
@@ -76,12 +76,13 @@ jobs:
         run: |
           pytest tests/test_resume_text_properties.py --hypothesis-seed=20261212 -v
 
-      - name: Run Full Test Suite (Parallel with pytest-xdist)
+      - name: Run Full Test Suite (Parallel with pytest-xdist & Python Dev Mode)
         env:
           FLASK_SECRET_KEY: ci-test-secret-key
           RATE_LIMIT_ENABLED: "false"
+          PYTHONDEVMODE: "1"
         run: |
-          pytest -v -n auto --dist loadscope --durations=10 --junitxml=junit-diagnostics.xml \
+          python -X dev -m pytest -v -n auto --dist loadscope --durations=10 --junitxml=junit-diagnostics.xml \
             --ignore=tests/test_playwright_student_journey.py \
             --ignore=tests/test_accessibility.py \
             --ignore=tests/test_resume_text_properties.py
@@ -338,6 +339,12 @@ jobs:
       - name: Validate Company Profiles Schema & Duplicates
         run: |
           python scripts/validate_company_data.py --strict
+
+      - name: Validate Dataset Provenance Metadata & Freshness (#3397)
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/validate_dataset_provenance.py --github-annotations
 
       - name: Verify Data Dictionary Is Up To Date
         env:

@@ -215,6 +215,22 @@ filterwarnings = [
     "ignore::DeprecationWarning:pluggy(\\..*)?$",
     # Reason: cryptography optional cipher/hash notices in CI container environments.
     "ignore::DeprecationWarning:cryptography(\\..*)?$",
+    # Treat all ResourceWarning (including unclosed files, sockets, and DB connections in project code) as errors (#3394).
+    "error::ResourceWarning",
+    # Reason: urllib3 HTTP connection pools may remain cached until library garbage collection.
+    "ignore::ResourceWarning:urllib3(\\..*)?$",
+    # Reason: httpx async/sync transport pools close on library GC in third-party callers.
+    "ignore::ResourceWarning:httpx(\\..*)?$",
+    # Reason: httpcore socket stream cleanup happens asynchronously in third-party code.
+    "ignore::ResourceWarning:httpcore(\\..*)?$",
+    # Reason: requests stateless helpers rely on connection pool GC cleanup.
+    "ignore::ResourceWarning:requests(\\..*)?$",
+    # Reason: Google GenAI SDK underlying transport teardown is maintained upstream.
+    "ignore::ResourceWarning:google(\\..*)?$",
+    # Reason: coverage / pytest-cov SQLite data collector manages handles until plugin shutdown.
+    "ignore::ResourceWarning:coverage(\\..*)?$",
+    # Reason: pytest runner internal capture/temporary handle internals.
+    "ignore::ResourceWarning:_pytest(\\..*)?$",
 ]
 
 [tool.interrogate]
@@ -385,6 +401,16 @@ fail_under = 65
 show_missing = true
 skip_covered = false
 
+[tool.coverage.blueprint_report]
+# Per-blueprint warning threshold (%) evaluated on PRs touching blueprints/ or routes/ (#3395).
+threshold = 50.0
+# Modules excluded from per-blueprint warning checks (supports globs or exact paths).
+exclude = [
+    "routes/__init__.py",
+    "blueprints/__init__.py",
+]
+prefixes = ["blueprints/", "routes/"]
+
 [tool.mutation]
 # Recorded baseline mutation score and CI time budget for scoring & parsing (#2440)
 baseline_score_pct = 31.9
@@ -416,3 +442,8 @@ category = "parsing"
 module = "utils/resume_section_completeness.py"
 tests = ["tests/test_resume_fixtures_1991.py"]
 category = "parsing"
+
+[tool.datasets.provenance]
+# Maximum age (in days) since `last_reviewed` before CI flags a dataset as stale (#3397).
+# CI starts in warning-first mode (`--warn-on-stale`); pass `--fail-on-stale` to enforce strictly.
+max_age_days = 180

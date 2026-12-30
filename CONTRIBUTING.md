@@ -11,6 +11,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Architecture Decision Records (ADRs)](#architecture-decision-records-adrs)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
+  - [VS Code Setup](#vs-code-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
@@ -204,6 +205,19 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
 
    For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
 
+### VS Code Setup
+
+The repository includes shared, cross-platform workspace defaults in [`.vscode/`](.vscode/) for Windows, macOS, and Linux (without any user-specific paths or secrets):
+
+- [`.vscode/extensions.json`](.vscode/extensions.json): Recommended extensions for Python (`ms-python.python`, `ms-python.vscode-pylance`, `ms-python.debugpy`), formatting/linting (`ms-python.black-formatter`, `ms-python.flake8`, `charliermarsh.ruff`), Prettier, and TOML support. Open the repository in VS Code and click **Install All** when prompted (or run `Extensions: Show Recommended Extensions`).
+- [`.vscode/settings.json`](.vscode/settings.json): Automatically discovers `.venv` / `venv` inside the workspace root (`python.venvPath: "${workspaceFolder}"`), activates virtual environments in the integrated terminal, loads `.env`, enables **Test Explorer** with `pytest` (`--no-cov` so single-file runs do not trigger whole-repo coverage thresholds), and matches `pyproject.toml` formatting/linting widths (`black` `100`, `flake8` `127`).
+- [`.vscode/launch.json`](.vscode/launch.json): Ready-to-run **Run and Debug** (`Ctrl+Shift+D` / `Cmd+Shift+D`) configurations:
+  - **Flask: Run App (Debug)**: Launches `flask run --no-debugger --no-reload --host 127.0.0.1 --port 5000` with `FLASK_APP=app:app`, `APP_ENV=development`, Jinja template debugging enabled, and `.env` loaded. Set breakpoints in Python routes or HTML templates and press `F5`.
+  - **Pytest: Run Full Suite**: Runs and debugs `pytest -v --no-cov` with rate limiting disabled.
+  - **Pytest: Current File**: Runs and debugs only the currently open test file (`${file}`).
+
+To select your virtual environment explicitly on **Windows, macOS, or Linux**, create `.venv` as shown above, open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`), and run **Python: Select Interpreter** -> choose the `.venv` interpreter. Copy `.env.example` to `.env` before debugging so `FLASK_SECRET_KEY` and any optional keys load from your local `.env` file.
+
 ## Contributing Guidelines
 
 ### What Can I Contribute?
@@ -319,6 +333,18 @@ python scripts/generate_data_dictionary.py --check
 ```
 
 All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
+
+#### Migration Numbering, Ordering & Idempotency Convention (#3400)
+
+Because parallel pull requests can accidentally reuse the same migration version or leave numbering gaps, follow this convention whenever adding a migration:
+
+1. **Find the next free number**: Run `python scripts/check_migrations.py --next-number` after pulling `upstream/main` to get the next unused 3-digit zero-padded prefix (e.g. `027_your_change`).
+2. **Append monotonically in `db/migrations.py` (`MIGRATIONS`)**: New entries must use unique consecutive numbers (`027`, `028`, `029`, ...) and appear in ascending numeric order with no gaps or duplicate prefixes. Historical pre-#3400 merged duplicates (`023`, `024`, `025`) remain frozen in `LEGACY_DUPLICATE_GROUPS` for backward compatibility and must not be reused.
+3. **Write idempotent DDL/DML**: Every migration must succeed cleanly if run on an empty database, on previous-version snapshot databases, and when re-executed after partial or full application (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, guarded `ALTER TABLE ... ADD COLUMN` via `get_table_columns`, `INSERT OR IGNORE`).
+4. **Run the CI migration check locally** before pushing (CI fails automatically on duplicates, gaps, out-of-order entries, or non-idempotent migrations and prints conflicting names plus the suggested next free number):
+   ```bash
+   python scripts/check_migrations.py
+   ```
 
 #### Adding a Snapshot When a Release Changes the Schema
 1. **Create a pre-upgrade SQL fixture** in `tests/fixtures/schema_snapshots/` (for example, `v021_release_baseline.sql`) before applying the new release's migrations:
@@ -709,6 +735,8 @@ Responses enforce a strict `Content-Security-Policy` without `'unsafe-inline'` o
 
 ### Route Organization & Where to Add New Routes (#553, #2081)
 
+When modifying or adding Blueprint modules under `routes/` or `blueprints/`, pull requests automatically trigger the per-blueprint coverage report (`.github/workflows/blueprint-coverage.yml` / `scripts/blueprint_coverage_report.py`). See [Test Coverage & Threshold Guide](docs/COVERAGE_GUIDE.md#per-blueprint-coverage-report-3395) for configuring the warning `threshold` and excluding a module in `pyproject.toml`.
+
 The application uses an **application factory** (`create_app(config_override=None)` in [`routes/__init__.py`](routes/__init__.py)) and groups endpoints into modular Flask Blueprints under `routes/`. **`app.py` is a thin entry point** exporting `create_app` and `app = create_app()` — never add `@app.route(...)` or `@app.cli.command(...)` definitions directly to `app.py`.
 
 When adding or modifying routes, place them in the matching feature Blueprint (grouped around the five core functional areas plus supporting modules):
@@ -728,6 +756,17 @@ When adding or modifying routes, place them in the matching feature Blueprint (g
 Use the Blueprint decorator for your area (e.g. `@resume_bp.route("/path")`, `@interview_bp.route("/path")`, `@tracker_bp.route("/path")`, `@practice_bp.route("/path")`, `@admin_bp.route("/path")`) rather than `@app.route(...)`. Endpoints remain backwards-compatible across templates and tests through `url_build_error_handler` and bare endpoint aliases.
 
 For isolated tests or custom app configurations, instantiate an app with `create_app({"TESTING": True, ...})` (or use the `app` / `app_factory` / `client` fixtures in [`tests/conftest.py`](tests/conftest.py)).
+
+### Blueprint Completeness Audit (#3402)
+
+Every Flask blueprint in `blueprints/` or `routes/` is checked on pull requests by [`.github/workflows/blueprint-completeness.yml`](.github/workflows/blueprint-completeness.yml) (`python scripts/audit_blueprints.py`) for four requirements:
+
+1. **Test module (`test_module`)**: A matching test suite in `tests/test_*.py` exercising the blueprint.
+2. **Base template (`base_template`)**: At least one rendered template under `templates/` using `{% extends "base.html" %}`.
+3. **Navigation or feature registry (`nav_or_registry`)**: Registered in [`utils/tools_registry.py`](utils/tools_registry.py) (`TOOLS_REGISTRY`) or linked from [`templates/base.html`](templates/base.html).
+4. **Documentation (`docs_entry`)**: Mentioned in `docs/*.md`, `README.md`, or `CONTRIBUTING.md`.
+
+Known legacy/API-only exceptions live in one file — [`data/blueprint_audit_exceptions.json`](data/blueprint_audit_exceptions.json) — with explicit reasons. See [docs/BLUEPRINT_COMPLETENESS_CHECK.md](docs/BLUEPRINT_COMPLETENESS_CHECK.md) for the full how-to-fix checklist and local commands (`python scripts/audit_blueprints.py`).
 
 ## Contributing Company Interview Preparation Guides
 
@@ -920,6 +959,57 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
 
   # Glob pattern ignore
   https://*.example.com/careers/*
+  ```
+
+### Dataset Provenance & Review Metadata (#3397)
+
+Every dataset file under `data/` (`*.json` and `*.md`, excluding `data/schemas/*.schema.json`) must include provenance metadata recording **where it came from**, **its license**, and **when it was last reviewed**.
+
+#### Required Fields
+
+| Field | Format | Description |
+| :--- | :--- | :--- |
+| `source` | Non-empty string | Origin URL, careers/documentation portal, or curation provenance note |
+| `license` | Non-empty string | License identifier or terms (e.g. `MIT`, `CC-BY-4.0`) |
+| `last_reviewed` | `YYYY-MM-DD` | Strict ISO calendar date when the content was last verified |
+
+Placeholder values (`TODO`, `TBD`, `YYYY-MM-DD`, `unknown`, `n/a`) and future dates are rejected.
+
+#### Supported Metadata Formats
+
+1. **Sidecar file (recommended for all datasets, required for list-root JSONs and strict-schema JSONs):**
+   Create `<dataset_path>.meta.yml` alongside the dataset file (for example `data/companies.json.meta.yml` or `data/formula_sheets/analogies.md.meta.yml`):
+   ```yaml
+   source: "Curated from official company careers portals"
+   license: "MIT"
+   last_reviewed: "2026-12-30"
+   ```
+   Using `.meta.yml` keeps existing JSON schemas (`"additionalProperties": false`) and JSON globs clean.
+
+2. **Inline JSON `_metadata` block (or top-level provenance fields on non-strict JSON objects):**
+   ```json
+   {
+     "_metadata": {
+       "source": "AI Campus Placement Agent curated dataset",
+       "license": "MIT",
+       "last_reviewed": "2026-12-30"
+     },
+     "items": []
+   }
+   ```
+
+3. **Markdown YAML frontmatter:** Add `source`, `license`, and `last_reviewed` inside a leading `---` frontmatter block (when not using a `.meta.yml` sidecar).
+
+#### Staleness Policy & Local Validation
+
+- **Configurable threshold:** `[tool.datasets.provenance].max_age_days` in [`pyproject.toml`](pyproject.toml) (default: `180` days), overridable via `DATASET_MAX_AGE_DAYS` or `--max-age-days`.
+- **Warning-first CI gate:** `.github/workflows/ci.yml` runs `python scripts/validate_dataset_provenance.py --github-annotations`. Missing, incomplete, or malformed provenance metadata fails CI immediately (`exit 1`); `last_reviewed` dates older than `max_age_days` emit GitHub Actions warnings and a summary table first. Pass `--fail-on-stale` (or `DATASET_FAIL_ON_STALE=1`) to enforce stale review dates as errors:
+  ```bash
+  # Default warning-first check
+  python scripts/validate_dataset_provenance.py
+
+  # Strict enforcement including stale review dates
+  python scripts/validate_dataset_provenance.py --fail-on-stale --max-age-days 180
   ```
 
 

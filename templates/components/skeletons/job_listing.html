@@ -1,0 +1,32 @@
+{% from "components/skeletons/_macros.html" import sr_status, badge, button %}
+{% set is_list = skeleton_layout|default("card") == "list" %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="job-listing" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading job recommendations...")) }}
+  <div class="{% if is_list %}skeleton-job-list{% else %}row g-3 skeleton-job-grid{% endif %}" aria-hidden="true">
+    {% for _ in range(skeleton_count|default(4)) %}
+    {% if not is_list %}<div class="col-12 col-lg-6">{% endif %}
+      <div class="skeleton-card{% if is_list %} mb-3{% endif %}">
+        <div class="skeleton-card-header">
+          <div class="d-flex align-items-center gap-2 flex-grow-1">
+            <span class="skeleton-block skeleton-avatar-md flex-shrink-0 skeleton-shimmer"></span>
+            <div class="flex-grow-1">
+              <span class="skeleton-line skeleton-line-lg skeleton-w-70 skeleton-shimmer"></span>
+              <span class="skeleton-line skeleton-line-sm skeleton-w-40 mb-0 skeleton-shimmer"></span>
+            </div>
+          </div>
+          {{ badge(large=true) }}
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {{ badge() }}{{ badge() }}{{ badge() }}
+        </div>
+        <span class="skeleton-line skeleton-w-100 skeleton-shimmer"></span>
+        <span class="skeleton-line skeleton-w-85 skeleton-shimmer"></span>
+        <div class="skeleton-card-footer">
+          <span class="skeleton-line skeleton-line-sm skeleton-w-35 mb-0 skeleton-shimmer"></span>
+          {{ button(small=true) }}
+        </div>
+      </div>
+    {% if not is_list %}</div>{% endif %}
+    {% endfor %}
+  </div>
+</div>

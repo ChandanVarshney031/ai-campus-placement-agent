@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Micro-Learning Snippet Carousel</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 850px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 24px; display: flex; flex-direction: column; gap: 14px;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    select {
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Micro-Learning Snippet Carousel</h1>
+        <div class="subtitle">Bite-sized 2-minute prep cards for practice between classes.</div>
+      </div>
+      <div>
+        <span class="badge">{{ data.analytics.completed_count }} Completed · {{ data.analytics.total_minutes_practiced }} min</span>
+      </div>
+    </header>
+
+    <div style="margin-bottom: 16px; display:flex; gap:10px; align-items:center;">
+      <label class="muted">Session Length:</label>
+      <select onchange="window.location.href='/micro-learning?minutes=' + this.value">
+        <option value="4" {% if data.session_minutes == 4 %}selected{% endif %}>4 minutes (2 cards)</option>
+        <option value="6" {% if data.session_minutes == 6 %}selected{% endif %}>6 minutes (3 cards)</option>
+        <option value="10" {% if data.session_minutes == 10 %}selected{% endif %}>10 minutes (5 cards)</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="c-topic" class="badge"></span>
+        <span id="c-counter" class="muted"></span>
+      </div>
+      <h2 id="c-title" style="margin:0;"></h2>
+      <div id="c-body" class="muted"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="secondary" onclick="prevCard()">← Previous</button>
+        <button onclick="completeCurrent()">Mark Completed</button>
+        <button class="secondary" onclick="nextCard()">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SNIPPETS = {{ data.snippets | tojson }};
+    let idx = 0;
+
+    function renderCard() {
+      const s = SNIPPETS[idx];
+      if (!s) return;
+      document.getElementById('c-topic').textContent = `${s.topic} · ${s.duration_minutes}m`;
+      document.getElementById('c-counter').textContent = `${idx + 1} / ${SNIPPETS.length}`;
+      document.getElementById('c-title').textContent = s.title;
+      document.getElementById('c-body').textContent = s.content;
+    }
+
+    function prevCard() { idx = (idx - 1 + SNIPPETS.length) % SNIPPETS.length; renderCard(); }
+    function nextCard() { idx = (idx + 1) % SNIPPETS.length; renderCard(); }
+
+    async function completeCurrent() {
+      const s = SNIPPETS[idx];
+      if (!s) return;
+      await fetch('/api/micro-learning/complete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ snippet_id: s.snippet_id })
+      });
+      window.location.reload();
+    }
+
+    renderCard();
+  </script>
+</body>
+</html>

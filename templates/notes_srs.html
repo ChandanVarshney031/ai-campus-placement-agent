@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notes & Highlights Spaced-Repetition Scheduler</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.85rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Notes & Highlights Spaced-Repetition Scheduler</h1>
+        <div class="subtitle">Extract highlights from study notes, tune FSRS retention parameters, and review due cards.</div>
+      </div>
+      <div>
+        <span class="badge">Due Today: {{ dashboard.analytics.due_today }} / {{ dashboard.analytics.total_cards }} · Avg Stability: {{ dashboard.analytics.avg_stability_days }}d</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Extract Notes & Highlights</h2>
+        <input id="n-title" placeholder="Source Title (e.g., OS Deadlocks Notes)" />
+        <textarea id="n-raw" rows="4" placeholder="- Mutual exclusion means only one process uses a resource&#10;- Banker's algorithm checks safe state"></textarea>
+        <button onclick="extractNotes()">Extract & Schedule</button>
+
+        <h2 style="margin-top:10px;">FSRS Parameter Tuning</h2>
+        <label class="muted">Target Retention (0.75 - 0.98)</label>
+        <input id="f-ret" type="number" step="0.01" min="0.75" max="0.98" value="{{ dashboard.params.request_retention }}" />
+        <label class="muted">Max Interval (days)</label>
+        <input id="f-max" type="number" min="30" max="365" value="{{ dashboard.params.max_interval_days }}" />
+        <button class="secondary" onclick="saveParams()">Save FSRS Parameters</button>
+      </div>
+
+      <div class="card">
+        <h2>Due Review Queue</h2>
+        {% for c in dashboard.due_queue %}
+        <div class="item">
+          <strong>{{ c.source_title }}</strong>
+          <div class="muted">{{ c.highlight_text }}</div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button class="secondary" onclick="reviewCard('{{ c.card_id }}', 'again')">Again</button>
+            <button onclick="reviewCard('{{ c.card_id }}', 'good')">Good</button>
+            <button class="secondary" onclick="reviewCard('{{ c.card_id }}', 'easy')">Easy</button>
+          </div>
+        </div>
+        {% else %}
+        <div class="muted">No highlights due for review today!</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function extractNotes() {
+      const res = await fetch('/api/notes-srs/extract', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          source_title: document.getElementById('n-title').value,
+          raw_notes: document.getElementById('n-raw').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+
+    async function reviewCard(cardId, rating) {
+      await fetch('/api/notes-srs/review', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ card_id: cardId, rating })
+      });
+      window.location.reload();
+    }
+
+    async function saveParams() {
+      await fetch('/api/notes-srs/params', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          request_retention: parseFloat(document.getElementById('f-ret').value),
+          max_interval_days: parseInt(document.getElementById('f-max').value, 10)
+        })
+      });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

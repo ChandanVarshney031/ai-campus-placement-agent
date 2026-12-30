@@ -1,0 +1,30 @@
+{% from "components/skeletons/_macros.html" import sr_status, badge, button %}
+{% set count = skeleton_count|default(1) %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="card" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading content...")) }}
+  <div class="{% if count > 1 %}row g-3{% endif %}" aria-hidden="true">
+    {% for _ in range(count) %}
+    {% if count > 1 %}<div class="{{ 'col-12 col-md-6 col-xl-4' if count >= 3 else 'col-12 col-md-6' }}">{% endif %}
+    <div class="skeleton-card">
+      <div class="skeleton-card-header">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+          <span class="skeleton-circle skeleton-avatar-sm skeleton-shimmer"></span>
+          <div class="flex-grow-1">
+            <span class="skeleton-line skeleton-line-lg skeleton-w-60 skeleton-shimmer"></span>
+            <span class="skeleton-line skeleton-line-sm skeleton-w-40 mb-0 skeleton-shimmer"></span>
+          </div>
+        </div>
+        {{ badge() }}
+      </div>
+      <span class="skeleton-line skeleton-w-100 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-90 skeleton-shimmer"></span>
+      <span class="skeleton-line skeleton-w-75 skeleton-shimmer"></span>
+      <div class="skeleton-card-footer">
+        <span class="skeleton-line skeleton-line-sm skeleton-w-35 mb-0 skeleton-shimmer"></span>
+        {{ button(small=true) }}
+      </div>
+    </div>
+    {% if count > 1 %}</div>{% endif %}
+    {% endfor %}
+  </div>
+</div>

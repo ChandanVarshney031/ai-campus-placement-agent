@@ -184,7 +184,18 @@ ignored_advisories:
 
 ---
 
-## 6. Dependabot Review Checklist
+## 6. Scheduled `pip-audit` Lockfile Scan & Optional Tracking Issue (#3396)
+
+In addition to per-PR audits in `ci.yml`, [`.github/workflows/pip-audit.yml`](../.github/workflows/pip-audit.yml) runs on a weekly Monday schedule (`cron: "0 5 * * 1"`) and manual `workflow_dispatch`:
+
+- **Audited File**: Scans pinned production packages and hashes in `requirements-lock.txt` via [`scripts/pip_audit_report.py`](../scripts/pip_audit_report.py) and uploads `pip-audit-report.json` as a 30-day artifact.
+- **Fixable Findings Job Summary**: Separates advisories that have an upstream fix version into a **Findings With a Fix Version** table in `$GITHUB_STEP_SUMMARY`.
+- **Optional Single Tracking Issue**: When repository variable `PIP_AUDIT_OPEN_ISSUE` is `"true"` (or `workflow_dispatch` `open_issue` is checked) and fixable findings exist, a separate `open-tracking-issue` job (the only job granted `issues: write`) creates or updates one deduplicated tracking issue (`<!-- pip-audit-tracker:3396 -->`).
+- **Least-Privilege Permissions**: Workflow default permissions are `contents: read`; only `open-tracking-issue` elevates to `issues: write`.
+
+---
+
+## 7. Dependabot Review Checklist
 
 Dependabot submits automated pull requests every Monday. When reviewing Dependabot PRs:
 - [ ] Check CI build status for green tests and clean dependency audits.

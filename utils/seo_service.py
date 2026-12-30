@@ -140,6 +140,7 @@ PRIVATE_PATH_PREFIXES: Tuple[str, ...] = (
     "/notification-preferences",
     "/offer",
     "/placement-cell",
+    "/placement-progress",
     "/portfolio/preview",
     "/portfolio/settings",
     "/profile",

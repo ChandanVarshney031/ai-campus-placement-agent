@@ -1587,6 +1587,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.caffeine_optimizer import caffeine_optimizer_bp
+    app.register_blueprint(caffeine_optimizer_bp)
     from blueprints.mastery_velocity import mastery_velocity_bp
     app.register_blueprint(mastery_velocity_bp)
     from blueprints.burnout_risk import burnout_risk_bp
@@ -1598,6 +1600,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     from blueprints.placement_broadcast import placement_broadcast_bp
     app.register_blueprint(placement_broadcast_bp)
+    from blueprints.student_value_feedback import student_value_feedback_bp
+    app.register_blueprint(student_value_feedback_bp)
     app.register_blueprint(api_bp)
     from blueprints.distraction_analyzer import distraction_analyzer_bp
     app.register_blueprint(distraction_analyzer_bp)
@@ -1727,6 +1731,10 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(ats_percentile_bp)
     from blueprints.tools_directory import tools_directory_bp
     app.register_blueprint(tools_directory_bp)
+    from blueprints.placement_progress import placement_progress_bp
+    app.register_blueprint(placement_progress_bp)
+    from blueprints.company_reports import company_reports_bp
+    app.register_blueprint(company_reports_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

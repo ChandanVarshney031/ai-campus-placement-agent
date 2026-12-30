@@ -1,0 +1,24 @@
+{% from "components/skeletons/_macros.html" import sr_status, badge %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="skill-gap" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading skill-gap analysis...")) }}
+  <div class="skeleton-skill-gap" aria-hidden="true">
+    <div class="skeleton-card mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <span class="skeleton-title skeleton-w-40 mb-0 skeleton-shimmer"></span>
+        {{ badge(large=true) }}
+      </div>
+      <span class="skeleton-line skeleton-w-85 mb-2 skeleton-shimmer"></span>
+      <span class="skeleton-progress skeleton-w-100 skeleton-shimmer"></span>
+    </div>
+    {% for _ in range(skeleton_rows|default(4)) %}
+    <div class="skeleton-list-item">
+      {{ badge() }}
+      <div class="flex-grow-1">
+        <span class="skeleton-line skeleton-w-75 skeleton-shimmer"></span>
+        <span class="skeleton-progress skeleton-w-50 skeleton-shimmer"></span>
+      </div>
+      {{ badge() }}
+    </div>
+    {% endfor %}
+  </div>
+</div>

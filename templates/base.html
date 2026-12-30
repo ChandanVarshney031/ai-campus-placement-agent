@@ -23,6 +23,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
@@ -83,10 +84,12 @@
         <a href="/freelance-guide" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-laptop-code me-1"></i>Freelance Guide</a>
         <a href="/answer-blocks" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-paste me-1"></i>Answer Blocks</a>
         <a href="/post-drive-feedback" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comment-dots me-1"></i>Drive Feedback</a>
+        <a href="/my-feedback" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-thumbs-up me-1"></i>My Feedback</a>
         <a href="/drive-registration" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-clipboard-check me-1"></i>Drive Reg</a>
         <a href="/startup-hiring" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-rocket me-1"></i>Startup Guide</a>
         <a href="/offer-announcement" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-bullhorn me-1"></i>Offer Post</a>
         <a href="/intro-video" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-video me-1"></i>Intro Video</a>
+        <a href="/placement-progress" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-chart-line me-1"></i>Placement Progress</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
         <button type="button" class="btn btn-sm btn-outline-secondary rc-open-panel-btn" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel" title="Reading Comfort Settings" aria-label="Open reading comfort settings">
@@ -233,6 +236,7 @@
         { id: "act_analyze", section: "Actions", label: "Analyze Resume", url: "/#analysisForm" },
         { id: "act_coding", section: "Actions", label: "Start Coding Practice", url: "/coding-practice" },
         { id: "act_gd", section: "Actions", label: "Practice Group Discussion", url: "/group-discussion" },
+        { id: "data_placement_progress", section: "Your Data", label: "Placement Progress", url: "/placement-progress" },
         { id: "data_history", section: "Your Data", label: "Analysis History", url: "/history" },
         { id: "data_interviews", section: "Your Data", label: "Interview History", url: "/interview-history" },
         { id: "data_streak", section: "Your Data", label: "Preparation Streak", url: "/streak" },

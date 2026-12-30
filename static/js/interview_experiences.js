@@ -103,6 +103,11 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("");
     }
 
+    const archiveRequestGuard =
+        window.SkeletonLoader && typeof window.SkeletonLoader.createRequestGuard === "function"
+            ? window.SkeletonLoader.createRequestGuard()
+            : null;
+
     async function refreshArchive() {
         const params = buildFilterParams();
         if (exportMdLink) {
@@ -112,10 +117,39 @@ document.addEventListener("DOMContentLoaded", () => {
             exportJsonLink.href = `/api/interview-experiences/export?format=json&${params.toString()}`;
         }
 
-        const resp = await fetch(`/api/interview-experiences?${params.toString()}`);
-        const data = await resp.json();
-        if (resp.ok && data.success) {
-            renderExperiences(data);
+        const req = archiveRequestGuard ? archiveRequestGuard.next() : null;
+        if (listContainer && window.SkeletonLoader) {
+            window.SkeletonLoader.show(listContainer, "list", {
+                rows: 3,
+                label: "Loading interview experiences...",
+            });
+        }
+
+        try {
+            const resp = await fetch(`/api/interview-experiences?${params.toString()}`, {
+                signal: req ? req.signal : undefined,
+            });
+            const data = await resp.json();
+            if (req && !req.isCurrent()) return;
+            if (resp.ok && data.success) {
+                if (listContainer && window.SkeletonLoader) {
+                    window.SkeletonLoader.hide(listContainer);
+                }
+                renderExperiences(data);
+            } else {
+                throw new Error((data && data.message) || "Unable to load interview experiences.");
+            }
+        } catch (err) {
+            if ((req && !req.isCurrent()) || (err && err.name === "AbortError")) return;
+            if (listContainer && window.SkeletonLoader) {
+                window.SkeletonLoader.showError(
+                    listContainer,
+                    "Unable to load interview experiences. Please try again.",
+                    refreshArchive
+                );
+            } else {
+                showBanner("danger", "Unable to load interview experiences. Please try again.");
+            }
         }
     }
 

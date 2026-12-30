@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weekly-Commitment Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .celebrate { background: #22c55e22; color: var(--success); padding: 6px 10px; border-radius: 8px; font-weight: 600; }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Weekly-Commitment Tracker</h1>
+      <div class="subtitle">Define weekly prep commitments, invite an accountability partner, track progress, and celebrate completions.</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>New Weekly Commitment</h2>
+        <input id="wc-goal" placeholder="Goal (e.g., Solve 10 Graph problems)" />
+        <input id="wc-target" type="number" min="1" max="100" value="10" placeholder="Target count" />
+        <input id="wc-unit" value="problems" placeholder="Unit (problems, mocks, hours)" />
+        <input id="wc-partner" placeholder="Accountability Partner Email (optional)" />
+        <button onclick="createCommitment()">Create Commitment</button>
+      </div>
+
+      <div class="card">
+        <h2>Active Commitments</h2>
+        {% for c in commitments %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>{{ c.goal_title }}</strong>
+            <span class="badge">{{ c.completed_count }}/{{ c.target_count }} {{ c.unit }} ({{ c.progress_pct }}%)</span>
+          </div>
+          {% if c.celebrate %}
+          <div class="celebrate" style="margin-top:6px;">Goal Completed! Great consistency this week!</div>
+          {% endif %}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+            <a href="/weekly-commitment/share/{{ c.share_token }}" target="_blank" style="color:var(--accent); font-size:0.85rem;">Partner Share Link</a>
+            <button onclick="incrementProgress('{{ c.commitment_id }}')">+1 {{ c.unit }}</button>
+          </div>
+        </div>
+        {% else %}
+        <div class="muted">No weekly commitments created yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function createCommitment() {
+      const res = await fetch('/api/weekly-commitment', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          goal_title: document.getElementById('wc-goal').value,
+          target_count: parseInt(document.getElementById('wc-target').value, 10),
+          unit: document.getElementById('wc-unit').value,
+          partner_email: document.getElementById('wc-partner').value
+        })
+      });
+      const data = await res.json();
+      if (data.success) window.location.reload();
+    }
+
+    async function incrementProgress(id) {
+      await fetch(`/api/weekly-commitment/${id}/increment`, { method: 'POST' });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

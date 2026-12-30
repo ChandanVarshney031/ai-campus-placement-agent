@@ -1723,12 +1723,73 @@ def api_internships_saved_item(saved_id):
 @jobs_bp.route("/api/internships/saved/<saved_id>/convert", methods=["POST"])
 def api_internships_saved_convert(saved_id):
     """
-    Converts a saved internship to an active tracked job application (#357).
+    Converts a saved internship to an active tracked job application (#357),
+    checking for possible duplicates before creating a new record.
     """
-    from utils.saved_internships_service import convert_saved_internship_to_application
-    student_id = flask_session.get("user_id") or "default_student"
+    from datetime import date as _date
+    from utils.application_duplicate_service import evaluate_application_duplicate_gate
+    from utils.saved_internships_service import (
+        convert_saved_internship_to_application,
+        get_saved_internship_by_id,
+    )
+
+    student_id = (flask_session.get("user_id") or flask_session.get("student_id") or "").strip()
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form or {}
+
+    supplied_student_id = str(payload.get("student_id") or request.args.get("student_id") or "").strip()
+    if supplied_student_id and supplied_student_id != student_id:
+        return jsonify({
+            "success": False,
+            "error": "You cannot convert saved internships for another student account.",
+        }), 403
+
     try:
-        res = convert_saved_internship_to_application(student_id, saved_id)
+        saved_item = get_saved_internship_by_id(student_id, saved_id)
+        if not saved_item:
+            return jsonify({"success": False, "error": "Saved internship not found or access denied."}), 404
+
+        secret_key = str(current_app.config.get("SECRET_KEY") or current_app.secret_key or "")
+        if not secret_key:
+            return jsonify({
+                "success": False,
+                "error": "Application duplicate verification is temporarily unavailable.",
+            }), 500
+
+        requested_date = str(payload.get("application_date") or "").strip() or _date.today().isoformat()
+        confirmation_token = str(
+            payload.get("duplicate_confirmation_token")
+            or payload.get("confirmation_token")
+            or ""
+        ).strip()
+
+        gate = evaluate_application_duplicate_gate(
+            student_id=student_id,
+            company_name=saved_item.get("company_name") or "",
+            role_title=saved_item.get("title") or "",
+            application_date=requested_date,
+            confirmation_token=confirmation_token or None,
+            secret_key=secret_key,
+        )
+        if gate["action"] == "reject":
+            return jsonify({
+                "success": False,
+                "error": gate["message"],
+                "message": gate["message"],
+                "code": gate.get("error_code"),
+            }), gate["status_code"]
+        if gate["action"] == "warn":
+            return jsonify(gate["payload"]), gate["status_code"]
+
+        res = convert_saved_internship_to_application(
+            student_id,
+            saved_id,
+            application_date=gate.get("canonical_date") or requested_date,
+        )
         return jsonify(res), 200
     except KeyError as e:
         return jsonify({"success": False, "error": str(e)}), 404

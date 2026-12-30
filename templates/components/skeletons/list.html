@@ -1,0 +1,15 @@
+{% from "components/skeletons/_macros.html" import sr_status %}
+<div class="skeleton-root" data-skeleton-root="true" data-skeleton-type="list" aria-busy="true">
+  {{ sr_status(skeleton_label|default("Loading list items...")) }}
+  <div class="skeleton-list" aria-hidden="true">
+    {% for _ in range(skeleton_rows|default(4)) %}
+    <div class="skeleton-list-item">
+      <span class="skeleton-circle skeleton-avatar-sm skeleton-shimmer"></span>
+      <div class="flex-grow-1">
+        <span class="skeleton-line skeleton-w-60 skeleton-shimmer"></span>
+        <span class="skeleton-line skeleton-line-sm skeleton-w-90 mb-0 skeleton-shimmer"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>

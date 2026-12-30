@@ -51,6 +51,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reduced_motion.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sticky_focus_clearance.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/zoom_accessibility.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student_value_feedback.css') }}">
 </head>
 
 <body class="app-body dashboard-page">
@@ -82,6 +84,9 @@
         </button>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
+        </a>
+        <a href="/placement-progress" class="btn btn-outline-primary btn-sm rounded-pill px-2 px-sm-3" title="Placement Preparation Progress Tracker">
+          <i class="fa-solid fa-chart-line me-1"></i> <span class="d-none d-sm-inline">Placement</span> Progress
         </a>
         <a href="/history" class="btn btn-outline-info btn-sm rounded-pill px-2 px-sm-3" title="Past Analysis History">
           <i class="fa-solid fa-clock-rotate-left me-1"></i> History
@@ -181,6 +186,9 @@
     (analysis is defined and analysis is mapping) else {})) %}
     {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}
       {% include "_ai_advisory_notice.html" %}
+    {% endwith %}
+    {% with svf_activity_type='resume_analysis', svf_activity_id=analysis_id, svf_heading='Was this resume analysis helpful?' %}
+      {% include "components/feedback_widget.html" %}
     {% endwith %}
 
     <!-- Basic Analysis (AI Unavailable) Banner (#849) -->
@@ -4683,6 +4691,16 @@
           </div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            class="svf-report-link"
+            data-svf-report-btn="true"
+            data-activity-type="job_recommendation"
+            data-activity-id="{{ analysis_id }}"
+            data-recommendation-ref="job_recommendations_section"
+          >
+            Report this recommendation
+          </button>
           <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 fw-semibold"
             id="jobMatchedCountBadge">
             <i class="fa-solid fa-list-check me-1"></i> <span id="jobMatchedCount">{{
@@ -8510,6 +8528,16 @@
           <h4 class="fw-bold mb-0">Role-Based Preparation Mode</h4>
         </div>
         <div class="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            class="svf-report-link"
+            data-svf-report-btn="true"
+            data-activity-type="roadmap_generation"
+            data-activity-id="{{ analysis_id }}"
+            data-recommendation-ref="role_based_prep_section"
+          >
+            Report this recommendation
+          </button>
           <a href="/role-preparation?analysis_id={{ analysis_id }}"
             class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnOpenRolePrepStudio">
             <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Dedicated Role Studio
@@ -8550,10 +8578,11 @@
         </button>
       </div>
 
-      <!-- Loading Spinner Indicator (hidden by default) -->
-      <div id="rolePrepLoadingSpinner" class="text-center py-5 d-none">
-        <div class="spinner-border text-primary" role="status"></div>
-        <div class="small text-muted mt-2">Generating personalized role-specific preparation plan...</div>
+      <!-- Loading Skeleton Indicator (hidden by default) -->
+      <div id="rolePrepLoadingSpinner" class="py-2 d-none" aria-busy="true">
+        {% set skeleton_label = "Generating personalized role-specific preparation plan..." %}
+        {% set skeleton_rows = 3 %}
+        {% include "components/skeletons/skill_gap.html" %}
       </div>
 
       <div id="rolePrepMainContentArea">
@@ -9067,9 +9096,10 @@
               </div>
             </div>
 
-            <div id="diffLoadingSpinner" class="text-center py-5 d-none">
-              <div class="spinner-border text-primary" role="status"></div>
-              <div class="small text-muted mt-2">Computing granular iteration diff...</div>
+            <div id="diffLoadingSpinner" class="py-2 d-none" aria-busy="true">
+              {% set skeleton_label = "Computing granular iteration diff..." %}
+              {% set skeleton_rows = 2 %}
+              {% include "components/skeletons/resume_analysis.html" %}
             </div>
 
             <div id="diffContentArea">
@@ -10540,6 +10570,8 @@
 <script type="module" src="{{ url_for('static', filename='js/modules/roadmap_checkpoints_ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
   <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
+{% include "components/feedback_report_modal.html" %}
+<script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 
 </html>

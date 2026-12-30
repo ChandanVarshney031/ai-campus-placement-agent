@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro Timer & Session Logger</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 600; background: #0ea5e922; color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    input, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; background: var(--accent); color: #0f172a;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    .timer-display { font-size: 2.5rem; font-weight: 700; text-align: center; letter-spacing: 2px; }
+    .item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: #0f172a88; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Pomodoro Timer & Automatic Session Logger</h1>
+        <div class="subtitle">Link tasks to 25-minute focus blocks, tag interruptions, and track session analytics.</div>
+      </div>
+      <div>
+        <span class="badge">{{ dashboard.analytics.total_focus_minutes }}m Focus · {{ dashboard.analytics.completed_count }} Completed</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Focus Timer</h2>
+        <input id="p-task" placeholder="Linked Task (e.g., Solve 2 DP problems)" />
+        <div class="timer-display" id="p-display">25:00</div>
+        <div style="display:flex; gap:8px; justify-content:center;">
+          <button onclick="startPomodoro()">Start 25m</button>
+          <button class="secondary" onclick="completeNow()">Complete & Log</button>
+        </div>
+        <select id="p-int">
+          <option value="notification">Notification</option>
+          <option value="internal">Internal / Mind Wandering</option>
+          <option value="peer">Peer / Roommate</option>
+          <option value="fatigue">Fatigue</option>
+        </select>
+        <button class="secondary" onclick="logInterruption()">Stop & Log Interruption</button>
+      </div>
+
+      <div class="card">
+        <h2>Recent Pomodoro Sessions</h2>
+        {% for s in dashboard.sessions %}
+        <div class="item">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>{{ s.linked_task }}</strong>
+            <span class="badge">{{ 'Completed' if s.completed else 'Interrupted: ' + s.interruption_tag }}</span>
+          </div>
+          <div class="muted">{{ s.focus_minutes }} min</div>
+        </div>
+        {% else %}
+        <div class="muted">No Pomodoro sessions logged yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let remaining = 25 * 60;
+    let timerId = null;
+
+    function updateDisplay() {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      document.getElementById('p-display').textContent = `${m}:${s}`;
+    }
+
+    function startPomodoro() {
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (remaining > 0) {
+          remaining -= 1;
+          updateDisplay();
+        } else {
+          clearInterval(timerId);
+          completeNow();
+        }
+      }, 1000);
+    }
+
+    async function completeNow() {
+      await fetch('/api/pomodoro/log', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          linked_task: document.getElementById('p-task').value,
+          focus_minutes: 25,
+          completed: true
+        })
+      });
+      window.location.reload();
+    }
+
+    async function logInterruption() {
+      if (timerId) clearInterval(timerId);
+      await fetch('/api/pomodoro/log', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          linked_task: document.getElementById('p-task').value,
+          focus_minutes: Math.max(1, Math.round((25 * 60 - remaining) / 60)),
+          completed: false,
+          interruption_tag: document.getElementById('p-int').value
+        })
+      });
+      window.location.reload();
+    }
+  </script>
+</body>
+</html>

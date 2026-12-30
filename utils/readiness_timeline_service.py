@@ -360,7 +360,10 @@ def _collect_resume_revisions(student_id: str, conn: sqlite3.Connection) -> List
         except Exception:
             results = {}
 
-        ats_score = results.get("ats_score")
+        res_block = results.get("resume_analysis") if isinstance(results.get("resume_analysis"), dict) else {}
+        ats_score = res_block.get("ats_score")
+        if ats_score is None:
+            ats_score = results.get("ats_score")
         overall_score = results.get("overall_score")
         role = row["target_role"] or results.get("target_role") or "Software Engineer"
         company = row["company_name"] or "General Preparation"
@@ -669,15 +672,15 @@ def _collect_interviews(student_id: str, conn: sqlite3.Connection) -> List[Dict[
     """)
     if cursor.fetchone():
         cursor.execute("""
-            SELECT id, company_name, role_title, verdict, difficulty, interview_date, created_at
+            SELECT id, company_name, role_title, overall_verdict, difficulty_level, interview_date, created_at
             FROM interview_experiences
             WHERE student_id = ?
             ORDER BY created_at DESC
         """, (student_id,))
         for row in cursor.fetchall():
             iso_ts, date_str, display_date = _parse_timestamp_to_iso(row["interview_date"] or row["created_at"])
-            verdict = row["verdict"] or "Completed"
-            diff = row["difficulty"] or "Medium"
+            verdict = row["overall_verdict"] or "Completed"
+            diff = row["difficulty_level"] or "Medium"
             title = f"Interview Debrief: {row['company_name']}"
             desc = f"Logged {diff} difficulty interview for {row['role_title']}. Outcome: {verdict}."
             items.append({
@@ -765,7 +768,7 @@ def _collect_feedback(student_id: str, conn: sqlite3.Connection) -> List[Dict[st
     """)
     if cursor.fetchone():
         cursor.execute("""
-            SELECT id, feedback_type, category, message, rating, created_at
+            SELECT id, category, comment, rating, created_at
             FROM user_feedback
             WHERE student_id = ?
             ORDER BY created_at DESC
@@ -773,7 +776,7 @@ def _collect_feedback(student_id: str, conn: sqlite3.Connection) -> List[Dict[st
         for row in cursor.fetchall():
             iso_ts, date_str, display_date = _parse_timestamp_to_iso(row["created_at"])
             cat_name = (row["category"] or "General").title()
-            msg = row["message"] or ""
+            msg = row["comment"] or ""
             snippet = f": \"{msg[:70]}...\"" if msg else ""
             title = f"Platform Feedback: {cat_name}"
             desc = f"Submitted rating {row['rating']}/5 stars{snippet}."
@@ -793,7 +796,6 @@ def _collect_feedback(student_id: str, conn: sqlite3.Connection) -> List[Dict[st
                 "timestamp": iso_ts,
                 "time_ago": _compute_time_ago(iso_ts),
                 "metadata": {
-                    "feedback_type": row["feedback_type"],
                     "category": row["category"],
                     "rating": row["rating"],
                 },
@@ -990,7 +992,7 @@ def _collect_dynamic_achievements(
     """)
     if cursor.fetchone():
         cursor.execute("""
-            SELECT full_name, email, department, cgpa, target_role, skills
+            SELECT full_name, email, department, cgpa, target_role, skills_json
             FROM student_profiles
             WHERE student_id = ?
         """, (student_id,))
@@ -1028,6 +1030,7 @@ def get_placement_activity_timeline(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     conn: Optional[sqlite3.Connection] = None,
+    ensure_table: bool = True,
 ) -> Dict[str, Any]:
     """
     Returns unified chronological placement readiness activity timeline and metrics.
@@ -1051,15 +1054,23 @@ def get_placement_activity_timeline(
         should_close = True
 
     try:
-        ensure_placement_activity_timeline_table(conn)
+        if ensure_table:
+            ensure_placement_activity_timeline_table(conn)
 
-        # 1. Collect across all subsystems
-        custom_items = _collect_custom_events(sid, conn)
-        resume_items = _collect_resume_revisions(sid, conn)
-        practice_items = _collect_practice_sessions(sid, conn)
-        app_items = _collect_applications(sid, conn)
-        interview_items = _collect_interviews(sid, conn)
-        feedback_items = _collect_feedback(sid, conn)
+        def _safe_collect(label: str, fn):
+            try:
+                return fn(sid, conn)
+            except Exception as exc:
+                logger.warning("Skipping timeline source %s for student %s: %s", label, sid, exc)
+                return []
+
+        # 1. Collect across all subsystems (optional table failures never abort overview)
+        custom_items = _safe_collect("custom", _collect_custom_events)
+        resume_items = _safe_collect("analyses", _collect_resume_revisions)
+        practice_items = _safe_collect("practice", _collect_practice_sessions)
+        app_items = _safe_collect("applications", _collect_applications)
+        interview_items = _safe_collect("interviews", _collect_interviews)
+        feedback_items = _safe_collect("feedback", _collect_feedback)
 
         collected_by_cat = {
             CATEGORY_RESUME_REVISIONS: resume_items,
@@ -1070,7 +1081,11 @@ def get_placement_activity_timeline(
         }
 
         # Derive milestones
-        derived_achievements = _collect_dynamic_achievements(sid, conn, collected_by_cat)
+        try:
+            derived_achievements = _collect_dynamic_achievements(sid, conn, collected_by_cat)
+        except Exception as exc:
+            logger.warning("Skipping derived timeline achievements for student %s: %s", sid, exc)
+            derived_achievements = []
 
         # Group all items
         all_raw_items = (

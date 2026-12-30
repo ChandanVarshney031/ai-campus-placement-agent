@@ -9,7 +9,8 @@ def test_dynamic_dialog_a11y_module_exists_and_handles_focus():
         os.path.dirname(__file__), "..", "static", "js", "modules", "dynamic_dialog_a11y.js"
     )
     assert os.path.exists(js_path)
-    content = open(js_path, encoding="utf-8").read()
+    with open(js_path, encoding="utf-8") as fh:
+        content = fh.read()
     assert "aria-modal" in content
     assert "openDynamicDialog" in content
     assert "closeDynamicDialog" in content

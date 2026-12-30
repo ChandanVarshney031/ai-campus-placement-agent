@@ -27,6 +27,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
@@ -286,6 +287,9 @@
             <i class="fa-solid fa-folder-open me-1"></i> My Activity
           </a>
           <ul class="dropdown-menu dropdown-menu-xl-end shadow-sm border-0">
+            <li><a class="dropdown-item" href="/placement-progress">
+              <i class="fa-solid fa-chart-line me-2 text-primary"></i>Placement Progress
+            </a></li>
             <li><a class="dropdown-item" href="/history">
               <i class="fa-solid fa-clock-rotate-left me-2"></i>History
             </a></li>

@@ -321,6 +321,26 @@ erDiagram
 | `utils/` | Shared utilities: `gemini.py`, `database.py`, `feature_flags.py`, `pii_redactor.py`, `csrf.py`, `rate_limiter.py`. |
 | `db/` | Authoritative schema registry (`migrations.py`) and shared `connection.py`, plus domain repositories: `users`, `analyses`, `interviews`, `tracker`, `coding_practice`, `reports`, `streaks`, `cohorts`, `system`. |
 | `data/` | Static reference datasets: `companies.json`, `interview_questions.json`, `role_templates.json`, `schemas/`. |
-| `templates/` | Jinja2 templates: `dashboard.html`, `interview.html`, `admin_users.html`, `admin_feature_flags.html`. |
+| `templates/` | Jinja2 templates: `dashboard.html`, `interview.html`, `admin_users.html`, `admin_feature_flags.html`, `placement_progress.html`. |
 | `static/` | Frontend assets: CSS, modular JavaScript (`static/js/modules/`), and icons. |
 | `tests/` | Pytest automated test suites covering all routes, agents, schemas, and security controls. |
+
+---
+
+## 7. Placement Preparation Progress Tracker Architecture
+
+The Placement Progress Tracker (`blueprints/placement_progress.py` + `utils/placement_progress_service.py`) is a read-only aggregation layer over existing student-scoped tables (`analyses`, `interviews`, `interview_answers`, `coding_submissions`, `aptitude_attempts`, `gd_practice_attempts`, `student_streaks`, and optional `roadmap_week_checkpoints` / `student_learning_resource_progress`).
+
+- **Cross-Device Roadmap Sync:** Migration `026_roadmap_task_progress` adds `roadmap_task_progress` (registered in `db/migrations.py` and cascaded in `db/users.py`) to persist existing `localStorage` checkbox state (`roadmap_tasks_<analysis_id>`) via `POST /api/v1/placement-progress/roadmap/sync` while keeping browser-local storage backward-compatible.
+- **Reused Services:** `utils/aptitude_service.py`, `utils/readiness_timeline_service.py` (invoked with `ensure_table=False`), `utils/user_timezone_service.py`, `utils/utc_datetime.py`, `utils/demo_mode.py`, and `utils/api_error_schema.py`.
+- **Frontend:** `templates/placement_progress.html`, `static/css/placement_progress.css`, and `static/js/modules/placement-progress.js` reuse Chart.js 4.6.1 (SRI-pinned) and the Okabe-Ito colorblind-safe palette (`static/js/modules/chart_palette.js`).
+
+---
+
+## 8. Student Value Feedback & Platform Improvement Architecture
+
+The Student Value Feedback system (`blueprints/student_value_feedback.py` + `utils/student_value_feedback_service.py`) complements (without replacing) existing specialized feedback modules (`utils/analysis_feedback_service.py`, `utils/section_feedback.py`, `blueprints/post_drive_feedback.py`, and `blueprints/rejection_feedback.py`).
+
+- **Schema:** Migration `027_student_value_feedback` (`db/migrations.py`) adds `student_value_feedback` and `recommendation_issue_reports` with `users(id)` `ON DELETE CASCADE` foreign keys, SQLite/PostgreSQL compatible types, soft deletion (`deleted_at` + text scrubbing), and targeted indexes.
+- **Reused Utilities:** `db.connection.create_connection`, `db.connection.is_integrity_error`, `utils.section_feedback` (`EMAIL_RE`, `PHONE_RE`), `utils.api_error_schema`, `utils.rate_limiter`, `utils.demo_mode`, `utils.utc_datetime`, `routes.admin._is_admin_request_authorized`, and `static/js/modules/chart_palette.js`.
+- **UI Components:** `templates/components/feedback_widget.html`, `templates/components/feedback_report_modal.html`, `templates/my_feedback.html`, `templates/admin_student_feedback.html`, `static/css/student_value_feedback.css`, and ES modules `student_value_feedback.js`, `my_feedback.js`, `admin_student_feedback.js`.
