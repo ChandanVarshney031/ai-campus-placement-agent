@@ -163,11 +163,26 @@ def test_database_profile_college_save_and_retrieve(isolated_storage_paths):
 @pytest.fixture
 def auth_test_client(isolated_storage_paths):
     init_db(str(isolated_storage_paths.db_path))
+    sentinel = object()
+    prev_domains = app.config.get("ALLOWED_EMAIL_DOMAINS", sentinel)
+    prev_bypass = app.config.get("TESTING_BYPASS_VERIFICATION", sentinel)
+    prev_csrf = app.config.get("WTF_CSRF_ENABLED", sentinel)
     app.config["TESTING"] = True
     app.config["WTF_CSRF_ENABLED"] = False
     app.config["TESTING_BYPASS_VERIFICATION"] = True
-    with app.test_client() as client:
-        yield client
+    try:
+        with app.test_client() as client:
+            yield client
+    finally:
+        for k, v in (
+            ("ALLOWED_EMAIL_DOMAINS", prev_domains),
+            ("TESTING_BYPASS_VERIFICATION", prev_bypass),
+            ("WTF_CSRF_ENABLED", prev_csrf),
+        ):
+            if v is sentinel:
+                app.config.pop(k, None)
+            else:
+                app.config[k] = v
 
 
 def test_registration_allowed_when_no_domains_configured(auth_test_client):
