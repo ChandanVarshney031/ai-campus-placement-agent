@@ -13,14 +13,16 @@ practice_bp = Blueprint("practice", __name__)
 @practice_bp.route("/api/interview/practice/history", methods=["GET"])
 def api_practice_history():
     """Retrieves chronological practice session history for the logged-in student."""
+    from utils.pagination_helper import paginated_json_response
+
     student_id = flask_session.get("user_id") or "default_student"
     history = get_student_practice_history(student_id)
-    return jsonify({
+    return paginated_json_response({
         "status": "success",
         "student_id": student_id,
         "total_sessions": len(history),
         "history": history,
-    }), 200
+    }, list_key="history")
 
 
 @practice_bp.route("/case-practice", methods=["GET"])
@@ -175,9 +177,13 @@ def email_writing_practice_view():
 def api_email_practice_scenarios():
     """Lists curated workplace & recruiter email practice scenarios (#2216)."""
     from utils.email_writing_service import load_email_scenarios
+    from utils.pagination_helper import paginated_json_response
 
     scenarios = load_email_scenarios()
-    return jsonify({"success": True, "count": len(scenarios), "scenarios": scenarios}), 200
+    return paginated_json_response(
+        {"success": True, "count": len(scenarios), "scenarios": scenarios},
+        list_key="scenarios",
+    )
 
 
 @practice_bp.route("/api/email-practice/evaluate", methods=["POST"])
@@ -209,20 +215,32 @@ def api_email_practice_evaluate():
 def api_extempore_attempts():
     """Lists saved extempore practice attempts for the current student (#2215)."""
     from utils.extempore_practice_service import list_extempore_attempts
+    from utils.pagination_helper import paginated_json_response, parse_list_limit_params
 
     student_id = flask_session.get("user_id") or "default_student"
     category = (request.args.get("category") or "").strip() or None
-    attempts = list_extempore_attempts(student_id=str(student_id), category=category)
-    return jsonify({"success": True, "count": len(attempts), "attempts": attempts}), 200
+    params = parse_list_limit_params(request.args)
+    attempts = list_extempore_attempts(student_id=str(student_id), category=category, limit=params.limit)
+    return paginated_json_response(
+        {"success": True, "count": len(attempts), "attempts": attempts},
+        list_key="attempts",
+        already_sliced=True,
+    )
 @practice_bp.route("/api/email-practice/attempts", methods=["GET"])
 def api_email_practice_attempts():
     """Lists saved email writing attempts for side-by-side comparison (#2216)."""
     from utils.email_writing_service import list_email_attempts
+    from utils.pagination_helper import paginated_json_response, parse_list_limit_params
 
     student_id = flask_session.get("user_id") or "default_student"
     scenario_id = (request.args.get("scenario_id") or "").strip() or None
-    attempts = list_email_attempts(student_id=str(student_id), scenario_id=scenario_id)
-    return jsonify({"success": True, "count": len(attempts), "attempts": attempts}), 200
+    params = parse_list_limit_params(request.args)
+    attempts = list_email_attempts(student_id=str(student_id), scenario_id=scenario_id, limit=params.limit)
+    return paginated_json_response(
+        {"success": True, "count": len(attempts), "attempts": attempts},
+        list_key="attempts",
+        already_sliced=True,
+    )
 
 
 @practice_bp.route("/api/email-practice/compare", methods=["GET"])

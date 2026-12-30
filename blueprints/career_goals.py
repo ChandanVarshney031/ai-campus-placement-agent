@@ -56,17 +56,20 @@ def career_goals_page():
 @career_goals_bp.route("/api/career-goals", methods=["GET"])
 def api_list_career_goals():
     """Return the active student's private career goals, roadmap tasks, and answer outline."""
+    from utils.pagination_helper import paginated_json_response
+
     student_id = _resolve_student_id()
     goals = list_career_goals(student_id)
     outline = generate_five_year_answer_outline(goals)
-    return jsonify(
+    return paginated_json_response(
         {
             "success": True,
             "prompts": HORIZON_PROMPTS,
             "goals": goals,
             "answer_outline": outline,
-        }
-    ), 200
+        },
+        list_key="goals",
+    )
 
 
 @career_goals_bp.route("/api/career-goals", methods=["POST"])

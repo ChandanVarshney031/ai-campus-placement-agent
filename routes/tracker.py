@@ -904,17 +904,23 @@ def job_applications_tracker():
         schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
 
     if is_api_request:
-        return jsonify({
-            "success": True,
-            "student_id": student_id,
-            "count": len(applications),
-            "total": len(all_user_apps),
-            "stage_counts": stage_counts,
-            "funnel_analytics": funnel_analytics,
-            "stages": APPLICATION_STAGES,
-            "applications": applications,
-            "schedule_conflicts": schedule_conflicts,
-        }), 200
+        from utils.pagination_helper import paginated_json_response
+
+        return paginated_json_response(
+            {
+                "success": True,
+                "student_id": student_id,
+                "count": len(applications),
+                "total": len(all_user_apps),
+                "stage_counts": stage_counts,
+                "funnel_analytics": funnel_analytics,
+                "stages": APPLICATION_STAGES,
+                "applications": applications,
+                "schedule_conflicts": schedule_conflicts,
+            },
+            list_key="applications",
+            total=len(applications),
+        )
 
     return render_template(
         "applications.html",
@@ -2906,8 +2912,10 @@ def api_offers_list_create():
     student_id = flask_session.get("user_id") or "default_student"
 
     if request.method == "GET":
+        from utils.pagination_helper import paginated_json_response
+
         offers = get_student_offers(student_id)
-        return jsonify({"success": True, "offers": offers}), 200
+        return paginated_json_response({"success": True, "offers": offers}, list_key="offers")
 
     payload = request.get_json(silent=True) or request.form
     try:
@@ -3119,10 +3127,14 @@ def offer_decision_notes_view():
 def api_list_offer_notes():
     """Lists all private offer decision records for the student (#515)."""
     from utils.offer_decision_notes_service import OfferDecisionNotesService
-    student_id = flask_session.get("user_id") or "default_student"
+    from utils.pagination_helper import paginated_json_response
 
+    student_id = flask_session.get("user_id") or "default_student"
     offers = OfferDecisionNotesService.list_offer_notes(student_id)
-    return jsonify({"status": "success", "count": len(offers), "offers": offers}), 200
+    return paginated_json_response(
+        {"status": "success", "count": len(offers), "offers": offers},
+        list_key="offers",
+    )
 
 
 @tracker_bp.route("/api/offer-notes", methods=["POST"])

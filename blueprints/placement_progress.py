@@ -216,17 +216,30 @@ def api_placement_progress_history():
                 "recent_activities": data["recent_activities"],
                 "timeline_categories": data["timeline_categories"],
             }
-        return _no_store(
-            jsonify(
-                {
-                    "success": True,
-                    "is_demo": data["is_demo"],
-                    "date_range": data["date_range"],
-                    "module": module,
-                    **history_payload,
-                }
-            )
-        ), 200
+        from utils.pagination_helper import build_pagination_headers, parse_list_limit_params
+
+        limit_params = parse_list_limit_params(request.args)
+        response_payload: Dict[str, Any] = {
+            "success": True,
+            "is_demo": data["is_demo"],
+            "date_range": data["date_range"],
+            "module": module,
+            "pagination": {
+                "limit": limit_params.limit,
+                "default_limit": limit_params.default_limit,
+                "max_limit": limit_params.max_limit,
+                "offset": limit_params.offset,
+                "clamped": limit_params.was_clamped,
+                **({"notice": limit_params.clamp_reason} if limit_params.clamp_reason else {}),
+            },
+            **history_payload,
+        }
+        if limit_params.clamp_reason:
+            response_payload["limit_notice"] = limit_params.clamp_reason
+        resp = _no_store(jsonify(response_payload))
+        for hk, hv in build_pagination_headers(limit_params).items():
+            resp.headers[hk] = hv
+        return resp, 200
     except Exception:
         logger.exception("Failed building placement progress history")
         payload, status = internal_server_error(request.headers.get("X-Request-ID"))

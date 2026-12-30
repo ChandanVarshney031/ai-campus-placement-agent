@@ -1805,10 +1805,12 @@ def api_soft_delete_item():
 @csrf.exempt
 def api_list_trash():
     """Lists recoverable soft-deleted items (#827)."""
+    from utils.pagination_helper import paginated_json_response
     from utils.soft_deletion_service import list_recoverable_deletions
+
     student_id = flask_session.get("user_id") or "default_student"
     res = list_recoverable_deletions(student_id=student_id)
-    return jsonify(res), 200
+    return paginated_json_response(res)
 
 
 @jobs_bp.route("/api/data-export/freshness", methods=["GET", "POST"])

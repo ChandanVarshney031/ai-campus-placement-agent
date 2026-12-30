@@ -118,17 +118,22 @@ def api_list_answer_blocks():
     except AnswerBlockError as exc:
         return _private_response(jsonify({"success": False, "message": exc.message}), exc.status_code)
 
-    return _private_response(
-        jsonify(
-            {
-                "success": True,
-                "blocks": blocks,
-                "has_resume_data": resume_ctx["has_resume_data"],
-                "source_analysis_id": resume_ctx["source_analysis_id"],
-            }
-        ),
-        200,
+    from utils.pagination_helper import enforce_list_response_limits
+
+    payload, headers = enforce_list_response_limits(
+        {
+            "success": True,
+            "blocks": blocks,
+            "has_resume_data": resume_ctx["has_resume_data"],
+            "source_analysis_id": resume_ctx["source_analysis_id"],
+        },
+        request.args,
+        list_key="blocks",
     )
+    resp = _private_response(jsonify(payload), 200)
+    for hk, hv in headers.items():
+        resp.headers[hk] = hv
+    return resp
 
 
 @answer_blocks_bp.route("/api/answer-blocks", methods=["POST"])

@@ -43,9 +43,18 @@ def study_planner_page():
 
 @study_planner_bp.route("/api/study-planner/blocks", methods=["GET"])
 def api_get_weekly_study_blocks():
+    from utils.pagination_helper import paginated_json_response, parse_list_limit_params
+
     user_id = _resolve_planner_user_id()
+    params = parse_list_limit_params(request.args)
     timetable = get_weekly_study_timetable(user_id=user_id)
-    return jsonify({"success": True, "timetable": timetable}), 200
+    if isinstance(timetable, dict) and isinstance(timetable.get("blocks"), list):
+        blocks = timetable["blocks"]
+        timetable = {
+            **timetable,
+            "blocks": blocks[params.offset : params.offset + params.limit],
+        }
+    return paginated_json_response({"success": True, "timetable": timetable})
 
 
 @study_planner_bp.route("/api/study-planner/generate", methods=["POST"])

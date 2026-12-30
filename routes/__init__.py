@@ -1783,4 +1783,7 @@ def create_app(config_override=None) -> Flask:
         """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
         return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
 
+    from utils.pagination_helper import register_list_endpoint_pagination_guard
+    register_list_endpoint_pagination_guard(app)
+
     return app

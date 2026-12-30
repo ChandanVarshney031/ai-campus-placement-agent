@@ -20,6 +20,19 @@
 }
 ```
 
+### List Endpoint Pagination & Limit Clamping (#3405)
+
+All `GET /api/*` collection endpoints enforce a consistent default page size and hard maximum bound via `utils/pagination_helper.py` (`parse_list_limit_params`, `paginated_json_response`, and the app-level `register_list_endpoint_pagination_guard` hook):
+
+- **Default limit:** `50` items (`DEFAULT_LIST_LIMIT = 50`) when `limit` / `per_page` is omitted so existing clients continue working unchanged.
+- **Maximum page size:** `100` items (`MAX_LIST_LIMIT = 100`).
+- **Query parameters:** `limit` (or alias `per_page`), plus optional `page` (1-indexed) or `offset`.
+- **Clamping behavior:** Non-integer values default cleanly to `50`; values `< 1` clamp to `1`; values `> 100` clamp to `100`. Clamped responses stay `HTTP 200` and include:
+  - `pagination`: `{ "limit": 100, "default_limit": 50, "max_limit": 100, "offset": 0, "page": 1, "total": 240, "returned": 100, "has_more": true, "clamped": true, "notice": "..." }`
+  - `limit_notice`: Human-readable explanation string (present when clamped)
+  - Response headers: `X-List-Limit`, `X-List-Default-Limit`, `X-List-Max-Limit`, and `X-List-Limit-Clamped: true` when clamped.
+- **Route-introspection test:** `tests/test_list_endpoint_limits_3405.py` fails automatically whenever a new `GET /api/*` list route omits pagination limit handling.
+
 ---
 
 ## 2. Placement Preparation Progress Tracker (`blueprints/placement_progress.py`)

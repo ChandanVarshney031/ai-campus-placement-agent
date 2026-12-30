@@ -2601,26 +2601,41 @@ def api_in_app_notifications():
     student_id = flask_session.get("user_id") or "default_student"
 
     if request.method == "GET":
+        from utils.pagination_helper import build_pagination_headers, parse_list_limit_params
+
         is_read_param = request.args.get("is_read")
         is_read = None
         if is_read_param is not None:
             is_read = is_read_param.lower() in ("true", "1")
         category = request.args.get("category")
-        limit = int(request.args.get("limit", 50))
+        limit_params = parse_list_limit_params(request.args)
 
         items = in_app_notification_service.list_notifications(
             student_id=student_id,
             is_read=is_read,
             category=category,
-            limit=limit
+            limit=limit_params.limit,
         )
         unread = in_app_notification_service.get_unread_count(student_id)
-        return jsonify({
+        payload = {
             "success": True,
             "unread_count": unread,
             "count": len(items),
-            "notifications": items
-        }), 200
+            "notifications": items,
+            "pagination": {
+                "limit": limit_params.limit,
+                "default_limit": limit_params.default_limit,
+                "max_limit": limit_params.max_limit,
+                "offset": limit_params.offset,
+                "page": limit_params.page,
+                "returned": len(items),
+                "clamped": limit_params.was_clamped,
+                **({"notice": limit_params.clamp_reason} if limit_params.clamp_reason else {}),
+            },
+        }
+        if limit_params.clamp_reason:
+            payload["limit_notice"] = limit_params.clamp_reason
+        return jsonify(payload), 200, build_pagination_headers(limit_params)
 
     if request.method == "POST":
         payload = request.get_json(silent=True) or request.form
