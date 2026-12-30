@@ -20,6 +20,7 @@ Provides lightweight, privacy-safe timing metrics for Flask routes and operation
 
 from __future__ import annotations
 
+import collections
 import contextvars
 from contextlib import contextmanager
 import csv
@@ -39,10 +40,17 @@ import config
 
 logger = logging.getLogger(__name__)
 
-# Configurable thresholds
+# Configurable fallback defaults (resolved dynamically via helpers below)
 SLOW_THRESHOLD_MS: float = getattr(config, "SLOW_REQUEST_THRESHOLD_MS", 500.0)
 PERFORMANCE_MONITORING_ENABLED: bool = getattr(config, "PERFORMANCE_MONITORING_ENABLED", True)
 EXCLUDE_STATIC_PERFORMANCE: bool = getattr(config, "EXCLUDE_STATIC_PERFORMANCE", True)
+
+_SLOW_REQUEST_BUFFER_SIZE = 100
+_recent_slow_requests: collections.deque[Dict[str, Any]] = collections.deque(
+    maxlen=_SLOW_REQUEST_BUFFER_SIZE
+)
+_EMAIL_IN_PATH_RE = re.compile(r"[^/\s]+@[^/\s]+")
+_NUMERIC_SEGMENT_RE = re.compile(r"/\d+(?=/|$)")
 
 # Regex patterns for path sanitization to eliminate tokens/keys
 SENSITIVE_PARAM_PATTERN = re.compile(
@@ -58,6 +66,99 @@ UUID_PATTERN = re.compile(
 _current_request_perf: contextvars.ContextVar[Optional[Dict[str, Any]]] = contextvars.ContextVar(
     "current_request_perf", default=None
 )
+
+
+def is_performance_monitoring_enabled(app: Optional[Any] = None) -> bool:
+    """Resolve dynamically whether slow-request monitoring is enabled (#3404)."""
+    if app is not None:
+        cfg = getattr(app, "config", {})
+        if "PERFORMANCE_MONITORING_ENABLED" in cfg:
+            return bool(cfg["PERFORMANCE_MONITORING_ENABLED"])
+        if "PERF_MONITORING_ENABLED" in cfg:
+            return bool(cfg["PERF_MONITORING_ENABLED"])
+    if not bool(getattr(config, "PERFORMANCE_MONITORING_ENABLED", True)):
+        return False
+    config_cls = getattr(config, "Config", None)
+    if config_cls is not None and not bool(getattr(config_cls, "PERF_MONITORING_ENABLED", True)):
+        return False
+    return True
+
+
+def get_slow_request_threshold_ms(app: Optional[Any] = None) -> float:
+    """Resolve configurable slow-request threshold in milliseconds (#3404)."""
+    if app is not None:
+        cfg = getattr(app, "config", {})
+        if "SLOW_REQUEST_THRESHOLD_MS" in cfg:
+            return max(0.0, float(cfg["SLOW_REQUEST_THRESHOLD_MS"]))
+    return max(0.0, float(getattr(config, "SLOW_REQUEST_THRESHOLD_MS", SLOW_THRESHOLD_MS)))
+
+
+def extract_safe_route_identity(req: Any) -> Tuple[str, str]:
+    """Return ``(blueprint, route_pattern)`` without query args or personal data."""
+    endpoint = str(getattr(req, "endpoint", None) or "").strip()
+    blueprint = getattr(req, "blueprint", None)
+    if not blueprint and "." in endpoint:
+        blueprint = endpoint.split(".", 1)[0]
+    safe_blueprint = str(blueprint or "app")
+
+    url_rule = getattr(req, "url_rule", None)
+    if url_rule is not None and getattr(url_rule, "rule", None):
+        return safe_blueprint, str(url_rule.rule)
+
+    raw_path = str(getattr(req, "path", "/") or "/").split("?", 1)[0]
+    safe_route = UUID_PATTERN.sub("<id>", raw_path)
+    safe_route = _EMAIL_IN_PATH_RE.sub("<redacted>", safe_route)
+    safe_route = _NUMERIC_SEGMENT_RE.sub("/<id>", safe_route)
+    return safe_blueprint, safe_route
+
+
+def record_slow_request_event(
+    *,
+    blueprint: str,
+    route: str,
+    method: str,
+    duration_ms: float,
+    db_duration_ms: float,
+    db_query_count: int = 0,
+    threshold_ms: float = 500.0,
+    bottleneck: str = "application",
+) -> Dict[str, Any]:
+    """Store and emit a privacy-safe slow-request log record (#3404)."""
+    entry = {
+        "blueprint": blueprint or "app",
+        "route": route or "/",
+        "method": (method or "GET").upper(),
+        "duration_ms": round(max(0.0, float(duration_ms)), 2),
+        "db_duration_ms": round(max(0.0, float(db_duration_ms)), 2),
+        "db_query_count": max(0, int(db_query_count)),
+        "threshold_ms": round(max(0.0, float(threshold_ms)), 2),
+        "bottleneck": bottleneck or "application",
+        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+    }
+    _recent_slow_requests.append(entry)
+    logger.warning(
+        "[SLOW REQUEST] blueprint=%s route=%s method=%s duration_ms=%.2f db_ms=%.2f "
+        "db_queries=%d threshold_ms=%.2f bottleneck=%s | Slow request detected",
+        entry["blueprint"],
+        entry["route"],
+        entry["method"],
+        entry["duration_ms"],
+        entry["db_duration_ms"],
+        entry["db_query_count"],
+        entry["threshold_ms"],
+        entry["bottleneck"],
+    )
+    return entry
+
+
+def get_recent_slow_requests() -> List[Dict[str, Any]]:
+    """Return buffered slow request log entries without parameters or PII."""
+    return list(_recent_slow_requests)
+
+
+def clear_recent_slow_requests() -> None:
+    """Clear buffered slow request log entries (for tests)."""
+    _recent_slow_requests.clear()
 
 
 def _get_active_tracker() -> Optional[Dict[str, Any]]:
@@ -684,20 +785,19 @@ def export_performance_metrics_csv(
 def init_performance_monitoring(app) -> None:
     """
     Attaches performance monitoring hooks to the Flask application:
-    1. before_request: Initializes per-request timing tracker.
+    1. before_request: Initializes per-request timing tracker (when enabled).
     2. before_render_template & template_rendered: Tracks template render duration.
     3. after_request: Computes component breakdown, sets W3C Server-Timing header,
-       logs performance alert if slow, and saves telemetry to database.
+       logs slow requests cleanly (blueprint, route, duration, DB time; no PII/params),
+       and saves telemetry to database.
     4. teardown_request: Cleans up context variables.
     """
-    if not PERFORMANCE_MONITORING_ENABLED:
-        logger.info("Performance monitoring is disabled by configuration.")
-        return
-
     from flask import g, request, before_render_template, template_rendered
 
     @app.before_request
     def _perf_before_request():
+        if not is_performance_monitoring_enabled(app):
+            return
         # Skip static assets if configured
         if EXCLUDE_STATIC_PERFORMANCE and (request.path.startswith("/static/") or request.endpoint == "static"):
             return
@@ -735,6 +835,8 @@ def init_performance_monitoring(app) -> None:
 
     @app.after_request
     def _perf_after_request(response):
+        if not is_performance_monitoring_enabled(app):
+            return response
         tracker = getattr(g, "_perf_tracker", None)
         if not tracker:
             return response
@@ -748,9 +850,9 @@ def init_performance_monitoring(app) -> None:
         file_count = tracker["file_op_count"]
         render_ms = tracker["render_duration_ms"]
 
-        # Calculate primary bottleneck
+        threshold_ms = get_slow_request_threshold_ms(app)
         bottleneck = calculate_primary_bottleneck(db_ms, ai_ms, file_ms, render_ms, total_ms)
-        is_slow = 1 if total_ms >= SLOW_THRESHOLD_MS else 0
+        is_slow = 1 if total_ms >= threshold_ms else 0
 
         # W3C Server-Timing header for browser DevTools observability
         server_timing_parts = [
@@ -762,14 +864,18 @@ def init_performance_monitoring(app) -> None:
         ]
         response.headers["Server-Timing"] = ", ".join(server_timing_parts)
 
-        # Log safe performance alert for maintainers on slow operations (NO sensitive content!)
+        # Log safe performance alert without parameters or personal data
         if is_slow:
-            sanitized = sanitize_path(request.path)
-            logger.warning(
-                f"[PERFORMANCE WARNING] Slow request detected: {request.method} {sanitized} "
-                f"took {total_ms:.1f}ms (Bottleneck: {bottleneck} | "
-                f"DB: {db_ms:.1f}ms [{db_count} queries], AI: {ai_ms:.1f}ms [{ai_count} calls], "
-                f"File: {file_ms:.1f}ms [{file_count} ops], Render: {render_ms:.1f}ms)"
+            blueprint_name, route_pattern = extract_safe_route_identity(request)
+            record_slow_request_event(
+                blueprint=blueprint_name,
+                route=route_pattern,
+                method=request.method,
+                duration_ms=total_ms,
+                db_duration_ms=db_ms,
+                db_query_count=db_count,
+                threshold_ms=threshold_ms,
+                bottleneck=bottleneck,
             )
 
         # Persist telemetry to SQLite

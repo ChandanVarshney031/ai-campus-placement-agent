@@ -135,6 +135,12 @@ def open_sqlite_connection(
         connect_kwargs["check_same_thread"] = False
     if factory is not None:
         connect_kwargs["factory"] = factory
+    elif track_request:
+        try:
+            from utils.performance_monitor import MonitoredConnection
+            connect_kwargs["factory"] = MonitoredConnection
+        except Exception:
+            pass
     if isolation_level is not _UNSET:
         connect_kwargs["isolation_level"] = isolation_level
 
