@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block meta %}
+  {% set seo_path = '/notices' %}
+  {% set seo_title = 'Open-Source Notices & Attributions | ' ~ (branding.product_name if branding is defined else 'AI Campus Placement Agent') %}
+  {% set seo_description = 'Third-party open-source software licenses, external content attributions, and license texts.' %}
+  {% include "_seo_meta.html" %}
+{% endblock %}
+{% block title %}Open-Source Notices & Attributions – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+  <div class="container py-4">
+    <div class="row justify-content-center">
+      <div class="col-lg-10">
+
+        <header class="card shadow-sm border-0 rounded-4 p-4 p-md-5 mb-4 bg-white">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="p-3 bg-primary-subtle text-primary rounded-circle fs-3 d-flex align-items-center justify-content-center">
+              <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+            </div>
+            <div>
+              <h1 class="h3 fw-bold mb-1 text-dark">Open-Source Software &amp; Data Notices</h1>
+              <p class="text-secondary small mb-0">
+                Third-party libraries, frontend assets, dataset attributions, and applicable license texts
+              </p>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+              Project License: {{ notices.project_license }}
+            </span>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">
+              {{ notices.counts.total_dependencies }} Dependencies ({{ notices.counts.python }} Python, {{ notices.counts.npm }} npm, {{ notices.counts.cdn }} CDN)
+            </span>
+            <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">
+              {{ notices.counts.datasets }} Curated Datasets
+            </span>
+          </div>
+        </header>
+
+        {% if notices.manual_review_dependencies %}
+        <section aria-labelledby="manualReviewHeading" class="alert alert-warning rounded-4 mb-4">
+          <h2 id="manualReviewHeading" class="h6 fw-bold mb-2">
+            Packages Requiring Manual License Review ({{ notices.manual_review_dependencies|length }})
+          </h2>
+          <p class="small mb-2">
+            The following declared packages lack a recognizable OSI/SPDX license string and should be reviewed manually:
+          </p>
+          <ul class="small mb-0">
+            {% for dep in notices.manual_review_dependencies %}
+            <li><code>{{ dep.ecosystem }}:{{ dep.name }}</code> ({{ dep.version }}) — {{ dep.license }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        <section aria-labelledby="pythonDepsHeading" class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white">
+          <h2 id="pythonDepsHeading" class="h5 fw-bold text-dark mb-3">1. Python Libraries</h2>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Package</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Scope</th>
+                  <th scope="col">License</th>
+                  <th scope="col">Reference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for dep in notices.python_dependencies %}
+                <tr>
+                  <td><code>{{ dep.name }}</code></td>
+                  <td class="text-secondary small">{{ dep.version }}</td>
+                  <td class="text-secondary small">{{ dep.scope }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ dep.license }}</span></td>
+                  <td class="small">
+                    {% if dep.homepage %}
+                    <a href="{{ dep.homepage }}" target="_blank" rel="noopener noreferrer">Project link</a>
+                    {% else %}
+                    —
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="frontendDepsHeading" class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white">
+          <h2 id="frontendDepsHeading" class="h5 fw-bold text-dark mb-3">2. Frontend &amp; Node Libraries</h2>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Package</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Ecosystem</th>
+                  <th scope="col">License</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for dep in notices.npm_dependencies + notices.cdn_dependencies %}
+                <tr>
+                  <td><code>{{ dep.name }}</code></td>
+                  <td class="text-secondary small">{{ dep.version }}</td>
+                  <td class="text-secondary small">{{ dep.ecosystem }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ dep.license }}</span></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="datasetNoticesHeading" class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white">
+          <h2 id="datasetNoticesHeading" class="h5 fw-bold text-dark mb-3">
+            3. Curated Datasets &amp; External Content ({{ notices.datasets|length }})
+          </h2>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Dataset</th>
+                  <th scope="col">Source / Attribution</th>
+                  <th scope="col">License</th>
+                  <th scope="col">Last Reviewed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ds in notices.datasets %}
+                <tr>
+                  <td><code>data/{{ ds.path }}</code></td>
+                  <td class="small">{{ ds.source }}</td>
+                  <td class="small"><span class="badge bg-light text-dark border">{{ ds.license }}</span></td>
+                  <td class="text-secondary small">{{ ds.last_reviewed }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="licenseTextsHeading" class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white">
+          <h2 id="licenseTextsHeading" class="h5 fw-bold text-dark mb-3">4. Standard License Texts</h2>
+          {% for lic_name, lic_text in notices.license_texts.items() %}
+          <div class="mb-3">
+            <h3 class="h6 fw-semibold">{{ lic_name }}</h3>
+            <pre class="bg-light border rounded p-3 small mb-0"><code>{{ lic_text }}</code></pre>
+          </div>
+          {% endfor %}
+        </section>
+
+        <section aria-labelledby="rawNoticesHeading" class="card shadow-sm border-0 rounded-4 p-4 bg-white">
+          <details>
+            <summary id="rawNoticesHeading" class="h6 fw-semibold mb-0">View Raw Repository NOTICES File</summary>
+            <pre class="bg-light border rounded p-3 small mt-3 mb-0"><code>{{ raw_notices }}</code></pre>
+          </details>
+        </section>
+
+      </div>
+    </div>
+  </div>
+{% endblock %}

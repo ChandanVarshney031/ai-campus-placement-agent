@@ -124,6 +124,11 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    python utils/lockfile_validator.py
    ```
    CI will fail automatically if any requirement in `requirements.txt` is missing from `requirements-lock.txt`, unpinned, or missing `--hash=sha256:...` digests.
+4. Refresh the repository third-party [`NOTICES`](NOTICES) file (served publicly at `/notices`) whenever dependencies or dataset attributions change:
+   ```bash
+   python scripts/generate_notices.py
+   python scripts/generate_notices.py --check
+   ```
 
 3. Set up pre-commit hooks:
    ```bash

@@ -1,0 +1,243 @@
+# THIRD-PARTY SOFTWARE AND DATA NOTICES
+
+Generated automatically by `scripts/generate_notices.py` from repository dependency
+manifests (`requirements.txt`, `requirements-lock.txt`, `pyproject.toml`, `package.json`,
+`package-lock.json`), frontend CDN inclusions (`templates/base.html`), and `data/` metadata.
+
+- **Project License:** MIT (see `LICENSE`)
+- **Dependencies:** 33 total (21 Python, 9 npm, 3 CDN)
+- **Datasets & External Content:** 139 files under `data/`
+- **Manual License Review Queue:** 0 package(s)
+
+## Packages Requiring Manual License Review
+
+None — all declared packages have recognizable open-source licenses.
+
+## Python Dependencies
+
+| Package | Version | Scope | License | Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| `beautifulsoup4` | `4.15.0` | `runtime` | MIT | https://www.crummy.com/software/BeautifulSoup/ |
+| `black` | `26.12.0` | `dev` | MIT | https://black.readthedocs.io/ |
+| `flake8` | `7.5.0` | `dev` | MIT | https://flake8.pycqa.org/ |
+| `Flask` | `3.1.3` | `runtime` | BSD-3-Clause | https://palletsprojects.com/p/flask/ |
+| `Flask-WTF` | `>=1.2.1` | `runtime` | BSD-3-Clause | https://flask-wtf.readthedocs.io/ |
+| `google-genai` | `3.12.0` | `runtime` | Apache-2.0 | https://github.com/googleapis/python-genai |
+| `gunicorn` | `27.0.1` | `runtime` | MIT | https://gunicorn.org/ |
+| `hypothesis` | `6.178.0` | `dev` | MPL-2.0 | https://hypothesis.works/ |
+| `interrogate` | `>=1.7.0` | `dev` | MIT | https://interrogate.readthedocs.io/ |
+| `mypy` | `>=1.0.0` | `dev` | MIT | https://mypy-lang.org/ |
+| `pdoc` | `>=14.0.0` | `dev` | MIT-0 | https://pdoc.dev/ |
+| `Pillow` | `>=10.0.0` | `dev` | MIT-CMU | https://python-pillow.org/ |
+| `psycopg2-binary` | `2.9.13` | `runtime` | LGPL-3.0-with-linking-exception | https://www.psycopg.org/ |
+| `PyPDF2` | `3.0.1` | `runtime` | BSD-3-Clause | https://pypdf2.readthedocs.io/ |
+| `pytest` | `9.2.0` | `dev` | MIT | https://docs.pytest.org/ |
+| `pytest-cov` | `>=4.0.0` | `dev` | MIT | https://github.com/pytest-dev/pytest-cov |
+| `pytest-xdist` | `>=3.6.0` | `dev` | MIT | https://github.com/pytest-dev/pytest-xdist |
+| `python-dateutil` | `>=2.8.2` | `runtime` | Apache-2.0 OR BSD-3-Clause | https://github.com/dateutil/dateutil |
+| `python-docx` | `1.2.0` | `runtime` | MIT | https://github.com/python-openxml/python-docx |
+| `python-dotenv` | `1.2.4` | `runtime` | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
+| `reportlab` | `5.2.0` | `runtime` | BSD-3-Clause | https://www.reportlab.com/ |
+
+## Frontend & Node Dependencies
+
+| Package | Version | Scope | License | Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| `@vercel/analytics` | `2.0.1` | `runtime` | MIT | https://www.npmjs.com/package/@vercel/analytics |
+| `@eslint/js` | `10.0.1` | `dev` | MIT | https://www.npmjs.com/package/@eslint/js |
+| `eslint` | `9.39.5` | `dev` | MIT | https://www.npmjs.com/package/eslint |
+| `eslint-config-prettier` | `10.2.0` | `dev` | MIT | https://www.npmjs.com/package/eslint-config-prettier |
+| `globals` | `17.15.1` | `dev` | MIT | https://www.npmjs.com/package/globals |
+| `jsdom` | `31.3.0` | `dev` | MIT | https://www.npmjs.com/package/jsdom |
+| `prettier` | `3.10.3` | `dev` | MIT | https://www.npmjs.com/package/prettier |
+| `stylelint` | `18.3.0` | `dev` | MIT | https://www.npmjs.com/package/stylelint |
+| `vitest` | `5.1.2` | `dev` | MIT | https://www.npmjs.com/package/vitest |
+| `Bootstrap CSS` | `5.3.0` | `frontend` | MIT | https://getbootstrap.com/ |
+| `Font Awesome Free` | `6.4.0` | `frontend` | CC-BY-4.0 AND SIL-OFL-1.1 AND MIT | https://fontawesome.com/ |
+| `Inter Font` | `Google Fonts` | `frontend` | OFL-1.1 | https://rsms.me/inter/ |
+
+## Curated Datasets & External Content (`data/`)
+
+| Dataset | Source / Attribution | License | Last Reviewed |
+| :--- | :--- | :--- | :--- |
+| `data/achievement_badges.json` | AI Campus Placement Agent curated dataset (data/achievement_badges.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/adaptive_aptitude_questions.json` | AI Campus Placement Agent curated dataset (data/adaptive_aptitude_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/ai_eval_dataset.json` | Repository curated dataset (Small fictional evaluation set of synthetic resumes and job descriptions for opt-in AI model/prompt ) | MIT (Repository License) | `Maintained in repository` |
+| `data/answer_benchmarks.json` | AI Campus Placement Agent curated dataset (data/answer_benchmarks.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/aptitude_question_bank.json` | AI Campus Placement Agent curated dataset (data/aptitude_question_bank.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/aptitude_questions.json` | AI Campus Placement Agent curated dataset (data/aptitude_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/branches.json` | Repository curated dataset (Controlled vocabulary for engineering and placement branches with canonical names and common aliases) | MIT (Repository License) | `Maintained in repository` |
+| `data/campus_jobs.json` | AI Campus Placement Agent curated dataset (data/campus_jobs.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/campus_support_contacts.json` | AI Campus Placement Agent curated dataset (data/campus_support_contacts.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/case_guesstimate_cases.json` | Repository curated dataset (Curated market-sizing guesstimates and business case problems for consulting, analytics, and busines) | MIT (Repository License) | `Maintained in repository` |
+| `data/certification_contribution_template.json` | AI Campus Placement Agent curated dataset (data/certification_contribution_template.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/changelog.json` | Repository curated dataset (Dated in-app release notes shown in the 'What's new' dialog (#1150).) | MIT (Repository License) | `Maintained in repository` |
+| `data/city_living_costs.json` | AI Campus Placement Agent curated dataset (data/city_living_costs.json) | MIT (Repository License) | `2026-12-15` |
+| `data/clarifying_problems.json` | AI Campus Placement Agent curated dataset (data/clarifying_problems.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/cloud_fundamentals_questions.json` | AI Campus Placement Agent curated dataset (data/cloud_fundamentals_questions.json) | MIT (Repository License) | `2026-12-20` |
+| `data/code_review_diffs.json` | AI Campus Placement Agent curated dataset (data/code_review_diffs.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/colleges.json` | Repository curated dataset (Controlled college and university vocabulary extensible per campus deployment (#1149).) | MIT (Repository License) | `Maintained in repository` |
+| `data/companies.json` | AI Campus Placement Agent curated dataset (data/companies.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/company_contribution_template.json` | Official Careers Portal & Campus Placement Guidelines | MIT (Repository License) | `2026-11-18` |
+| `data/company_culture_profiles.json` | AI Campus Placement Agent curated dataset (data/company_culture_profiles.json) | MIT (Repository License) | `2026-12-20` |
+| `data/company_dsa_weights.json` | AI Campus Placement Agent curated dataset (data/company_dsa_weights.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/company_eligibility_criteria.json` | AI Campus Placement Agent curated dataset (data/company_eligibility_criteria.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/company_interview_prep.json` | AI Campus Placement Agent curated dataset (data/company_interview_prep.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/concurrency_scenarios.json` | AI Campus Placement Agent curated dataset (data/concurrency_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/core_branch_tracks.json` | Repository curated dataset (Contributor-extensible catalog of core engineering branch tracks with skills, role profiles, common ) | MIT (Repository License) | `2026-12-15` |
+| `data/core_cs_flashcards.json` | AI Campus Placement Agent curated dataset (data/core_cs_flashcards.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/data_dictionary_annotations.json` | Repository curated dataset (Human-readable table/column descriptions, personal-data sensitivity tags, and retention/deletion lin) | MIT (Repository License) | `Maintained in repository` |
+| `data/data_ml_interview_questions.json` | AI Campus Placement Agent curated dataset (data/data_ml_interview_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/degree_tracks.json` | Repository curated dataset (Curated degree-based career tracks for BCA, MCA, B.Sc, and Engineering students with eligibility not) | MIT (Repository License) | `2026-12-20` |
+| `data/document_checklist.json` | AI Campus Placement Agent curated dataset (data/document_checklist.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/dsa_pattern_cues.json` | AI Campus Placement Agent curated dataset (data/dsa_pattern_cues.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/dsa_topics.json` | AI Campus Placement Agent curated dataset (data/dsa_topics.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/edge_case_catalog.json` | AI Campus Placement Agent curated dataset (data/edge_case_catalog.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/eligibility_rules.json` | AI Campus Placement Agent curated dataset (data/eligibility_rules.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/email_writing_scenarios.json` | Repository curated dataset (Curated workplace and recruiter email communication practice scenarios for campus placement candidat) | MIT (Repository License) | `Maintained in repository` |
+| `data/extempore_topics.json` | AI Campus Placement Agent curated dataset (data/extempore_topics.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/followup_emails_templates.json` | AI Campus Placement Agent curated dataset (data/followup_emails_templates.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/analogies.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/analogies.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/antonyms.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/antonyms.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/arrays-and-strings.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/arrays-and-strings.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/averages.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/averages.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/binary-search-trees.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/binary-search-trees.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/binary-trees.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/binary-trees.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/blood-relations.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/blood-relations.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/clocks-and-angles.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/clocks-and-angles.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/coding-and-decoding.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/coding-and-decoding.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/critical-reasoning.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/critical-reasoning.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/data-sufficiency.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/data-sufficiency.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/direction-sense.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/direction-sense.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/hash-tables.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/hash-tables.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/heaps-and-priority-queues.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/heaps-and-priority-queues.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/idioms-and-phrases.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/idioms-and-phrases.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/linked-lists.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/linked-lists.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/one-word-substitution.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/one-word-substitution.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/para-jumbles.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/para-jumbles.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/percentages.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/percentages.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/permutations-and-combinations.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/permutations-and-combinations.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/pipes-and-cisterns.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/pipes-and-cisterns.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/probability.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/probability.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/profit-and-loss.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/profit-and-loss.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/ratio-and-proportion.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/ratio-and-proportion.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/reading-comprehension.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/reading-comprehension.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/searching-and-sorting.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/searching-and-sorting.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/seating-arrangement.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/seating-arrangement.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/sentence-completion.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/sentence-completion.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/sentence-improvement.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/sentence-improvement.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/series-completion.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/series-completion.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/simple-and-compound-interest.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/simple-and-compound-interest.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/spotting-errors.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/spotting-errors.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/stacks-and-queues.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/stacks-and-queues.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/syllogisms.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/syllogisms.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/synonyms.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/synonyms.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/time-and-space-complexity.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/time-and-space-complexity.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/time-and-work.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/time-and-work.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/time-speed-and-distance.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/time-speed-and-distance.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/formula_sheets/venn-diagrams.md` | AI Campus Placement Agent curated dataset (data/formula_sheets/venn-diagrams.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/founder_path_guide.json` | AI Campus Placement Agent curated dataset (data/founder_path_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/freelance_experience_guide.json` | AI Campus Placement Agent curated dataset (data/freelance_experience_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/funding_mentorship_programmes.json` | AI Campus Placement Agent curated dataset (data/funding_mentorship_programmes.json) | MIT (Repository License) | `2026-12-20` |
+| `data/gd_topics_catalog.json` | AI Campus Placement Agent curated dataset (data/gd_topics_catalog.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/git_workflow_scenarios.json` | AI Campus Placement Agent curated dataset (data/git_workflow_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/group_discussion_topics.json` | AI Campus Placement Agent curated dataset (data/group_discussion_topics.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/higher_studies_paths.json` | AI Campus Placement Agent curated dataset (data/higher_studies_paths.json) | MIT (Repository License) | `2026-12-15` |
+| `data/http_api_scenarios.json` | AI Campus Placement Agent curated dataset (data/http_api_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/international_resume_formats.json` | AI Campus Placement Agent curated dataset (data/international_resume_formats.json) | MIT (Repository License) | `2026-12-20` |
+| `data/internship_stipend_guide.json` | AI Campus Placement Agent curated dataset (data/internship_stipend_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/interview_puzzles.json` | AI Campus Placement Agent curated dataset (data/interview_puzzles.json) | MIT (Repository License) | `2026-12-15` |
+| `data/interview_questions.json` | AI Campus Placement Agent curated dataset (data/interview_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/knowledge_base/dress_code_and_etiquette.md` | AI Campus Placement Agent curated dataset (data/knowledge_base/dress_code_and_etiquette.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/knowledge_base/placement_process.md` | AI Campus Placement Agent curated dataset (data/knowledge_base/placement_process.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/knowledge_base/required_documents.md` | AI Campus Placement Agent curated dataset (data/knowledge_base/required_documents.md) | MIT (Repository License) | `Maintained in repository` |
+| `data/learning_resources.json` | Repository curated dataset (Curated high-quality free learning resources mapped to technical skills (#885).) | MIT (Repository License) | `Maintained in repository` |
+| `data/linkedin_visual_guide.json` | AI Campus Placement Agent curated dataset (data/linkedin_visual_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/linux_cli_scenarios.json` | AI Campus Placement Agent curated dataset (data/linux_cli_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/managerial_interview_questions.json` | Repository curated dataset (Curated hiring-manager interview question bank covering Ownership, Prioritisation, Deadlines, and Co) | MIT (Repository License) | `Maintained in repository` |
+| `data/non_verbal_aptitude_questions.json` | AI Campus Placement Agent curated dataset (data/non_verbal_aptitude_questions.json) | MIT (Repository License) | `2026-12-20` |
+| `data/oa_coding_problems.json` | AI Campus Placement Agent curated dataset (data/oa_coding_problems.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/oa_test_series.json` | AI Campus Placement Agent curated dataset (data/oa_test_series.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/offer_clause_guide.json` | AI Campus Placement Agent curated dataset (data/offer_clause_guide.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/offer_clause_rules.json` | AI Campus Placement Agent curated dataset (data/offer_clause_rules.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/offer_revocation_safety_guide.json` | AI Campus Placement Agent curated dataset (data/offer_revocation_safety_guide.json) | MIT (Repository License) | `2026-12-20` |
+| `data/online_interview_checklist.json` | AI Campus Placement Agent curated dataset (data/online_interview_checklist.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/oop_design_patterns.json` | AI Campus Placement Agent curated dataset (data/oop_design_patterns.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/open_source_programs.json` | Repository curated dataset (Curated beginner open-source starter path, resume contribution templates, and well-known programmes ) | MIT (Repository License) | `2026-12-15` |
+| `data/output_prediction_questions.json` | AI Campus Placement Agent curated dataset (data/output_prediction_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/outreach_templates.json` | AI Campus Placement Agent curated dataset (data/outreach_templates.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/overused_bullet_phrases.json` | AI Campus Placement Agent curated dataset (data/overused_bullet_phrases.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/phone_screening_questions.json` | AI Campus Placement Agent curated dataset (data/phone_screening_questions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/placement_glossary.json` | AI Campus Placement Agent curated dataset (data/placement_glossary.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/project_rubric_config.json` | AI Campus Placement Agent curated dataset (data/project_rubric_config.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/pronunciation_terms.json` | AI Campus Placement Agent curated dataset (data/pronunciation_terms.json) | MIT (Repository License) | `2026-12-15` |
+| `data/public_sector_routes.json` | AI Campus Placement Agent curated dataset (data/public_sector_routes.json) | MIT (Repository License) | `2026-12-15` |
+| `data/reasonable_adjustments_guide.json` | AI Campus Placement Agent curated dataset (data/reasonable_adjustments_guide.json) | MIT (Repository License) | `2026-12-20` |
+| `data/reference_check_guide.json` | AI Campus Placement Agent curated dataset (data/reference_check_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/reference_letter_templates.json` | AI Campus Placement Agent curated dataset (data/reference_letter_templates.json) | MIT (Repository License) | `2026-12-15` |
+| `data/resume_action_verbs.json` | AI Campus Placement Agent curated dataset (data/resume_action_verbs.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/roadmap_checkpoint_bank.json` | AI Campus Placement Agent curated dataset (data/roadmap_checkpoint_bank.json) | MIT (Repository License) | `2026-12-24` |
+| `data/role_explainers.json` | AI Campus Placement Agent curated dataset (data/role_explainers.json) | MIT (Repository License) | `2026-12-24` |
+| `data/role_templates.json` | AI Campus Placement Agent curated dataset (data/role_templates.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/role_top_skills.json` | AI Campus Placement Agent curated dataset (data/role_top_skills.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/role_top_skills_contribution_template.json` | AI Campus Placement Agent curated dataset (data/role_top_skills_contribution_template.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/roles/data_analyst.json` | Repository curated dataset (Analyzes complex datasets to identify trends, create intuitive dashboards, and drive business decisi) | MIT (Repository License) | `Maintained in repository` |
+| `data/roles/software_developer.json` | Repository curated dataset (Designs, develops, and maintains software systems, backend services, and scalable algorithmic pipeli) | MIT (Repository License) | `Maintained in repository` |
+| `data/roles/web_developer.json` | Repository curated dataset (Constructs modern, responsive, and performant web applications using modern client-side and server-s) | MIT (Repository License) | `Maintained in repository` |
+| `data/salary_calculator_assumptions.json` | AI Campus Placement Agent curated dataset (data/salary_calculator_assumptions.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/scoring_profiles.json` | AI Campus Placement Agent curated dataset (data/scoring_profiles.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/situational_judgement_scenarios.json` | AI Campus Placement Agent curated dataset (data/situational_judgement_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/skill_aliases.json` | Repository curated dataset (Skill synonyms, abbreviations, and alias mappings to canonical skill names) | MIT (Repository License) | `Maintained in repository` |
+| `data/skill_certifications.json` | AI Campus Placement Agent curated dataset (data/skill_certifications.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/skill_verification_quizzes.json` | AI Campus Placement Agent curated dataset (data/skill_verification_quizzes.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/sql_index_scenarios.json` | AI Campus Placement Agent curated dataset (data/sql_index_scenarios.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/sql_interview_challenges.json` | AI Campus Placement Agent curated dataset (data/sql_interview_challenges.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/startup_hiring_guide.json` | AI Campus Placement Agent curated dataset (data/startup_hiring_guide.json) | MIT (Repository License) | `2026-12-24` |
+| `data/system_design_prompts.json` | AI Campus Placement Agent curated dataset (data/system_design_prompts.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/tech_canonical_names.json` | AI Campus Placement Agent curated dataset (data/tech_canonical_names.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/typing_passages.json` | AI Campus Placement Agent curated dataset (data/typing_passages.json) | MIT (Repository License) | `2026-12-24` |
+| `data/vocabulary_words.json` | AI Campus Placement Agent curated dataset (data/vocabulary_words.json) | MIT (Repository License) | `2026-12-20` |
+| `data/voice_recognition_languages.json` | AI Campus Placement Agent curated dataset (data/voice_recognition_languages.json) | MIT (Repository License) | `Maintained in repository` |
+| `data/web_fundamentals_questions.json` | AI Campus Placement Agent curated dataset (data/web_fundamentals_questions.json) | MIT (Repository License) | `2026-12-20` |
+
+## Standard Open-Source License Texts
+
+### MIT
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+and associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, subject to preserving the copyright and permission notice.
+Full repository license: see LICENSE at the repository root.
+```
+
+### BSD-3-Clause
+
+```text
+Redistribution and use in source and binary forms, with or without modification, are permitted
+provided that redistributions of source code or binary form reproduce the copyright notice,
+this list of conditions, and the standard no-endorsement and AS-IS warranty disclaimer.
+```
+
+### Apache-2.0
+
+```text
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use these files
+except in compliance with the License. Obtain a copy at https://www.apache.org/licenses/LICENSE-2.0.
+Distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
+```
+
+### MPL-2.0
+
+```text
+Subject to the terms of the Mozilla Public License, v. 2.0.
+Obtain a copy at https://mozilla.org/MPL/2.0/.
+```
+
+### LGPL-3.0-with-linking-exception
+
+```text
+Licensed under the GNU Lesser General Public License v3 with the psycopg linking exception;
+see https://www.gnu.org/licenses/lgpl-3.0.html and https://www.psycopg.org/docs/.
+```

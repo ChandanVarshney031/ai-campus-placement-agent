@@ -339,6 +339,12 @@ jobs:
         run: |
           python scripts/validate_company_data.py --strict
 
+      - name: Verify Repository NOTICES File Is Up To Date (#3398)
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/generate_notices.py --check
+
       - name: Verify Data Dictionary Is Up To Date
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}

@@ -461,6 +461,45 @@ def terms_of_service():
     )
 
 
+@analysis_bp.route("/notices", methods=["GET"])
+def notices_page():
+    """Render public open-source software and external dataset notices (#3398)."""
+    from pathlib import Path
+    from utils.notices_service import build_notices_context, render_notices_document
+
+    notices_ctx = build_notices_context()
+    root_notices = Path(__file__).resolve().parent.parent / "NOTICES"
+    raw_notices = (
+        root_notices.read_text(encoding="utf-8")
+        if root_notices.is_file()
+        else render_notices_document(notices_ctx)
+    )
+    return render_template("notices.html", notices=notices_ctx, raw_notices=raw_notices)
+
+
+@analysis_bp.route("/api/notices", methods=["GET"])
+def api_notices():
+    """Return structured third-party software and dataset attribution notices (#3398)."""
+    import dataclasses
+    from utils.notices_service import build_notices_context
+
+    ctx = build_notices_context()
+    return jsonify(
+        {
+            "success": True,
+            "project_license": ctx["project_license"],
+            "counts": ctx["counts"],
+            "python_dependencies": [dataclasses.asdict(d) for d in ctx["python_dependencies"]],
+            "npm_dependencies": [dataclasses.asdict(d) for d in ctx["npm_dependencies"]],
+            "cdn_dependencies": [dataclasses.asdict(d) for d in ctx["cdn_dependencies"]],
+            "manual_review_dependencies": [
+                dataclasses.asdict(d) for d in ctx["manual_review_dependencies"]
+            ],
+            "datasets": [dataclasses.asdict(d) for d in ctx["datasets"]],
+        }
+    ), 200
+
+
 @analysis_bp.route("/limitations", methods=["GET"])
 def limitations_page():
     """
