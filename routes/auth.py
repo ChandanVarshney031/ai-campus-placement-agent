@@ -2283,7 +2283,6 @@ def notification_settings_view():
             },
             "practice_history": practice_history_summary,
             "timezone": timezone_info,
-            "quiet_hours": quiet_hours,
         }), 200
 
     return render_template(

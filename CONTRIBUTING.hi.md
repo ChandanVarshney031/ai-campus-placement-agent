@@ -549,9 +549,16 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
 - [ ] `main` ब्रांच के साथ कोई मर्ज विवाद नहीं है
 - [ ] PR विवरण बताता है कि बदलाव क्यों और क्या करता है
 
+## स्वचालित PR और Issue लेबलिंग (#2726)
+
+[`.github/workflows/labeler.yml`](.github/workflows/labeler.yml) न्यूनतम अनुमतियों (`contents: read` और कार्य-वार `pull-requests: write` / `issues: write`) व पिन किए गए Actions का उपयोग करके बदले गए फ़ाइल पथ के आधार पर PR और शीर्षक उपसर्ग/कीवर्ड के आधार पर Issues पर स्वतः लेबल लगाता है:
+
+- **PR पथ मैपिंग ([`.github/labeler.yml`](.github/labeler.yml))**: `area: backend`, `area: frontend`, `area: data`, `area: tests`, `area: ci-cd`, `documentation`, और `dependencies`।
+- **Issue शीर्षक मैपिंग ([`.github/issue-labeler.yml`](.github/issue-labeler.yml) + [`scripts/classify_issue_labels.py`](scripts/classify_issue_labels.py))**: `[NSoC26][BUG]`, `[NSoC26][FEATURE]`, `feat:`, `fix:`, `docs:`, `security:`, `test:`, `ci:`, `[a11y]`, और `chore:` जैसे उपसर्गों व कीवर्ड से `bug`, `enhancement`, `documentation`, `security`, `testing`, `ci/cd`, `accessibility`, और `chore` लेबल लगाता है।
+
 ## निष्क्रिय (Stale) Issue और Pull Request नीति
 
-नए योगदानकर्ताओं के लिए सक्रिय कार्यों को स्पष्ट रखने हेतु [`.github/workflows/stale.yml`](.github/workflows/stale.yml) प्रतिदिन निर्धारित समय (`cron: "15 3 * * *"`) पर चलता है:
+नए योगदानकर्ताओं के लिए सक्रिय कार्यों को स्पष्ट रखने हेतु [`.github/workflows/stale.yml`](.github/stale.yml) प्रतिदिन निर्धारित समय (`cron: "15 3 * * *"`) पर चलता है:
 
 - **30 दिनों की निष्क्रियता**: बिना किसी गतिविधि के 30 दिनों के बाद issues और pull requests पर `stale` लेबल और एक सूचना टिप्पणी जोड़ी जाती है।
 - **स्वचालित सक्रियण**: कोई भी नई टिप्पणी, कमिट या अपडेट `stale` लेबल को अपने आप हटा देता है।

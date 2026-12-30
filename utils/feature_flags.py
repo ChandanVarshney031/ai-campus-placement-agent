@@ -92,7 +92,6 @@ REGISTERED_FLAGS: Dict[str, Dict[str, Any]] = {
     },
     "interview_experiences": {
         "env_var": "FEATURE_INTERVIEW_EXPERIENCES",
-        "env_var": "FEATURE_INTERNSHIP_EXPERIENCES",
         "description": "Company-wise student interview experiences browser and submissions.",
         "default_enabled": True,
         "default_rollout_percentage": 100,
@@ -227,12 +226,6 @@ class FeatureFlagService:
             conn = get_db_connection()
             close_after = True
 
-
-        close_after = False
-        if conn is None:
-            conn = get_db_connection()
-            close_after = True
-
         try:
             cursor = conn.cursor()
             self._ensure_tables_cursor(cursor)
@@ -257,7 +250,6 @@ class FeatureFlagService:
                 if not user_identifier:
                     # Anonymous or unassigned user with percentage rollout
                     # Default to False unless user is explicitly identified
-                if not user_identifier:
                     return False
 
                 bucket = calculate_rollout_bucket(clean_key, user_identifier)
@@ -296,10 +288,6 @@ class FeatureFlagService:
         """
         Retrieves all feature flags merged with registered definitions.
         """
-        return default if default is not None else False
-
-    def list_flags(self, conn: Optional[sqlite3.Connection] = None) -> List[Dict[str, Any]]:
-        """Retrieves all feature flags merged with registered definitions."""
         close_after = False
         if conn is None:
             conn = get_db_connection()

@@ -1508,7 +1508,6 @@ def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
         )
         """
     )
-
 def _migration_025_user_timezone_and_streak_migration(cursor: sqlite3.Cursor) -> None:
     """Ensure per-user timezone settings and migrate existing streak days cleanly (#2949)."""
     from utils.user_timezone_service import migrate_existing_streak_data
