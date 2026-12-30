@@ -1,0 +1,104 @@
+name: Scheduled Random-Order Tests
+
+on:
+  schedule:
+    # Run daily at 02:30 UTC to uncover hidden test order dependencies
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Optional pytest-randomly seed to reproduce a specific order"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: random-order-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  random-order-pytest:
+    name: Pytest Random Order (pytest-randomly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements.txt
+
+      - name: Cache Python Virtual Environment
+        id: venv-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .venv-random
+          key: venv-${{ runner.os }}-py3.11-randomly-${{ hashFiles('requirements-lock.txt', 'requirements.txt', '.github/workflows/random-order-tests.yml') }}-v1
+
+      - name: Install dependencies and pytest-randomly
+        run: |
+          if [ "${{ steps.venv-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-random
+            .venv-random/bin/python -m pip install --upgrade pip
+            .venv-random/bin/pip install --require-hashes --no-deps -r requirements-lock.txt
+            .venv-random/bin/pip install -r requirements.txt
+            .venv-random/bin/pip install pytest pytest-cov pytest-randomly hypothesis
+          fi
+          echo "$GITHUB_WORKSPACE/.venv-random/bin" >> "$GITHUB_PATH"
+
+      - name: Select and print random-order seed
+        env:
+          INPUT_SEED: ${{ inputs.seed }}
+        run: |
+          if [ -n "$INPUT_SEED" ]; then
+            SEED="$INPUT_SEED"
+          else
+            SEED="$(python -c 'import secrets; print(secrets.randbelow(2147483647) + 1)')"
+          fi
+          echo "RANDOM_SEED=$SEED" >> "$GITHUB_ENV"
+          echo "Selected pytest-randomly seed: $SEED"
+          echo "Local reproduction command: pytest -v --randomly-seed=$SEED --ignore=tests/test_playwright_student_journey.py"
+
+      - name: Run pytest in random order
+        id: run_random_pytest
+        continue-on-error: true
+        env:
+          FLASK_SECRET_KEY: ci-random-order-secret-key
+          RATE_LIMIT_ENABLED: "false"
+        run: |
+          pytest -v --no-cov \
+            --randomly-seed="$RANDOM_SEED" \
+            --junitxml=junit-randomly.xml \
+            --ignore=tests/test_playwright_student_journey.py
+
+      - name: Publish failure & seed reproduction summary
+        if: always()
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/ci_random_order_summary.py \
+            --junit-xml junit-randomly.xml \
+            --seed "$RANDOM_SEED" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload random-order JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: random-order-junit-${{ env.RANDOM_SEED }}
+          path: junit-randomly.xml
+          retention-days: 14
+
+      - name: Enforce random-order pass gate
+        if: steps.run_random_pytest.outcome != 'success'
+        run: |
+          echo "::error::Random-order pytest failed with seed $RANDOM_SEED. Reproduce locally with: pytest -v --randomly-seed=$RANDOM_SEED --ignore=tests/test_playwright_student_journey.py"
+          exit 1
